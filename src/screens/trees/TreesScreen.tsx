@@ -127,6 +127,10 @@ function TreesInner({ project }: { project: Project }) {
   )
 }
 
+const TREE_MIN_ZOOM = 0.2
+const TREE_MAX_ZOOM = 2
+const TREE_FOCUS_ZOOM = 1.3
+
 function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
   tree: FamilyTree
   trees: FamilyTree[]
@@ -144,6 +148,16 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
     [tree.rootIds, relations, byId],
   )
 
+  // Capture focus target once on mount so later autofit / re-renders cannot steal it.
+  const focusIdRef = useRef<ID | null>(
+    (location.state as { focusCharacterId?: ID } | null)?.focusCharacterId ?? null,
+  )
+  const skipMountFit = !!focusIdRef.current
+  const skipNextAutofitRef = useRef(skipMountFit)
+  const didCenterFocusRef = useRef(false)
+  const [rfReady, setRfReady] = useState(false)
+  const [pulseId, setPulseId] = useState<ID | null>(null)
+
   const [selectedNode, setSelectedNode] = useState<ID | null>(null)
   const [pickingRoot, setPickingRoot] = useState(false)
   const [addingRelative, setAddingRelative] = useState<AddingRelative | null>(null)
@@ -151,7 +165,6 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
   const [gapMenu, setGapMenu] = useState<{ gap: TreeGap; x: number; y: number } | null>(null)
   const [startingTree, setStartingTree] = useState<{ id: ID; name: string } | null>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
-  const skipFitRef = useRef(false)
   const memberIdSet = useMemo(() => new Set(graph.members.map((m) => m.id)), [graph.members])
 
   const otherTreeMembers = useMemo(() => {
@@ -174,18 +187,36 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
   }, [menu, gapMenu])
 
   useEffect(() => {
-    const focusId = (location.state as { focusCharacterId?: ID } | null)?.focusCharacterId
-    if (!focusId || !memberIdSet.has(focusId)) return
-    skipFitRef.current = true
-    setSelectedNode(focusId)
-    const pos = graph.positions.get(focusId)
-    if (pos) {
-      window.setTimeout(() => {
-        setCenter(pos.x + TREE_NODE_W / 2, pos.y + TREE_NODE_H / 2, { zoom: 1, duration: 300 })
-      }, 80)
+    if (didCenterFocusRef.current) return
+    const focusId = focusIdRef.current
+    if (!focusId || !rfReady) return
+    if (graph.members.length === 0) return
+
+    if (!memberIdSet.has(focusId)) {
+      didCenterFocusRef.current = true
+      focusIdRef.current = null
+      navigate(location.pathname, { replace: true, state: null })
+      fitView({ padding: 0.2, duration: 200 })
+      return
     }
+
+    const pos = graph.positions.get(focusId)
+    if (!pos) return
+
+    didCenterFocusRef.current = true
+    setSelectedNode(focusId)
+    setPulseId(focusId)
+    const zoom = Math.min(TREE_MAX_ZOOM, Math.max(TREE_MIN_ZOOM, TREE_FOCUS_ZOOM))
+    setCenter(pos.x + TREE_NODE_W / 2, pos.y + TREE_NODE_H / 2, { zoom, duration: 400 })
     navigate(location.pathname, { replace: true, state: null })
-  }, [location.state, location.pathname, memberIdSet, graph.positions, setCenter, navigate])
+    focusIdRef.current = null
+
+    const t = window.setTimeout(() => setPulseId(null), 1200)
+    return () => window.clearTimeout(t)
+  }, [
+    rfReady, memberIdSet, graph.members.length, graph.positions,
+    setCenter, fitView, navigate, location.pathname,
+  ])
 
   const nodes: Node[] = useMemo(
     () => [
@@ -199,6 +230,7 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
           otherTrees: otherTreeMembers
             .filter((t) => t.members.has(m.id))
             .map(({ id, name }) => ({ id, name })),
+          pulse: pulseId === m.id,
         },
         selected: m.id === selectedNode,
       })),
@@ -222,7 +254,7 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
         },
       })),
     ],
-    [graph, selectedNode, otherTreeMembers],
+    [graph, selectedNode, otherTreeMembers, pulseId],
   )
 
   const memberChars = useMemo(
@@ -271,8 +303,9 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
   )
 
   useEffect(() => {
-    if (skipFitRef.current) {
-      skipFitRef.current = false
+    // After a focused jump, skip the first autofit so setCenter is not overridden.
+    if (skipNextAutofitRef.current) {
+      skipNextAutofitRef.current = false
       return
     }
     const t = window.setTimeout(() => fitView({ padding: 0.2, duration: 200 }), 50)
@@ -394,12 +427,13 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
           onNodeClick={onNodeClick}
           onPaneClick={() => { setSelectedNode(null); setMenu(null); setGapMenu(null) }}
           onMoveStart={() => { setMenu(null); setGapMenu(null) }}
+          onInit={() => setRfReady(true)}
           nodesDraggable={false}
           nodesConnectable={false}
           elementsSelectable
-          fitView
-          minZoom={0.2}
-          maxZoom={2}
+          fitView={!skipMountFit}
+          minZoom={TREE_MIN_ZOOM}
+          maxZoom={TREE_MAX_ZOOM}
           proOptions={{ hideAttribution: true }}
         >
           <Background gap={22} color="color-mix(in srgb, var(--paper-muted) 35%, transparent)" />
@@ -595,6 +629,7 @@ type PersonData = {
   character: Character
   ordinal?: string
   otherTrees?: { id: ID; name: string }[]
+  pulse?: boolean
 }
 
 function PersonNode({ data, selected }: NodeProps<Node<PersonData>>) {
@@ -609,7 +644,7 @@ function PersonNode({ data, selected }: NodeProps<Node<PersonData>>) {
 
   return (
     <div
-      className={`person-node ${selected ? 'on' : ''}`}
+      className={`person-node ${selected ? 'on' : ''} ${data.pulse ? 'pulse' : ''}`}
       style={{ width: TREE_NODE_W, height: TREE_NODE_H }}
       title={c.name}
     >

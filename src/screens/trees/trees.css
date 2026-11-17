@@ -147,6 +147,20 @@
   border-color: var(--gold);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 55%, transparent);
 }
+.person-node.pulse {
+  animation: person-pulse 1.2s ease-out;
+}
+@keyframes person-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--gold) 0%, transparent); }
+  35% {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--gold) 45%, transparent);
+  }
+  100% {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 55%, transparent);
+  }
+}
 .person-thumb, .person-mono {
   width: 40px; height: 48px; object-fit: cover;
   border: 1px solid var(--paper-muted);
