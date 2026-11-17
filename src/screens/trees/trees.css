@@ -154,6 +154,28 @@
 /* Handles exist only as edge anchors; keep them invisible. */
 .person-handle { opacity: 0; pointer-events: none; width: 1px; height: 1px; min-width: 0; min-height: 0; border: 0; }
 
+.union-node {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: color-mix(in srgb, var(--paper-ink) 35%, transparent);
+  pointer-events: none;
+}
+.tree-edge-label {
+  position: absolute;
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  color: var(--paper-muted);
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  padding: 0 4px;
+  pointer-events: none;
+  z-index: 4;
+}
+.trees .rel-dup {
+  margin: 0;
+  font-family: var(--font-hand);
+  font-size: 1.2rem;
+  color: var(--accent);
+}
+
 /* Node action menu (opens on card click) */
 .tree-canvas { position: relative; }
 .node-menu {

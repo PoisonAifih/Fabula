@@ -406,8 +406,11 @@ function RelationEditor({ projectId, character, characters, relations, byId }: {
   const others = characters.filter((x) => x.id !== character.id)
   const [toId, setToId] = useState(others[0]?.id ?? '')
   const [bond, setBond] = useState<BondKind>('parent_of')
+  const [secondParentId, setSecondParentId] = useState('')
   const [label, setLabel] = useState('')
   const [dupMsg, setDupMsg] = useState('')
+  const needsSecond = bond === 'child_of' || bond === 'adopted_child_of'
+  const secondOptions = others.filter((o) => o.id !== toId)
 
   return (
     <div className="rel-block">
@@ -434,14 +437,43 @@ function RelationEditor({ projectId, character, characters, relations, byId }: {
               setDupMsg('That bond is already recorded.')
               return
             }
+            const pending = [...relations]
+            const push = (fromId: ID, toId2: ID, type: RelationType) => {
+              pending.push({
+                id: `pending-${pending.length}`,
+                projectId,
+                fromId,
+                toId: toId2,
+                type,
+                createdAt: 0,
+                updatedAt: 0,
+              })
+            }
             setDupMsg('')
             addRelation({ projectId, ...mapped, label: label || undefined })
+            push(mapped.fromId, mapped.toId, mapped.type)
+
+            if (needsSecond && secondParentId && secondParentId !== toId) {
+              const secondType: RelationType = bond === 'adopted_child_of' ? 'adopted' : 'parent'
+              if (isDuplicateRelation(pending, secondParentId, character.id, secondType)) {
+                setDupMsg('Second parent bond was already recorded.')
+              } else {
+                addRelation({
+                  projectId,
+                  fromId: secondParentId,
+                  toId: character.id,
+                  type: secondType,
+                  label: label || undefined,
+                })
+              }
+            }
             setLabel('')
+            setSecondParentId('')
           }}
         >
           <label className="field">
             <span>Bond</span>
-            <select value={bond} onChange={(e) => { setBond(e.target.value as BondKind); setDupMsg('') }}>
+            <select value={bond} onChange={(e) => { setBond(e.target.value as BondKind); setDupMsg(''); setSecondParentId('') }}>
               {BOND_OPTIONS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
             </select>
           </label>
@@ -451,6 +483,15 @@ function RelationEditor({ projectId, character, characters, relations, byId }: {
               {others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
             </select>
           </label>
+          {needsSecond && (
+            <label className="field">
+              <span>Second parent</span>
+              <select value={secondParentId} onChange={(e) => { setSecondParentId(e.target.value); setDupMsg('') }}>
+                <option value="">— none —</option>
+                {secondOptions.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+              </select>
+            </label>
+          )}
           <label className="field">
             <span>Label</span>
             <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="optional" />

@@ -3,15 +3,25 @@ import type { Character, ID, Relation, RelationType } from '../../db/schema'
 
 const NODE_W = 150
 const NODE_H = 72
+const UNION_SIZE = 8
 const ROW_GAP = 70
 const COL_GAP = 40
+const COUPLE_GAP = 60
 const HIERARCHY: RelationType[] = ['parent', 'adopted']
 const SAME_GEN: RelationType[] = ['spouse', 'partner', 'sibling']
-const BESIDE: RelationType[] = ['spouse', 'partner']
+const COUPLE: RelationType[] = ['spouse', 'partner']
 
 export type TreeMember = {
   id: ID
   character: Character
+}
+
+export type TreeUnion = {
+  id: ID
+  a: ID
+  b: ID
+  type: 'spouse' | 'partner'
+  label?: string
 }
 
 export type TreeLink = {
@@ -24,6 +34,7 @@ export type TreeLink = {
 
 export type BuiltTree = {
   members: TreeMember[]
+  unions: TreeUnion[]
   links: TreeLink[]
   positions: Map<ID, { x: number; y: number }>
   hasCycle: boolean
@@ -61,7 +72,7 @@ export function buildFamilyGraph(
   }
 
   const members: TreeMember[] = [...keep].map((id) => ({ id, character: byId.get(id)! }))
-  const links: TreeLink[] = relevant
+  const rawLinks: TreeLink[] = relevant
     .filter((r) => keep.has(r.fromId) && keep.has(r.toId))
     .map((r) => ({
       id: r.id,
@@ -71,45 +82,170 @@ export function buildFamilyGraph(
       label: r.label,
     }))
 
-  const parentEdges = links.filter((l) => HIERARCHY.includes(l.type))
+  const parentEdges = rawLinks.filter((l) => HIERARCHY.includes(l.type))
   const hasCycle = detectCycle(parentEdges)
   const positions = new Map<ID, { x: number; y: number }>()
-  if (!members.length) return { members, links, positions, hasCycle }
+  const empty: BuiltTree = { members, unions: [], links: [], positions, hasCycle }
+  if (!members.length) return empty
 
   const gens = computeGenerations(
     [...keep],
     parentEdges,
-    links.filter((l) => SAME_GEN.includes(l.type)),
+    rawLinks.filter((l) => SAME_GEN.includes(l.type)),
     rootIds.filter((id) => keep.has(id)),
   )
 
   const ranked = hasCycle ? acyclicParentEdges(parentEdges) : parentEdges
   const xById = dagreXOrder([...keep], ranked)
 
-  // y from generation; x from dagre
   for (const id of keep) {
     const gen = gens.get(id) ?? 0
-    const x = xById.get(id) ?? 0
-    positions.set(id, { x, y: gen * (NODE_H + ROW_GAP) })
+    positions.set(id, { x: xById.get(id) ?? 0, y: gen * (NODE_H + ROW_GAP) })
   }
 
-  // spouses/partners beside each other
-  for (const e of links) {
-    if (!BESIDE.includes(e.type)) continue
-    const a = positions.get(e.source)
-    const b = positions.get(e.target)
-    if (!a || !b) continue
-    // keep left-er as anchor; place the other to the right
-    if (a.x <= b.x) b.x = a.x + NODE_W + COL_GAP
-    else a.x = b.x + NODE_W + COL_GAP
+  const coupleRels = rawLinks.filter((l) => COUPLE.includes(l.type))
+  const unions: TreeUnion[] = coupleRels.map((l) => ({
+    id: `union:${l.id}`,
+    a: l.source,
+    b: l.target,
+    type: l.type as 'spouse' | 'partner',
+    label: l.label,
+  }))
+
+  snapCouples(positions, unions)
+  separateOverlaps(positions, gens, keep)
+  snapCouples(positions, unions)
+  placeUnions(positions, unions)
+
+  const parentsOf = new Map<ID, { parentId: ID; edge: TreeLink }[]>()
+  for (const e of parentEdges) {
+    if (!parentsOf.has(e.target)) parentsOf.set(e.target, [])
+    parentsOf.get(e.target)!.push({ parentId: e.source, edge: e })
   }
 
-  separateOverlaps(positions, gens)
-  return { members, links, positions, hasCycle }
+  const covered = new Set<ID>()
+  const coupleKids = new Map<ID, ID[]>()
+  for (const u of unions) {
+    const pair = new Set([u.a, u.b])
+    const kids: ID[] = []
+    for (const [childId, plist] of parentsOf) {
+      const hits = plist.filter((p) => pair.has(p.parentId))
+      if (hits.length < 2) continue
+      kids.push(childId)
+      for (const h of hits) covered.add(h.edge.id)
+    }
+    kids.sort((a, b) => (positions.get(a)!.x - positions.get(b)!.x) || a.localeCompare(b))
+    coupleKids.set(u.id, kids)
+  }
+
+  centerCoupleChildren(positions, unions, coupleKids)
+  separateOverlaps(positions, gens, keep)
+  snapCouples(positions, unions)
+  placeUnions(positions, unions)
+
+  const links: TreeLink[] = []
+
+  for (const u of unions) {
+    const pa = positions.get(u.a)!
+    const pb = positions.get(u.b)!
+    const left = pa.x <= pb.x ? u.a : u.b
+    const right = left === u.a ? u.b : u.a
+    links.push({
+      id: `${u.id}:L`,
+      source: left,
+      target: u.id,
+      type: u.type,
+      label: u.label,
+    })
+    links.push({
+      id: `${u.id}:R`,
+      source: u.id,
+      target: right,
+      type: u.type,
+      label: u.label,
+    })
+
+    const kids = coupleKids.get(u.id) ?? []
+    for (const childId of kids) {
+      const plist = parentsOf.get(childId) ?? []
+      const hitTypes = plist.filter((p) => p.parentId === u.a || p.parentId === u.b).map((p) => p.edge.type)
+      const type: RelationType = hitTypes.includes('parent') ? 'parent' : 'adopted'
+      links.push({
+        id: `${u.id}->${childId}`,
+        source: u.id,
+        target: childId,
+        type,
+      })
+    }
+  }
+
+  for (const e of parentEdges) {
+    if (covered.has(e.id)) continue
+    links.push(e)
+  }
+
+  for (const e of rawLinks) {
+    if (e.type === 'sibling') links.push(e)
+  }
+
+  return { members, unions, links, positions, hasCycle }
 }
 
 export const TREE_NODE_W = NODE_W
 export const TREE_NODE_H = NODE_H
+export const TREE_UNION_SIZE = UNION_SIZE
+
+function snapCouples(positions: Map<ID, { x: number; y: number }>, unions: TreeUnion[]) {
+  const ordered = [...unions].sort((u, v) => {
+    const um = Math.min(positions.get(u.a)!.x, positions.get(u.b)!.x)
+    const vm = Math.min(positions.get(v.a)!.x, positions.get(v.b)!.x)
+    return um - vm
+  })
+  for (const u of ordered) {
+    const pa = positions.get(u.a)!
+    const pb = positions.get(u.b)!
+    const left = pa.x <= pb.x ? u.a : u.b
+    const right = left === u.a ? u.b : u.a
+    const pl = positions.get(left)!
+    const pr = positions.get(right)!
+    pr.x = pl.x + NODE_W + COUPLE_GAP
+    pr.y = pl.y
+  }
+}
+
+function placeUnions(positions: Map<ID, { x: number; y: number }>, unions: TreeUnion[]) {
+  for (const u of unions) {
+    const pa = positions.get(u.a)!
+    const pb = positions.get(u.b)!
+    const left = pa.x <= pb.x ? pa : pb
+    const right = pa.x <= pb.x ? pb : pa
+    const midX = (left.x + NODE_W + right.x) / 2
+    positions.set(u.id, {
+      x: midX - UNION_SIZE / 2,
+      y: left.y + NODE_H / 2 - UNION_SIZE / 2,
+    })
+  }
+}
+
+function centerCoupleChildren(
+  positions: Map<ID, { x: number; y: number }>,
+  unions: TreeUnion[],
+  coupleKids: Map<ID, ID[]>,
+) {
+  for (const u of unions) {
+    const kids = coupleKids.get(u.id) ?? []
+    if (!kids.length) continue
+    const up = positions.get(u.id)!
+    const mid = up.x + UNION_SIZE / 2
+    const totalW = kids.length * NODE_W + (kids.length - 1) * COL_GAP
+    let x = mid - totalW / 2
+    for (const id of kids) {
+      const p = positions.get(id)!
+      p.x = x
+      x += NODE_W + COL_GAP
+    }
+  }
+}
 
 /** Exported for the verification script. */
 export function computeGenerations(
@@ -138,12 +274,9 @@ export function computeGenerations(
       if (gc != null) {
         const want = gc - 1
         if (gp == null || gp > want) {
-          // only raise parent constraint softly when unset or too low relative to child
           if (gp == null) {
             gen.set(e.source, want)
             changed = true
-          } else if (gp > want) {
-            // cycle / conflict: leave; child rule already pushed
           }
         }
       }
@@ -202,9 +335,13 @@ function dagreXOrder(ids: ID[], parentEdges: TreeLink[]) {
   return xById
 }
 
-function separateOverlaps(positions: Map<ID, { x: number; y: number }>, gens: Map<ID, number>) {
+function separateOverlaps(
+  positions: Map<ID, { x: number; y: number }>,
+  gens: Map<ID, number>,
+  personIds: Set<ID>,
+) {
   const byRow = new Map<number, ID[]>()
-  for (const id of positions.keys()) {
+  for (const id of personIds) {
     const row = gens.get(id) ?? 0
     if (!byRow.has(row)) byRow.set(row, [])
     byRow.get(row)!.push(id)

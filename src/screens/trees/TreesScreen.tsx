@@ -2,15 +2,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
-  Background, Controls, Handle, MarkerType, MiniMap, Position, ReactFlow, ReactFlowProvider,
-  useReactFlow, type Edge, type Node, type NodeProps, type NodeTypes,
+  Background, BaseEdge, Controls, EdgeLabelRenderer, Handle, MarkerType, MiniMap, Position,
+  ReactFlow, ReactFlowProvider, getSmoothStepPath, getStraightPath, useReactFlow,
+  type Edge, type EdgeProps, type Node, type NodeProps, type NodeTypes,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { addRelation, createCharacter, listCharacters, listRelations } from '../../db/characters'
+import {
+  addRelation, createCharacter, isDuplicateRelation, listCharacters, listRelations,
+} from '../../db/characters'
 import { createTree, deleteTree, listTrees, updateTree } from '../../db/trees'
-import type { Character, FamilyTree, ID, Project, RelationType } from '../../db/schema'
+import type { Character, FamilyTree, ID, Project, Relation, RelationType } from '../../db/schema'
 import { monogram } from '../../lib/portrait'
-import { buildFamilyGraph, TREE_NODE_H, TREE_NODE_W } from './layout'
+import { buildFamilyGraph, TREE_NODE_H, TREE_NODE_W, TREE_UNION_SIZE } from './layout'
 import './trees.css'
 
 export default function TreesScreen({ project }: { project: Project }) {
@@ -111,9 +114,10 @@ function TreeView({ tree, project, characters, relations, onDeleted }: {
 
   const [selectedNode, setSelectedNode] = useState<ID | null>(null)
   const [pickingRoot, setPickingRoot] = useState(false)
-  const [addingRelative, setAddingRelative] = useState<{ fromId: ID; kind: RelativeKind } | null>(null)
+  const [addingRelative, setAddingRelative] = useState<AddingRelative | null>(null)
   const [menu, setMenu] = useState<{ id: ID; x: number; y: number } | null>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
+  const memberIdSet = useMemo(() => new Set(graph.members.map((m) => m.id)), [graph.members])
 
   useEffect(() => {
     if (!menu) return
@@ -123,13 +127,23 @@ function TreeView({ tree, project, characters, relations, onDeleted }: {
   }, [menu])
 
   const nodes: Node[] = useMemo(
-    () => graph.members.map((m) => ({
-      id: m.id,
-      type: 'person',
-      position: graph.positions.get(m.id) ?? { x: 0, y: 0 },
-      data: { character: m.character },
-      selected: m.id === selectedNode,
-    })),
+    () => [
+      ...graph.members.map((m) => ({
+        id: m.id,
+        type: 'person' as const,
+        position: graph.positions.get(m.id) ?? { x: 0, y: 0 },
+        data: { character: m.character },
+        selected: m.id === selectedNode,
+      })),
+      ...graph.unions.map((u) => ({
+        id: u.id,
+        type: 'union' as const,
+        position: graph.positions.get(u.id) ?? { x: 0, y: 0 },
+        data: { coupleType: u.type },
+        selectable: false,
+        focusable: false,
+      })),
+    ],
     [graph, selectedNode],
   )
 
@@ -140,57 +154,76 @@ function TreeView({ tree, project, characters, relations, onDeleted }: {
 
   const edges: Edge[] = useMemo(
     () => graph.links.map((l) => {
-      // Parent links run top to bottom; same-generation links (spouse, sibling...) run side to side.
       const vertical = ['parent', 'adopted'].includes(l.type)
       const sx = graph.positions.get(l.source)?.x ?? 0
       const tx = graph.positions.get(l.target)?.x ?? 0
       const flip = !vertical && sx > tx
+      const source = flip ? l.target : l.source
+      const target = flip ? l.source : l.target
+      const tooltip = l.label ? `${l.type} (${l.label})` : l.type
       return {
-      id: l.id,
-      source: flip ? l.target : l.source,
-      target: flip ? l.source : l.target,
-      sourceHandle: vertical ? 'bottom' : 'right',
-      targetHandle: vertical ? 'top' : 'left',
-      type: vertical ? 'smoothstep' : 'straight',
-      label: l.label ?? l.type,
-      className: `tree-edge type-${l.type}`,
-      markerEnd: ['parent', 'adopted'].includes(l.type)
-        ? { type: MarkerType.ArrowClosed, width: 14, height: 14, color: 'var(--accent)' }
-        : undefined,
-      style: {
-        stroke: 'var(--paper-ink)',
-        strokeWidth: 1.4,
-        opacity: 0.7,
-        strokeDasharray: ['spouse', 'partner'].includes(l.type) ? '6 4' : undefined,
-      },
-    }}),
+        id: l.id,
+        source,
+        target,
+        sourceHandle: vertical ? 'bottom' : 'right',
+        targetHandle: vertical ? 'top' : 'left',
+        type: 'family',
+        label: l.label || undefined,
+        className: `tree-edge type-${l.type}`,
+        markerEnd: ['parent', 'adopted'].includes(l.type)
+          ? { type: MarkerType.ArrowClosed, width: 14, height: 14, color: 'var(--accent)' }
+          : undefined,
+        data: {
+          pathKind: vertical ? 'smoothstep' : 'straight',
+          tooltip,
+        },
+        style: {
+          stroke: 'var(--paper-ink)',
+          strokeWidth: 1.4,
+          opacity: 0.7,
+          strokeDasharray: l.type === 'partner' ? '6 4' : undefined,
+        },
+      }
+    }),
     [graph.links, graph.positions],
   )
 
   useEffect(() => {
     const t = window.setTimeout(() => fitView({ padding: 0.2, duration: 200 }), 50)
     return () => window.clearTimeout(t)
-  }, [tree.id, graph.members.length, fitView])
+  }, [tree.id, graph.members.length, graph.unions.length, fitView])
 
   const onNodeClick = useCallback((e: React.MouseEvent, node: Node) => {
+    if (node.type === 'union') return
     setSelectedNode(node.id)
     const box = canvasRef.current?.getBoundingClientRect()
     if (!box) return
-    // Keep the menu inside the canvas.
     const x = Math.min(e.clientX - box.left, box.width - 210)
-    const y = Math.min(e.clientY - box.top, box.height - 250)
+    const y = Math.min(e.clientY - box.top, box.height - 280)
     setMenu({ id: node.id, x: Math.max(8, x), y: Math.max(8, y) })
   }, [])
 
   const menuChar = menu ? byId.get(menu.id) : undefined
   const isRoot = menu ? tree.rootIds.includes(menu.id) : false
-  const openRelative = (kind: RelativeKind) => {
+  const menuPartners = menu
+    ? partnersInTree(menu.id, relations, memberIdSet).map((id) => byId.get(id)!).filter(Boolean)
+    : []
+
+  const openRelative = (kind: RelativeKind, secondParentId?: ID, lockSecond = false) => {
     if (!menu) return
-    setAddingRelative({ fromId: menu.id, kind })
+    const defaultSecond = secondParentId
+      ?? (kind === 'child' && menuPartners[0] ? menuPartners[0].id : '')
+    setAddingRelative({
+      fromId: menu.id,
+      kind,
+      secondParentId: defaultSecond || '',
+      lockSecond,
+    })
     setMenu(null)
   }
 
-  const nodeTypes = useMemo(() => ({ person: PersonNode }) satisfies NodeTypes, [])
+  const nodeTypes = useMemo(() => ({ person: PersonNode, union: UnionNode }) satisfies NodeTypes, [])
+  const edgeTypes = useMemo(() => ({ family: FamilyEdge }), [])
 
   return (
     <div className="tree-view">
@@ -241,11 +274,13 @@ function TreeView({ tree, project, characters, relations, onDeleted }: {
           nodes={nodes}
           edges={edges}
           nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
           onNodeClick={onNodeClick}
           onPaneClick={() => { setSelectedNode(null); setMenu(null) }}
           onMoveStart={() => setMenu(null)}
           nodesDraggable={false}
           nodesConnectable={false}
+          elementsSelectable
           fitView
           minZoom={0.2}
           maxZoom={2}
@@ -270,6 +305,16 @@ function TreeView({ tree, project, characters, relations, onDeleted }: {
             <hr />
             <button type="button" role="menuitem" onClick={() => openRelative('parent')}>Add parent</button>
             <button type="button" role="menuitem" onClick={() => openRelative('child')}>Add child</button>
+            {menuPartners.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                role="menuitem"
+                onClick={() => openRelative('child', p.id, true)}
+              >
+                Add child with {p.name}
+              </button>
+            ))}
             <button type="button" role="menuitem" onClick={() => openRelative('spouse')}>Add spouse</button>
             <button type="button" role="menuitem" onClick={() => openRelative('sibling')}>Add sibling</button>
             <hr />
@@ -307,6 +352,8 @@ function TreeView({ tree, project, characters, relations, onDeleted }: {
           projectId={project.id}
           defaultFromId={addingRelative.fromId}
           defaultKind={addingRelative.kind}
+          defaultSecondParentId={addingRelative.secondParentId}
+          lockSecondParent={addingRelative.lockSecond}
           treeMembers={memberChars}
           characters={characters}
           onCancel={() => setAddingRelative(null)}
@@ -315,6 +362,16 @@ function TreeView({ tree, project, characters, relations, onDeleted }: {
       )}
     </div>
   )
+}
+
+function partnersInTree(id: ID, relations: Relation[], members: Set<ID>) {
+  const out: ID[] = []
+  for (const r of relations) {
+    if (r.type !== 'spouse' && r.type !== 'partner') continue
+    if (r.fromId === id && members.has(r.toId)) out.push(r.toId)
+    else if (r.toId === id && members.has(r.fromId)) out.push(r.fromId)
+  }
+  return out
 }
 
 type PersonData = { character: Character }
@@ -347,12 +404,63 @@ function PersonNode({ data, selected }: NodeProps<Node<PersonData>>) {
   )
 }
 
+function UnionNode() {
+  return (
+    <div className="union-node" style={{ width: TREE_UNION_SIZE, height: TREE_UNION_SIZE }}>
+      <Handle type="target" position={Position.Left} id="left" className="person-handle" isConnectable={false} />
+      <Handle type="source" position={Position.Right} id="right" className="person-handle" isConnectable={false} />
+      <Handle type="source" position={Position.Bottom} id="bottom" className="person-handle" isConnectable={false} />
+      <Handle type="target" position={Position.Top} id="top" className="person-handle" isConnectable={false} />
+    </div>
+  )
+}
+
+function FamilyEdge({
+  id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition,
+  style, markerEnd, label, data,
+}: EdgeProps) {
+  const pathKind = (data as { pathKind?: string } | undefined)?.pathKind ?? 'straight'
+  const tooltip = (data as { tooltip?: string } | undefined)?.tooltip
+  const [edgePath, labelX, labelY] = pathKind === 'smoothstep'
+    ? getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition })
+    : getStraightPath({ sourceX, sourceY, targetX, targetY })
+
+  return (
+    <>
+      {tooltip ? <title>{tooltip}</title> : null}
+      <BaseEdge id={id} path={edgePath} style={style} markerEnd={markerEnd} />
+      {label ? (
+        <EdgeLabelRenderer>
+          <span
+            className="tree-edge-label"
+            style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
+          >
+            {String(label)}
+          </span>
+        </EdgeLabelRenderer>
+      ) : null}
+    </>
+  )
+}
+
 type RelativeKind = 'parent' | 'child' | 'spouse' | 'sibling'
 
-function AddRelativeModal({ projectId, defaultFromId, defaultKind = 'child', treeMembers, characters, onCancel, onDone }: {
+type AddingRelative = {
+  fromId: ID
+  kind: RelativeKind
+  secondParentId?: ID | ''
+  lockSecond?: boolean
+}
+
+function AddRelativeModal({
+  projectId, defaultFromId, defaultKind = 'child', defaultSecondParentId = '',
+  lockSecondParent = false, treeMembers, characters, onCancel, onDone,
+}: {
   projectId: ID
   defaultFromId: ID
   defaultKind?: RelativeKind
+  defaultSecondParentId?: ID | ''
+  lockSecondParent?: boolean
   treeMembers: Character[]
   characters: Character[]
   onCancel: () => void
@@ -363,8 +471,11 @@ function AddRelativeModal({ projectId, defaultFromId, defaultKind = 'child', tre
   const [mode, setMode] = useState<'existing' | 'new'>('existing')
   const [otherId, setOtherId] = useState(characters.find((c) => c.id !== defaultFromId)?.id ?? '')
   const [newName, setNewName] = useState('')
+  const [secondParentId, setSecondParentId] = useState<ID | ''>(defaultSecondParentId || '')
+  const [dupMsg, setDupMsg] = useState('')
 
   const others = characters.filter((c) => c.id !== fromId)
+  const secondOptions = characters.filter((c) => c.id !== fromId && c.id !== (mode === 'existing' ? otherId : ''))
   const anchors = treeMembers.length ? treeMembers : characters
 
   return (
@@ -383,14 +494,44 @@ function AddRelativeModal({ projectId, defaultFromId, defaultKind = 'child', tre
           }
           if (!toId) return
 
-          const type: RelationType =
-            kind === 'parent' || kind === 'child' ? 'parent'
-              : kind === 'spouse' ? 'spouse'
-                : 'sibling'
+          const existing = await listRelations(projectId)
+          const addIfNew = async (input: { fromId: ID; toId: ID; type: RelationType }) => {
+            if (isDuplicateRelation(existing, input.fromId, input.toId, input.type)) return false
+            await addRelation({ projectId, ...input })
+            existing.push({
+              id: 'pending',
+              projectId,
+              fromId: input.fromId,
+              toId: input.toId,
+              type: input.type,
+              createdAt: 0,
+              updatedAt: 0,
+            })
+            return true
+          }
 
-          if (kind === 'parent') await addRelation({ projectId, fromId: toId, toId: fromId, type: 'parent' })
-          else if (kind === 'child') await addRelation({ projectId, fromId, toId, type: 'parent' })
-          else await addRelation({ projectId, fromId, toId, type })
+          if (kind === 'parent') {
+            if (!(await addIfNew({ fromId: toId, toId: fromId, type: 'parent' }))) {
+              setDupMsg('That bond is already recorded.')
+              return
+            }
+          } else if (kind === 'child') {
+            let linked = await addIfNew({ fromId, toId, type: 'parent' })
+            if (!linked) {
+              setDupMsg('That bond is already recorded.')
+              return
+            }
+            if (secondParentId && secondParentId !== toId) {
+              linked = await addIfNew({ fromId: secondParentId, toId, type: 'parent' })
+              if (!linked) setDupMsg('Second parent bond was already recorded.')
+            }
+          } else {
+            const type: RelationType = kind === 'spouse' ? 'spouse' : 'sibling'
+            if (!(await addIfNew({ fromId, toId, type }))) {
+              setDupMsg('That bond is already recorded.')
+              return
+            }
+          }
 
           onDone()
         }}
@@ -398,13 +539,13 @@ function AddRelativeModal({ projectId, defaultFromId, defaultKind = 'child', tre
         <h2>Add relative</h2>
         <label className="field">
           <span>Relative of</span>
-          <select value={fromId} onChange={(e) => setFromId(e.target.value)}>
+          <select value={fromId} onChange={(e) => { setFromId(e.target.value); setDupMsg('') }}>
             {anchors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </label>
         <label className="field">
           <span>Relation</span>
-          <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+          <select value={kind} onChange={(e) => { setKind(e.target.value as typeof kind); setDupMsg('') }}>
             <option value="parent">Parent</option>
             <option value="child">Child</option>
             <option value="spouse">Spouse</option>
@@ -421,7 +562,7 @@ function AddRelativeModal({ projectId, defaultFromId, defaultKind = 'child', tre
         {mode === 'existing' ? (
           <label className="field">
             <span>Character</span>
-            <select value={otherId} onChange={(e) => setOtherId(e.target.value)} disabled={!others.length}>
+            <select value={otherId} onChange={(e) => { setOtherId(e.target.value); setDupMsg('') }} disabled={!others.length}>
               {others.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </label>
@@ -431,6 +572,20 @@ function AddRelativeModal({ projectId, defaultFromId, defaultKind = 'child', tre
             <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="New relative" autoFocus />
           </label>
         )}
+        {kind === 'child' && (
+          <label className="field">
+            <span>Second parent</span>
+            <select
+              value={secondParentId}
+              disabled={lockSecondParent}
+              onChange={(e) => { setSecondParentId(e.target.value); setDupMsg('') }}
+            >
+              <option value="">— none —</option>
+              {secondOptions.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </label>
+        )}
+        {dupMsg && <p className="rel-dup" role="status">{dupMsg}</p>}
         <div className="card-actions">
           <button type="button" className="btn" onClick={onCancel}>Cancel</button>
           <button
