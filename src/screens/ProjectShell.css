@@ -166,6 +166,11 @@
 }
 .ledger dt { font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.1em; font-size: 0.78rem; color: var(--paper-muted); }
 .ledger dd { margin: 0; font-family: var(--font-display); font-size: 2rem; font-weight: 700; line-height: 1.1; }
+.ledger-note {
+  display: block;
+  font-size: 0.85rem; font-weight: 600; letter-spacing: 0.04em;
+  text-transform: none; color: var(--paper-muted); margin-top: 2px;
+}
 
 .coming { display: grid; place-items: center; text-align: center; min-height: 50vh; align-content: center; gap: 8px; }
 .coming h2 { font-size: 2rem; }

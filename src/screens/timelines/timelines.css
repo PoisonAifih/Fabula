@@ -265,6 +265,9 @@
 }
 .tl-char-pick { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 160px; overflow: auto; }
 .tl-char-pick .btn { width: 100%; text-align: left; text-transform: none; letter-spacing: 0.02em; }
+.tl-char-pick .btn.tl-char-placeholder {
+  color: var(--paper-muted); font-style: italic; opacity: 0.85;
+}
 .tl-warnings {
   list-style: none; margin: 0; padding: 8px 10px;
   border: 1px solid var(--accent);

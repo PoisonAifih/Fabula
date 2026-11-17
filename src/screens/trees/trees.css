@@ -102,9 +102,7 @@
 .person-node {
   position: relative;
   display: grid;
-  grid-template-columns: 40px 1fr;
-  gap: 8px;
-  align-items: center;
+  place-items: stretch;
   padding: 6px 8px;
   border: 1px solid var(--paper-muted);
   background: linear-gradient(180deg, rgba(255,255,255,0.55), rgba(255,255,255,0.18));
@@ -112,6 +110,31 @@
   box-shadow: 2px 2px 0 rgba(80, 55, 25, 0.12);
   text-align: left;
   cursor: pointer;
+}
+.person-inner {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  gap: 8px;
+  align-items: center;
+  min-height: 100%;
+}
+.person-node.placeholder {
+  opacity: 0.72;
+  border-style: dashed;
+  background: linear-gradient(180deg, rgba(255,255,255,0.28), rgba(255,255,255,0.08));
+}
+.person-node.placeholder .person-inner {
+  transform: scale(0.92);
+  transform-origin: center;
+}
+.person-node.placeholder .person-text strong {
+  font-style: italic;
+  font-weight: 500;
+  color: var(--paper-muted);
+}
+.person-node.placeholder .placeholder-sil {
+  color: var(--paper-muted);
+  font-style: italic;
 }
 .person-ordinal {
   position: absolute; top: 2px; right: 4px;

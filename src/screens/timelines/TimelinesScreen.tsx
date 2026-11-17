@@ -7,7 +7,7 @@ import {
   listEvents, listTimelines, updateEvent, updateTimeline,
 } from '../../db/timelines'
 import type { Character, ID, Project, StoryEvent, Timeline } from '../../db/schema'
-import { checkEvent } from '../../lib/checks'
+import { checkEvent, isPlaceholder } from '../../lib/checks'
 import { monogram } from '../../lib/portrait'
 import { formatStoryTime, parseStoryTime, type TimeMode } from '../../lib/time'
 import './timelines.css'
@@ -504,12 +504,15 @@ function EventEditor({
     }
   }
 
-  const filtered = characters.filter((c) => {
-    if (characterIds.includes(c.id)) return false
-    const q = charQuery.trim().toLowerCase()
-    if (!q) return true
-    return c.name.toLowerCase().includes(q) || c.aliases.some((a) => a.toLowerCase().includes(q))
-  })
+  const filtered = characters
+    .filter((c) => {
+      if (characterIds.includes(c.id)) return false
+      const q = charQuery.trim().toLowerCase()
+      if (!q) return true
+      return c.name.toLowerCase().includes(q) || c.aliases.some((a) => a.toLowerCase().includes(q))
+    })
+    .slice()
+    .sort((a, b) => Number(isPlaceholder(a)) - Number(isPlaceholder(b)) || a.name.localeCompare(b.name))
 
   return (
     <div className="tl-editor-veil" onClick={onClose}>
@@ -616,7 +619,7 @@ function EventEditor({
                 <li key={c.id}>
                   <button
                     type="button"
-                    className="btn"
+                    className={`btn ${isPlaceholder(c) ? 'tl-char-placeholder' : ''}`}
                     onClick={() => {
                       const next = [...characterIds, c.id]
                       setCharacterIds(next)
@@ -624,7 +627,7 @@ function EventEditor({
                       if (event) updateEvent(event.id, { characterIds: next })
                     }}
                   >
-                    {c.name}
+                    {c.name}{isPlaceholder(c) ? ' · placeholder' : ''}
                   </button>
                 </li>
               ))}

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
@@ -7,7 +7,7 @@ import {
 } from '../../db/characters'
 import { listEventsForCharacter } from '../../db/timelines'
 import type { Character, ID, Project, Relation, RelationType } from '../../db/schema'
-import { checkSiblingOrder } from '../../lib/checks'
+import { checkSiblingOrder, isPlaceholder } from '../../lib/checks'
 import { fileToPortraitDataUrl, monogram } from '../../lib/portrait'
 import { ordinalLabel, relatedSiblingGroup, sortSiblings } from '../../lib/siblings'
 import { hasParentPath } from '../trees/layout'
@@ -61,6 +61,7 @@ export default function CharactersScreen({ project }: { project: Project }) {
   const characters = useLiveQuery(() => listCharacters(project.id), [project.id], [])
   const [query, setQuery] = useState('')
   const [creating, setCreating] = useState(false)
+  const [placeholdersOpen, setPlaceholdersOpen] = useState(false)
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -70,6 +71,10 @@ export default function CharactersScreen({ project }: { project: Project }) {
       || c.aliases.some((a) => a.toLowerCase().includes(q)),
     )
   }, [characters, query])
+
+  const mainList = useMemo(() => filtered.filter((c) => !isPlaceholder(c)), [filtered])
+  const placeholderList = useMemo(() => filtered.filter((c) => isPlaceholder(c)), [filtered])
+  const searching = query.trim().length > 0
 
   const selected = characterId ? characters.find((c) => c.id === characterId) : null
   if (characterId && characters.length > 0 && !selected) {
@@ -81,7 +86,19 @@ export default function CharactersScreen({ project }: { project: Project }) {
       <aside className="chars-rail">
         <div className="chars-rail-head">
           <h2 className="section-label"><em>☉</em> Roster</h2>
-          <button type="button" className="btn" onClick={() => setCreating(true)}>+ New character</button>
+          <div className="chars-rail-actions">
+            <button type="button" className="btn" onClick={() => setCreating(true)}>+ New character</button>
+            <button
+              type="button"
+              className="btn"
+              onClick={async () => {
+                const c = await createCharacter(project.id, 'Unknown', { placeholder: true })
+                navigate(`/p/${project.id}/characters/${c.id}`)
+              }}
+            >
+              + Placeholder
+            </button>
+          </div>
         </div>
         <label className="field chars-search">
           <span className="sr-only">Search</span>
@@ -94,22 +111,37 @@ export default function CharactersScreen({ project }: { project: Project }) {
         {filtered.length === 0 ? (
           <p className="hand empty-hint">{characters.length ? 'No matches.' : 'No souls recorded yet.'}</p>
         ) : (
-          <ul className="chars-list">
-            {filtered.map((c) => (
-              <li key={c.id}>
-                <Link
-                  to={`/p/${project.id}/characters/${c.id}`}
-                  className={`dossier-card ${c.id === characterId ? 'on' : ''}`}
+          <>
+            <ul className="chars-list">
+              {mainList.map((c) => (
+                <li key={c.id}>
+                  <RosterCard projectId={project.id} character={c} selectedId={characterId} />
+                </li>
+              ))}
+            </ul>
+            {placeholderList.length > 0 && (
+              <div className="placeholder-group">
+                <button
+                  type="button"
+                  className="placeholder-toggle"
+                  onClick={() => setPlaceholdersOpen((o) => !o)}
+                  aria-expanded={searching || placeholdersOpen}
                 >
-                  <Thumb character={c} />
-                  <span className="dossier-card-text">
-                    <span className="dossier-card-name">{c.name}</span>
-                    {c.role && <span className="dossier-card-role">{c.role}</span>}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+                  Placeholders ({placeholderList.length})
+                  <span aria-hidden>{(searching || placeholdersOpen) ? '▾' : '▸'}</span>
+                </button>
+                {(searching || placeholdersOpen) && (
+                  <ul className="chars-list placeholder-list">
+                    {placeholderList.map((c) => (
+                      <li key={c.id}>
+                        <RosterCard projectId={project.id} character={c} selectedId={characterId} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </>
         )}
       </aside>
 
@@ -147,7 +179,29 @@ export default function CharactersScreen({ project }: { project: Project }) {
   )
 }
 
+function RosterCard({ projectId, character: c, selectedId }: {
+  projectId: ID
+  character: Character
+  selectedId?: string
+}) {
+  return (
+    <Link
+      to={`/p/${projectId}/characters/${c.id}`}
+      className={`dossier-card ${c.id === selectedId ? 'on' : ''} ${isPlaceholder(c) ? 'placeholder' : ''}`}
+    >
+      <Thumb character={c} />
+      <span className="dossier-card-text">
+        <span className="dossier-card-name">{c.name}</span>
+        {c.role && <span className="dossier-card-role">{c.role}</span>}
+      </span>
+    </Link>
+  )
+}
+
 function Thumb({ character: c }: { character: Character }) {
+  if (isPlaceholder(c) && !c.portrait) {
+    return <span className="dossier-mono placeholder-sil" aria-hidden>?</span>
+  }
   if (c.portrait) return <img src={c.portrait} alt="" className="dossier-thumb" />
   return <span className="dossier-mono" aria-hidden>{monogram(c.name)}</span>
 }
@@ -192,12 +246,31 @@ function Dossier({ character: c, project, characters, onDeleted }: {
     return `${ordinalLabel(idx + 1)} of ${ordered.length}`
   }, [siblingGroup, c.id])
 
+  const nameRef = useRef<HTMLInputElement>(null)
+
   return (
     <div className="dossier">
+      {isPlaceholder(c) && (
+        <div className="placeholder-banner" role="status">
+          <span>Placeholder character — not important</span>
+          <button
+            type="button"
+            className="btn primary"
+            onClick={async () => {
+              await updateCharacter(c.id, { placeholder: undefined })
+              window.setTimeout(() => nameRef.current?.focus(), 50)
+            }}
+          >
+            Make it a real character
+          </button>
+        </div>
+      )}
       <header className="dossier-head">
         <div className="portrait-slot">
           {c.portrait ? (
             <img src={c.portrait} alt="" className="portrait" />
+          ) : isPlaceholder(c) ? (
+            <span className="portrait-empty placeholder-sil" aria-hidden>?</span>
           ) : (
             <span className="portrait-empty" aria-hidden>{monogram(c.name)}</span>
           )}
@@ -237,6 +310,7 @@ function Dossier({ character: c, project, characters, onDeleted }: {
           <label className="field">
             <span>Name</span>
             <input
+              ref={nameRef}
               defaultValue={c.name}
               onBlur={(e) => e.target.value.trim() && updateCharacter(c.id, { name: e.target.value.trim() })}
             />

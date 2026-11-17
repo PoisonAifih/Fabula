@@ -1,6 +1,10 @@
 import type { Character, ID, StoryEvent } from '../db/schema'
 import { formatStoryTime } from './time'
 
+export function isPlaceholder(c: Pick<Character, 'placeholder'> | null | undefined) {
+  return !!c?.placeholder
+}
+
 /** Continuity warnings for a story event vs linked characters. */
 export function checkEvent(
   event: Pick<StoryEvent, 'storyTime' | 'approximate' | 'characterIds'>,
@@ -12,6 +16,8 @@ export function checkEvent(
   for (const id of event.characterIds) {
     const c = charactersById.get(id)
     if (!c) continue
+    // Skip placeholders unless they have the relevant years set.
+    if (isPlaceholder(c) && c.birthTime == null && c.deathTime == null) continue
 
     if (c.birthTime != null && c.birthTime - tol > event.storyTime) {
       warnings.push(
@@ -30,9 +36,13 @@ export function checkEvent(
 
 /** Manual child numbers that disagree with birth years. */
 export function checkSiblingOrder(
-  siblings: Pick<Character, 'name' | 'birthOrder' | 'birthTime'>[],
+  siblings: Pick<Character, 'name' | 'birthOrder' | 'birthTime' | 'placeholder'>[],
 ): string[] {
-  const ranked = siblings.filter((c) => c.birthOrder != null && c.birthTime != null)
+  const ranked = siblings.filter((c) => {
+    if (c.birthOrder == null || c.birthTime == null) return false
+    if (isPlaceholder(c)) return true // only if years are set (already required)
+    return true
+  })
   const warnings: string[] = []
   for (let i = 0; i < ranked.length; i++) {
     for (let j = i + 1; j < ranked.length; j++) {
@@ -51,11 +61,13 @@ export function checkSiblingOrder(
 
 /** Soft warnings for distant-descendant gaps vs birth years. */
 export function checkDescendantGap(
-  ancestor: Pick<Character, 'name' | 'birthTime'>,
-  descendant: Pick<Character, 'name' | 'birthTime'>,
+  ancestor: Pick<Character, 'name' | 'birthTime' | 'placeholder'>,
+  descendant: Pick<Character, 'name' | 'birthTime' | 'placeholder'>,
   generations?: number,
 ): string[] {
   const warnings: string[] = []
+  if (isPlaceholder(ancestor) && ancestor.birthTime == null) return warnings
+  if (isPlaceholder(descendant) && descendant.birthTime == null) return warnings
   if (ancestor.birthTime == null || descendant.birthTime == null) return warnings
   if (descendant.birthTime <= ancestor.birthTime) {
     warnings.push(

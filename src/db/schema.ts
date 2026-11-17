@@ -52,6 +52,8 @@ export interface Character extends Scoped {
   deathTime?: number
   /** Manual child number (1 = first-born). Undefined = auto by birth year. */
   birthOrder?: number
+  /** Unimportant / unknown cast member that still holds the tree together. */
+  placeholder?: boolean
   bio: string
   fields: Record<string, string>
   secret?: string

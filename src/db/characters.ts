@@ -3,15 +3,22 @@ import type { Character, ID, Relation, RelationType } from './schema'
 
 const now = () => Date.now()
 
-export async function createCharacter(projectId: ID, name: string) {
+export async function createCharacter(
+  projectId: ID,
+  name: string,
+  opts?: { placeholder?: boolean },
+) {
   const t = now()
+  const placeholder = !!opts?.placeholder
+  const trimmed = name.trim()
   const character: Character = {
     id: newId(),
     projectId,
-    name: name.trim(),
+    name: trimmed || (placeholder ? 'Unknown' : ''),
     aliases: [],
     bio: '',
     fields: {},
+    placeholder: placeholder || undefined,
     createdAt: t,
     updatedAt: t,
   }

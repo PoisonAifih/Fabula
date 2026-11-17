@@ -66,10 +66,16 @@ export function deleteProject(id: ID) {
 export async function projectCounts(projectId: ID) {
   const count = (table: Dexie.Table) =>
     table.where('projectId').equals(projectId).filter((r) => !r.deletedAt).count()
-  const [timelines, events, characters, trees, boards, references, chapters, alerts] = await Promise.all([
-    count(db.timelines), count(db.events), count(db.characters), count(db.trees),
+  const liveChars = await db.characters
+    .where('projectId').equals(projectId)
+    .filter((c) => !c.deletedAt)
+    .toArray()
+  const characters = liveChars.filter((c) => !c.placeholder).length
+  const placeholders = liveChars.filter((c) => !!c.placeholder).length
+  const [timelines, events, trees, boards, references, chapters, alerts] = await Promise.all([
+    count(db.timelines), count(db.events), count(db.trees),
     count(db.boards), count(db.references), count(db.chapters),
     db.alerts.where('projectId').equals(projectId).filter((a) => a.status === 'open' && !a.deletedAt).count(),
   ])
-  return { timelines, events, characters, trees, boards, references, chapters, alerts }
+  return { timelines, events, characters, placeholders, trees, boards, references, chapters, alerts }
 }

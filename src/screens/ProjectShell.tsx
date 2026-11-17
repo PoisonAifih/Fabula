@@ -76,7 +76,6 @@ export default function ProjectShell() {
 function Overview({ project }: { project: Project }) {
   const counts = useLiveQuery(() => projectCounts(project.id), [project.id])
   const stats: [string, number | undefined][] = [
-    ['Characters', counts?.characters],
     ['Family trees', counts?.trees],
     ['Timelines', counts?.timelines],
     ['Events', counts?.events],
@@ -117,6 +116,15 @@ function Overview({ project }: { project: Project }) {
       <section>
         <h2 className="section-label"><em>02</em> Ledger</h2>
         <dl className="ledger">
+          <div>
+            <dt>Characters</dt>
+            <dd>
+              {counts?.characters ?? '–'}
+              {(counts?.placeholders ?? 0) > 0 && (
+                <span className="ledger-note"> + {counts!.placeholders} placeholders</span>
+              )}
+            </dd>
+          </div>
           {stats.map(([label, n]) => (
             <div key={label}>
               <dt>{label}</dt>

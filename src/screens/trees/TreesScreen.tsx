@@ -8,9 +8,10 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import {
-  addRelation, createCharacter, isDuplicateRelation, listCharacters, listRelations,
+  addRelation, createCharacter, deleteCharacter, isDuplicateRelation, listCharacters, listRelations,
   removeRelation, updateCharacter, updateRelation,
 } from '../../db/characters'
+import { isPlaceholder } from '../../lib/checks'
 import { createTree, deleteTree, listTrees, updateTree } from '../../db/trees'
 import type { Character, FamilyTree, ID, Project, Relation, RelationType } from '../../db/schema'
 import { monogram } from '../../lib/portrait'
@@ -453,6 +454,40 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
               Open character details
             </button>
             <hr />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={async () => {
+                const p = await createCharacter(project.id, 'Unknown', { placeholder: true })
+                await addRelation({ projectId: project.id, fromId: p.id, toId: menu.id, type: 'parent' })
+                setMenu(null)
+              }}
+            >
+              Add unknown parent
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={async () => {
+                const p = await createCharacter(project.id, 'Unknown', { placeholder: true })
+                await addRelation({ projectId: project.id, fromId: menu.id, toId: p.id, type: 'spouse' })
+                setMenu(null)
+              }}
+            >
+              Add unknown spouse
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={async () => {
+                const p = await createCharacter(project.id, 'Unknown', { placeholder: true })
+                await addRelation({ projectId: project.id, fromId: menu.id, toId: p.id, type: 'parent' })
+                setMenu(null)
+              }}
+            >
+              Add unknown child
+            </button>
+            <hr />
             <button type="button" role="menuitem" onClick={() => openRelative('parent')}>Add parent</button>
             <button type="button" role="menuitem" onClick={() => openRelative('child')}>Add child</button>
             {menuPartners.map((p) => (
@@ -506,6 +541,45 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
                     Open in {t.name}
                   </button>
                 ))}
+              </>
+            )}
+            {isPlaceholder(menuChar) && (
+              <>
+                <hr />
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={async () => {
+                    const raw = window.prompt('Rename placeholder', menuChar.name)
+                    if (raw === null) return
+                    const name = raw.trim() || 'Unknown'
+                    await updateCharacter(menu.id, { name })
+                    setMenu(null)
+                  }}
+                >
+                  Rename…
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={async () => {
+                    await updateCharacter(menu.id, { placeholder: undefined })
+                    setMenu(null)
+                  }}
+                >
+                  Make real character
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={async () => {
+                    if (!confirm(`Delete placeholder "${menuChar.name}" and its relations?`)) return
+                    await deleteCharacter(menu.id)
+                    setMenu(null)
+                  }}
+                >
+                  Delete placeholder
+                </button>
               </>
             )}
             <hr />
@@ -634,6 +708,7 @@ type PersonData = {
 
 function PersonNode({ data, selected }: NodeProps<Node<PersonData>>) {
   const c = data.character
+  const ph = isPlaceholder(c)
   const years = [
     c.birthTime != null ? String(c.birthTime) : '?',
     c.deathTime != null ? String(c.deathTime) : '',
@@ -644,7 +719,7 @@ function PersonNode({ data, selected }: NodeProps<Node<PersonData>>) {
 
   return (
     <div
-      className={`person-node ${selected ? 'on' : ''} ${data.pulse ? 'pulse' : ''}`}
+      className={`person-node ${selected ? 'on' : ''} ${data.pulse ? 'pulse' : ''} ${ph ? 'placeholder' : ''}`}
       style={{ width: TREE_NODE_W, height: TREE_NODE_H }}
       title={c.name}
     >
@@ -652,17 +727,21 @@ function PersonNode({ data, selected }: NodeProps<Node<PersonData>>) {
       <Handle type="source" position={Position.Bottom} id="bottom" className="person-handle" isConnectable={false} />
       <Handle type="target" position={Position.Left} id="left" className="person-handle" isConnectable={false} />
       <Handle type="source" position={Position.Right} id="right" className="person-handle" isConnectable={false} />
-      {data.ordinal && <span className="person-ordinal">{data.ordinal}</span>}
-      {data.otherTrees && data.otherTrees.length > 0 && (
-        <span className="person-cross-tab" title={crossTitle}>↗</span>
-      )}
-      {c.portrait
-        ? <img src={c.portrait} alt="" className="person-thumb" />
-        : <span className="person-mono">{monogram(c.name)}</span>}
-      <span className="person-text">
-        <strong>{c.name}</strong>
-        <span>{years === '?' ? '—' : years}</span>
-      </span>
+      <div className="person-inner">
+        {data.ordinal && <span className="person-ordinal">{data.ordinal}</span>}
+        {data.otherTrees && data.otherTrees.length > 0 && (
+          <span className="person-cross-tab" title={crossTitle}>↗</span>
+        )}
+        {ph && !c.portrait
+          ? <span className="person-mono placeholder-sil">?</span>
+          : c.portrait
+            ? <img src={c.portrait} alt="" className="person-thumb" />
+            : <span className="person-mono">{monogram(c.name)}</span>}
+        <span className="person-text">
+          <strong>{c.name}</strong>
+          <span>{years === '?' ? '—' : years}</span>
+        </span>
+      </div>
     </div>
   )
 }
@@ -750,6 +829,7 @@ function AddRelativeModal({
   const [mode, setMode] = useState<'existing' | 'new'>('existing')
   const [otherId, setOtherId] = useState(characters.find((c) => c.id !== defaultFromId)?.id ?? '')
   const [newName, setNewName] = useState('')
+  const [asPlaceholder, setAsPlaceholder] = useState(false)
   const [secondParentId, setSecondParentId] = useState<ID | ''>(defaultSecondParentId || '')
   const [generations, setGenerations] = useState('')
   const [dupMsg, setDupMsg] = useState('')
@@ -769,8 +849,10 @@ function AddRelativeModal({
           if (!fromId) return
           let toId = otherId
           if (mode === 'new') {
-            if (!newName.trim()) return
-            const c = await createCharacter(projectId, newName.trim())
+            if (!asPlaceholder && !newName.trim()) return
+            const c = await createCharacter(projectId, newName.trim() || 'Unknown', {
+              placeholder: asPlaceholder,
+            })
             toId = c.id
           }
           if (!toId) return
@@ -869,14 +951,29 @@ function AddRelativeModal({
           <label className="field">
             <span>Character</span>
             <select value={otherId} onChange={(e) => { setOtherId(e.target.value); setDupMsg('') }} disabled={!others.length}>
-              {others.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              {others.map((c) => <option key={c.id} value={c.id}>{c.name}{isPlaceholder(c) ? ' (placeholder)' : ''}</option>)}
             </select>
           </label>
         ) : (
-          <label className="field">
-            <span>Name</span>
-            <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="New relative" autoFocus />
-          </label>
+          <>
+            <label className="field">
+              <span>Name{asPlaceholder ? ' (optional)' : ''}</span>
+              <input
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder={asPlaceholder ? 'Unknown' : 'New relative'}
+                autoFocus
+              />
+            </label>
+            <label className="tl-approx">
+              <input
+                type="checkbox"
+                checked={asPlaceholder}
+                onChange={(e) => setAsPlaceholder(e.target.checked)}
+              />
+              Placeholder (unimportant / unknown)
+            </label>
+          </>
         )}
         {kind === 'child' && (
           <label className="field">
@@ -910,7 +1007,7 @@ function AddRelativeModal({
           <button
             type="submit"
             className="btn primary"
-            disabled={mode === 'existing' ? !otherId || !fromId : !newName.trim() || !fromId}
+            disabled={mode === 'existing' ? !otherId || !fromId : (!asPlaceholder && !newName.trim()) || !fromId}
           >
             Link
           </button>

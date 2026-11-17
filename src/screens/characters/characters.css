@@ -11,7 +11,26 @@
   margin-bottom: 12px;
 }
 .chars-rail-head .section-label { flex: 1; margin: 0; min-width: 120px; }
+.chars-rail-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .chars-rail .btn { padding: 0.25rem 0.55rem; font-size: 0.72rem; }
+.placeholder-group { margin-top: 14px; }
+.placeholder-toggle {
+  width: 100%; display: flex; justify-content: space-between; align-items: center;
+  border: none; background: transparent; padding: 6px 4px;
+  font-family: var(--font-display); font-size: 0.78rem; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--paper-muted);
+  cursor: pointer;
+}
+.placeholder-list { opacity: 0.78; }
+.dossier-card.placeholder .dossier-card-name { font-style: italic; color: var(--paper-muted); }
+.placeholder-sil { color: var(--paper-muted) !important; font-style: italic; }
+.placeholder-banner {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 12px; margin-bottom: 8px;
+  border: 1px dashed color-mix(in srgb, var(--paper-muted) 55%, transparent);
+  background: color-mix(in srgb, var(--paper-muted) 8%, transparent);
+  font-family: var(--font-hand); font-size: 1.25rem; color: var(--paper-muted);
+}
 .chars-search { margin-bottom: 10px; }
 
 .chars-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
