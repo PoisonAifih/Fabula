@@ -1,0 +1,17 @@
+name = "fabula-d1-gateway"
+main = "src/index.ts"
+compatibility_date = "2024-11-01"
+
+# Setup:
+#   npx wrangler d1 create fabula
+#   paste database_id below
+#   npx wrangler d1 migrations apply fabula --remote   # or --local
+#   npx wrangler secret put GATEWAY_SECRET             # must match server D1_GATEWAY_SECRET
+#   npx wrangler deploy
+# Auth: Authorization: Bearer <GATEWAY_SECRET>  (no CORS; VPS only)
+
+[[d1_databases]]
+binding = "DB"
+database_name = "fabula"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"

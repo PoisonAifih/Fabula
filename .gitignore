@@ -2,10 +2,10 @@ node_modules
 dist
 src-tauri/target
 src-tauri/gen
-.env
-.env.*
+.dev.vars
+**/.env*
+!**/.env.example
 *.log
 .DS_Store
 *.md
 # docs / plans stay local
-*.md

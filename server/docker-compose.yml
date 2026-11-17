@@ -1,0 +1,15 @@
+# VPS setup:
+#   1. cp .env.example .env and fill every secret (OWNER_GITHUB_ID, JWT_SECRET,
+#      D1_GATEWAY_*, GITHUB_CLIENT_ID)
+#   2. docker compose up -d --build
+#   3. curl http://127.0.0.1:8787/health
+#   4. Put HTTPS reverse proxy in front; set TRUST_PROXY=1 in .env behind that proxy
+
+services:
+  fabula-server:
+    build: .
+    env_file: .env
+    # Bind localhost only; terminate TLS on the host reverse proxy (Caddy/nginx).
+    ports:
+      - "127.0.0.1:8787:8787"
+    restart: unless-stopped
