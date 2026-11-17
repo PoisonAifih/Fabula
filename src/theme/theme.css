@@ -20,6 +20,8 @@
   --gold-dim: #8a6f3e;
   --accent: #9e3b2a;
   --accent-ink: #f3e6d0;
+  --btn-ink: var(--gold);
+  --btn-edge: var(--gold-dim);
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
   --radius: 4px;
 }
@@ -41,6 +43,8 @@
   --gold-dim: #b89a62;
   --accent: #8e3324;
   --accent-ink: #fbf5e6;
+  --btn-ink: var(--gold);
+  --btn-edge: var(--gold-dim);
   --shadow: 0 10px 26px rgba(80, 55, 25, 0.25);
 }
 
@@ -68,8 +72,8 @@ button { font: inherit; cursor: pointer; }
 
 .btn {
   background: transparent;
-  color: var(--gold);
-  border: 1px solid var(--gold-dim);
+  color: var(--btn-ink, var(--gold));
+  border: 1px solid var(--btn-edge, var(--gold-dim));
   border-radius: var(--radius);
   padding: 0.4rem 0.9rem;
   font-family: var(--font-display);
@@ -78,13 +82,45 @@ button { font: inherit; cursor: pointer; }
   text-transform: uppercase;
   font-size: 0.85rem;
 }
-.btn:hover { border-color: var(--gold); background: rgba(201, 164, 92, 0.08); }
-.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn:hover {
+  border-color: var(--btn-ink, var(--gold));
+  background: color-mix(in srgb, var(--btn-ink, var(--gold)) 12%, transparent);
+}
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
 .btn.primary:hover { filter: brightness(1.1); }
+.btn.danger-ghost,
+.danger-ghost {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 65%, #2e2418);
+  font-weight: 700;
+}
+.btn.danger-ghost:hover,
+.danger-ghost:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-color: var(--accent);
+}
+
+/* Stronger outline buttons on parchment surfaces */
+.page,
+.parchment-card,
+.node-menu {
+  --btn-ink: #5a2a1a;
+  --btn-edge: color-mix(in srgb, #5a2a1a 60%, transparent);
+}
+.page .btn,
+.parchment-card .btn,
+.node-menu .btn {
+  font-weight: 700;
+}
+.page .btn:hover,
+.parchment-card .btn:hover,
+.node-menu .btn:hover {
+  background: color-mix(in srgb, #5a2a1a 10%, transparent);
+}
 
 .field { display: grid; gap: 0.25rem; }
 .field span { font-family: var(--font-display); font-size: 0.8rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--paper-muted); }
-.field input, .field textarea {
+.field input, .field textarea, .field select {
   font: inherit;
   color: var(--paper-ink);
   background: rgba(255, 255, 255, 0.35);
@@ -93,7 +129,7 @@ button { font: inherit; cursor: pointer; }
   padding: 0.35rem 0.2rem;
   outline: none;
 }
-.field input:focus, .field textarea:focus { border-bottom-color: var(--accent); }
+.field input:focus, .field textarea:focus, .field select:focus { border-bottom-color: var(--accent); }
 
 .section-label {
   display: flex; align-items: baseline; gap: 0.6rem;

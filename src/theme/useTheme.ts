@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useSyncExternalStore } from 'react'
 
 type Theme = 'dark' | 'light'
 const KEY = 'fabula.theme'
@@ -11,11 +11,24 @@ function readTheme(): Theme {
   }
 }
 
+// One shared store so every toggle on screen stays in sync.
+let current: Theme = readTheme()
+const listeners = new Set<() => void>()
+document.documentElement.dataset.theme = current
+
+function setTheme(next: Theme) {
+  current = next
+  document.documentElement.dataset.theme = next
+  try { localStorage.setItem(KEY, next) } catch { /* storage unavailable */ }
+  listeners.forEach((l) => l())
+}
+
+function subscribe(l: () => void) {
+  listeners.add(l)
+  return () => { listeners.delete(l) }
+}
+
 export function useTheme() {
-  const [theme, setTheme] = useState<Theme>(readTheme)
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme
-    try { localStorage.setItem(KEY, theme) } catch { /* storage unavailable */ }
-  }, [theme])
-  return { theme, toggle: () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')) }
+  const theme = useSyncExternalStore(subscribe, () => current)
+  return { theme, toggle: () => setTheme(theme === 'dark' ? 'light' : 'dark') }
 }

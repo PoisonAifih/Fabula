@@ -97,5 +97,4 @@
 }
 .swatch.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--paper); }
 .card-actions { display: flex; justify-content: flex-end; gap: 10px; }
-.parchment-card .btn:not(.primary) { color: var(--paper-muted); border-color: var(--paper-muted); }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }

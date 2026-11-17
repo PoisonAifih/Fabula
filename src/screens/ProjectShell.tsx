@@ -2,6 +2,9 @@ import { Link, NavLink, Navigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, projectCounts, updateProject } from '../db/db'
 import type { Project } from '../db/schema'
+import CharactersScreen from './characters/CharactersScreen'
+import TreesScreen from './trees/TreesScreen'
+import { useTheme } from '../theme/useTheme'
 import './ProjectShell.css'
 
 const TABS = [
@@ -16,6 +19,7 @@ const TABS = [
 ] as const
 
 export default function ProjectShell() {
+  const { theme, toggle } = useTheme()
   const { projectId = '', tab = 'overview' } = useParams()
   const project = useLiveQuery(() => db.projects.get(projectId), [projectId], null)
 
@@ -27,25 +31,41 @@ export default function ProjectShell() {
 
   return (
     <div className="shell">
-      <header className="shell-head">
-        <Link to="/" className="back" title="Back to shelf">‹ Shelf</Link>
-        <h1>{project.title}</h1>
-      </header>
+      <aside className="shelf-rail">
+        <Link to="/" className="back" title="Back to the library">‹ Library</Link>
+        <h1 className="rail-title" title={project.title}>{project.title}</h1>
+        {project.subtitle && <p className="rail-sub">{project.subtitle}</p>}
 
-      <nav className="tabs" aria-label="Story sections">
-        {TABS.map((t) => (
-          <NavLink key={t.id} to={`/p/${projectId}/${t.id}`} className={({ isActive }) => `tab ${isActive ? 'on' : ''}`}>
-            <span className="tab-glyph" aria-hidden>{t.glyph}</span>
-            {t.label}
-          </NavLink>
-        ))}
-      </nav>
+        <nav className="bookmarks" aria-label="Story sections">
+          {TABS.map((t) => (
+            <NavLink
+              key={t.id}
+              to={`/p/${projectId}/${t.id}`}
+              className={() => `bookmark ${current.id === t.id ? 'on' : ''}`}
+              end={t.id !== 'characters' && t.id !== 'trees'}
+            >
+              <span className="bookmark-glyph" aria-hidden>{t.glyph}</span>
+              <span className="bookmark-label">{t.label}</span>
+            </NavLink>
+          ))}
+        </nav>
 
-      <article className="journal">
-        <div className="page">
-          {current.id === 'overview' ? <Overview project={project} /> : <ComingSoon label={current.label} phase={current.phase} />}
-        </div>
-      </article>
+        <button className="rail-theme btn" onClick={toggle} title="Switch theme">
+          {theme === 'dark' ? 'Parchment theme' : 'Leather theme'}
+        </button>
+      </aside>
+
+      <main className="workspace page">
+        {current.id === 'overview' ? (
+          <Overview project={project} />
+        ) : current.id === 'characters' ? (
+          <CharactersScreen project={project} />
+        ) : current.id === 'trees' ? (
+          <TreesScreen project={project} />
+        ) : (
+          <ComingSoon label={current.label} phase={current.phase} />
+        )}
+      </main>
     </div>
   )
 }

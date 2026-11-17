@@ -1,0 +1,116 @@
+import { db, newId } from './db'
+import type { Character, ID, Relation, RelationType } from './schema'
+
+const now = () => Date.now()
+
+export async function createCharacter(projectId: ID, name: string) {
+  const t = now()
+  const character: Character = {
+    id: newId(),
+    projectId,
+    name: name.trim(),
+    aliases: [],
+    bio: '',
+    fields: {},
+    createdAt: t,
+    updatedAt: t,
+  }
+  await db.characters.add(character)
+  return character
+}
+
+export async function updateCharacter(
+  id: ID,
+  changes: Partial<Omit<Character, 'id' | 'projectId' | 'createdAt'>>,
+) {
+  const t = now()
+  const unset: (keyof Character)[] = []
+  const patch: Partial<Character> = { updatedAt: t }
+  for (const key of Object.keys(changes) as (keyof typeof changes)[]) {
+    const v = changes[key]
+    if (v === undefined) unset.push(key as keyof Character)
+    else (patch as Record<string, unknown>)[key as string] = v
+  }
+  await db.characters.update(id, patch)
+  if (unset.length) {
+    await db.characters.where('id').equals(id).modify((row) => {
+      for (const k of unset) delete (row as unknown as Record<string, unknown>)[k]
+    })
+  }
+}
+
+/** Soft-delete character and all of its relations. */
+export async function deleteCharacter(id: ID) {
+  const t = now()
+  await db.transaction('rw', db.characters, db.relations, async () => {
+    await db.characters.update(id, { deletedAt: t, updatedAt: t })
+    await db.relations
+      .where('fromId').equals(id)
+      .or('toId').equals(id)
+      .modify((r) => {
+        if (!r.deletedAt) {
+          r.deletedAt = t
+          r.updatedAt = t
+        }
+      })
+  })
+}
+
+export function listCharacters(projectId: ID) {
+  return db.characters.where('projectId').equals(projectId).filter((c) => !c.deletedAt).sortBy('name')
+}
+
+const SYMMETRIC: RelationType[] = ['spouse', 'partner', 'sibling', 'rival']
+
+export function isDuplicateRelation(
+  existing: Relation[],
+  fromId: ID,
+  toId: ID,
+  type: RelationType,
+) {
+  return existing.some((r) => {
+    if (r.type !== type) return false
+    if (r.fromId === fromId && r.toId === toId) return true
+    if (SYMMETRIC.includes(type) && r.fromId === toId && r.toId === fromId) return true
+    return false
+  })
+}
+
+export async function addRelation(input: {
+  projectId: ID
+  fromId: ID
+  toId: ID
+  type: RelationType
+  label?: string
+}) {
+  const t = now()
+  const relation: Relation = {
+    id: newId(),
+    projectId: input.projectId,
+    fromId: input.fromId,
+    toId: input.toId,
+    type: input.type,
+    label: input.label?.trim() || undefined,
+    createdAt: t,
+    updatedAt: t,
+  }
+  await db.relations.add(relation)
+  return relation
+}
+
+export function removeRelation(id: ID) {
+  const t = now()
+  return db.relations.update(id, { deletedAt: t, updatedAt: t })
+}
+
+export function listRelationsFor(characterId: ID) {
+  return db.relations
+    .where('fromId').equals(characterId)
+    .or('toId').equals(characterId)
+    .filter((r) => !r.deletedAt)
+    .toArray()
+}
+
+export function listRelations(projectId: ID) {
+  return db.relations.where('projectId').equals(projectId).filter((r) => !r.deletedAt).toArray()
+}

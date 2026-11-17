@@ -1,51 +1,159 @@
-.shell { max-width: 1200px; margin: 0 auto; padding: 18px 16px 48px; }
+/* Full-viewport workspace: bookshelf rail + parchment page */
 
-.shell-head { display: flex; align-items: baseline; gap: 18px; padding-right: 130px; margin-bottom: 18px; }
-.shell-head h1 { font-size: clamp(1.6rem, 4vw, 2.4rem); color: var(--gold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.back { font-family: var(--font-display); color: var(--muted); text-decoration: none; letter-spacing: 0.08em; white-space: nowrap; }
+.shell {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  min-height: 100vh;
+  width: 100%;
+}
+
+.shelf-rail {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 14px 16px 16px;
+  overflow: hidden;
+  background:
+    linear-gradient(90deg, rgba(0,0,0,0.28) 0 10px, transparent 10px),
+    repeating-linear-gradient(180deg, transparent 0 48px, rgba(0,0,0,0.12) 48px 49px),
+    linear-gradient(165deg, var(--desk-1), var(--desk-2));
+  border-right: 1px solid color-mix(in srgb, var(--gold-dim) 45%, transparent);
+  box-shadow: inset -8px 0 18px rgba(0,0,0,0.25);
+  z-index: 5;
+}
+:root[data-theme='light'] .shelf-rail {
+  background:
+    linear-gradient(90deg, rgba(80,55,25,0.12) 0 10px, transparent 10px),
+    repeating-linear-gradient(180deg, transparent 0 48px, rgba(80,55,25,0.08) 48px 49px),
+    linear-gradient(165deg, #8b5e3c, #5e3c24);
+  box-shadow: inset -6px 0 14px rgba(60,35,15,0.2);
+}
+
+.back {
+  font-family: var(--font-display);
+  color: var(--muted);
+  text-decoration: none;
+  letter-spacing: 0.08em;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
 .back:hover { color: var(--gold); }
+:root[data-theme='light'] .shelf-rail .back { color: #e8cf94; }
+:root[data-theme='light'] .shelf-rail .back:hover { color: #fff4d4; }
 
-/* folder tabs sitting on top of the journal */
-.tabs { display: flex; gap: 4px; overflow-x: auto; padding: 0 12px; scrollbar-width: thin; }
-.tab {
-  flex: none;
-  display: flex; align-items: center; gap: 6px;
-  padding: 8px 14px 6px;
-  font-family: var(--font-display); font-weight: 600; font-size: 0.85rem;
-  letter-spacing: 0.08em; text-transform: uppercase; text-decoration: none;
-  color: var(--paper-muted);
-  background: linear-gradient(var(--paper-2), color-mix(in srgb, var(--paper-2) 80%, #000));
-  border-radius: 6px 6px 0 0;
-  box-shadow: inset 0 -6px 8px -6px rgba(0,0,0,0.35);
-  opacity: 0.8;
-  transform: translateY(4px);
-  transition: transform 0.15s, opacity 0.15s;
+.rail-title {
+  margin: 4px 0 0;
+  font-size: clamp(1.25rem, 2.2vw, 1.7rem);
+  color: var(--gold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.15;
 }
-.tab:hover { opacity: 1; transform: translateY(1px); }
-.tab.on { background: var(--paper); color: var(--paper-ink); opacity: 1; transform: none; box-shadow: none; }
-.tab-glyph { color: var(--accent); }
+:root[data-theme='light'] .rail-title { color: #e8cf94; text-shadow: 0 1px 0 rgba(0,0,0,0.25); }
 
-.journal {
-  padding: 14px;
-  background: linear-gradient(160deg, #4a2a1c, #2a170f);
-  border-radius: 6px;
-  box-shadow: var(--shadow), inset 0 0 0 1px rgba(201,164,92,0.25);
+.rail-sub {
+  margin: 0;
+  font-style: italic;
+  font-size: 0.92rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-:root[data-theme='light'] .journal { background: linear-gradient(160deg, #8b5e3c, #5e3c24); }
+:root[data-theme='light'] .rail-sub { color: rgba(232, 207, 148, 0.75); }
 
-.page {
-  min-height: 62vh;
-  padding: clamp(18px, 4vw, 40px);
+.bookmarks {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 14px;
+  padding-right: 6px;
+  overflow-y: auto;
+  flex: 1;
+  scrollbar-width: thin;
+}
+
+.bookmark {
+  --ribbon: color-mix(in srgb, var(--panel) 70%, var(--desk-2));
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% - 10px);
+  padding: 9px 22px 9px 12px;
+  text-decoration: none;
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.78rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  background:
+    linear-gradient(90deg, rgba(255,255,255,0.04), transparent 40%),
+    var(--ribbon);
+  border: 1px solid color-mix(in srgb, var(--gold-dim) 35%, transparent);
+  border-right: none;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 2px 2px 0 rgba(0,0,0,0.2);
+  transition: transform 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+:root[data-theme='light'] .bookmark {
+  --ribbon: color-mix(in srgb, #4a2a1c 75%, #2a170f);
+  color: #c9b48c;
+  border-color: rgba(201, 164, 92, 0.35);
+}
+
+.bookmark:hover {
+  transform: translateX(6px);
+  color: var(--gold);
+}
+:root[data-theme='light'] .bookmark:hover { color: #e8cf94; }
+
+.bookmark.on {
+  width: calc(100% + 8px);
+  transform: translateX(10px);
+  color: var(--paper-ink);
+  background: linear-gradient(90deg, rgba(255,255,255,0.35), transparent 55%), var(--paper);
+  border-color: color-mix(in srgb, var(--paper-muted) 50%, transparent);
+  box-shadow: 3px 3px 0 rgba(0,0,0,0.18), inset 0 0 18px rgba(120, 85, 40, 0.12);
+  z-index: 1;
+}
+.bookmark.on:hover { transform: translateX(10px); color: var(--paper-ink); }
+
+.bookmark-glyph { color: var(--gold-dim); flex: none; }
+.bookmark.on .bookmark-glyph { color: var(--accent); }
+.bookmark-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rail-theme {
+  margin-top: auto;
+  width: 100%;
+  justify-self: stretch;
+}
+
+.workspace.page {
+  min-height: 100vh;
+  height: 100vh;
+  overflow: auto;
+  padding: clamp(20px, 3.5vw, 40px);
   color: var(--paper-ink);
   background:
     radial-gradient(ellipse at 15% 0%, rgba(255,255,255,0.35), transparent 50%),
     radial-gradient(ellipse at 100% 100%, rgba(120, 85, 40, 0.2), transparent 55%),
     linear-gradient(var(--paper), var(--paper-2));
-  border-radius: 2px;
-  box-shadow: inset 0 0 50px rgba(120, 85, 40, 0.28);
+  border-radius: 0;
+  box-shadow: none;
 }
-.page .section-label { color: var(--accent); border-color: var(--paper-muted); }
-.page .section-label em { color: var(--paper-muted); }
+.workspace.page .section-label { color: var(--accent); border-color: var(--paper-muted); }
+.workspace.page .section-label em { color: var(--paper-muted); }
 
 .overview { display: grid; gap: 36px; }
 .title-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px 28px; margin-top: 18px; }
@@ -62,3 +170,78 @@
 .coming { display: grid; place-items: center; text-align: center; min-height: 50vh; align-content: center; gap: 8px; }
 .coming h2 { font-size: 2rem; }
 .hand { font-family: var(--font-hand); font-size: 1.5rem; color: var(--paper-muted); margin: 0; }
+
+@media (max-width: 760px) {
+  .shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+    min-height: 100vh;
+  }
+
+  .shelf-rail {
+    position: sticky;
+    top: 0;
+    height: auto;
+    max-height: none;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 12px 16px;
+    border-right: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--gold-dim) 45%, transparent);
+    box-shadow: inset 0 -6px 14px rgba(0,0,0,0.2);
+    overflow: visible;
+  }
+
+  .back { order: 0; }
+  .rail-title {
+    order: 1;
+    flex: 1;
+    min-width: 0;
+    font-size: 1.15rem;
+    margin: 0;
+  }
+  .rail-sub { display: none; }
+
+  .bookmarks {
+    order: 3;
+    flex: none;
+    flex-direction: row;
+    width: 100%;
+    margin-top: 4px;
+    padding: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    gap: 6px;
+    scrollbar-width: thin;
+  }
+
+  .bookmark,
+  .bookmark.on {
+    width: auto;
+    flex: none;
+    transform: none;
+    padding: 7px 18px 7px 10px;
+    font-size: 0.72rem;
+    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%);
+  }
+  .bookmark:hover,
+  .bookmark.on:hover { transform: none; }
+  .bookmark.on { box-shadow: 0 2px 0 rgba(0,0,0,0.15); }
+
+  .rail-theme {
+    order: 2;
+    margin-top: 0;
+    width: auto;
+    padding: 0.3rem 0.65rem;
+    font-size: 0.72rem;
+  }
+
+  .workspace.page {
+    height: auto;
+    min-height: calc(100vh - 120px);
+    padding: 16px;
+    overflow-x: hidden;
+  }
+}

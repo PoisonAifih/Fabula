@@ -1,0 +1,175 @@
+.chars {
+  display: grid;
+  grid-template-columns: minmax(180px, 240px) 1fr;
+  gap: 28px;
+  align-items: start;
+  min-height: 50vh;
+}
+
+.chars-rail-head {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px;
+  margin-bottom: 12px;
+}
+.chars-rail-head .section-label { flex: 1; margin: 0; min-width: 120px; }
+.chars-rail .btn { padding: 0.25rem 0.55rem; font-size: 0.72rem; }
+.chars-search { margin-bottom: 10px; }
+
+.chars-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.dossier-card {
+  display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: center;
+  padding: 8px; text-decoration: none; color: var(--paper-ink);
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+}
+.dossier-card:hover { background: rgba(255,255,255,0.28); }
+.dossier-card.on {
+  background: rgba(158, 59, 42, 0.12);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.dossier-thumb, .dossier-mono {
+  width: 44px; height: 54px; object-fit: cover;
+  border: 1px solid var(--paper-muted);
+  background: rgba(255,255,255,0.3);
+}
+.dossier-mono {
+  display: grid; place-items: center;
+  font-family: var(--font-display); font-weight: 700; font-size: 0.85rem;
+  color: var(--accent);
+}
+.dossier-card-text { display: grid; gap: 2px; min-width: 0; }
+.dossier-card-name {
+  font-family: var(--font-display); font-weight: 600;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.dossier-card-role { font-size: 0.82rem; color: var(--paper-muted); font-style: italic; }
+.empty-hint { margin: 12px 0 0; }
+.hint { margin: 8px 0 0; font-size: 0.95rem; color: var(--paper-muted); font-style: italic; }
+
+.dossier { display: grid; gap: 28px; }
+.dossier-file-mark {
+  margin: 0;
+  font-family: var(--font-display); font-size: 0.78rem;
+  letter-spacing: 0.12em; text-transform: uppercase; color: var(--paper-muted);
+}
+.dossier-head {
+  display: grid;
+  grid-template-columns: minmax(120px, 160px) 1fr;
+  gap: 24px;
+  align-items: start;
+}
+.portrait-slot { display: grid; gap: 8px; justify-items: stretch; }
+.portrait, .portrait-empty {
+  width: 100%; aspect-ratio: 4 / 5; max-width: 160px;
+  object-fit: cover;
+  border: 1px solid var(--paper-muted);
+  background: rgba(255,255,255,0.25);
+  box-shadow: 2px 3px 0 rgba(80, 55, 25, 0.15);
+}
+.portrait-empty {
+  display: grid; place-items: center;
+  font-family: var(--font-display); font-size: 2rem; color: var(--paper-muted);
+}
+.portrait-pick {
+  font-family: var(--font-display); font-size: 0.72rem;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--paper-muted);
+  cursor: pointer;
+}
+.portrait-pick input { display: none; }
+.portrait-clear { padding: 0.2rem 0.5rem; font-size: 0.7rem; justify-self: start; }
+
+.dossier-title { display: grid; gap: 12px; align-content: start; }
+.dossier-age {
+  margin: 0;
+  font-family: var(--font-hand); font-size: 1.35rem; color: var(--paper-muted);
+}
+.danger-ghost { justify-self: start; }
+
+.dossier-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px 20px;
+  margin-top: 14px;
+}
+.dossier-grid .wide { grid-column: 1 / -1; }
+.dossier .field textarea { width: 100%; resize: vertical; min-height: 6rem; margin-top: 10px; }
+
+.custom-fields { display: grid; gap: 12px; margin-top: 14px; }
+.custom-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }
+.add-field {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 10px;
+  align-items: end;
+  padding-top: 6px;
+  border-top: 1px dashed color-mix(in srgb, var(--paper-muted) 45%, transparent);
+}
+
+.secret-block .stamp-wrap { position: relative; margin-top: 10px; }
+.secret-ink {
+  font-family: var(--font-hand) !important;
+  font-size: 1.35rem !important;
+  line-height: 1.35 !important;
+  background: rgba(158, 59, 42, 0.06) !important;
+}
+.stamp {
+  position: absolute; right: 8px; bottom: 10px;
+  font-family: var(--font-display); font-weight: 700;
+  font-size: 0.85rem; letter-spacing: 0.18em;
+  color: #9e3b2a; opacity: 0.7;
+  border: 2px solid #9e3b2a; border-radius: 4px;
+  padding: 4px 10px;
+  transform: rotate(-8deg);
+  pointer-events: none;
+}
+
+.rel-block { margin-top: 12px; display: grid; gap: 14px; }
+.rel-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rel-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 6px 8px;
+  border-bottom: 1px dashed color-mix(in srgb, var(--paper-muted) 40%, transparent);
+}
+.rel-row .btn { padding: 0.15rem 0.45rem; font-size: 0.75rem; }
+.rel-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+.rel-dup {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-family: var(--font-hand);
+  font-size: 1.2rem;
+  color: var(--accent);
+}
+
+.chars .veil {
+  position: fixed; inset: 0; z-index: 30;
+  background: rgba(10, 7, 4, 0.6); backdrop-filter: blur(2px);
+  display: grid; place-items: center; padding: 16px;
+}
+.chars .parchment-card {
+  width: min(400px, 100%); display: grid; gap: 18px; padding: 32px 30px 26px;
+  color: var(--paper-ink);
+  background:
+    radial-gradient(ellipse at 20% 10%, rgba(255,255,255,0.35), transparent 50%),
+    radial-gradient(ellipse at 90% 100%, rgba(120, 85, 40, 0.18), transparent 55%),
+    linear-gradient(var(--paper), var(--paper-2));
+  border-radius: 2px;
+  box-shadow: var(--shadow), inset 0 0 40px rgba(120, 85, 40, 0.25);
+}
+.chars .parchment-card h2 { font-size: 1.9rem; text-align: center; }
+.chars .card-actions { display: flex; justify-content: flex-end; gap: 10px; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0,0,0,0); border: 0;
+}
+
+@media (max-width: 720px) {
+  .chars { grid-template-columns: 1fr; }
+  .dossier-head { grid-template-columns: 1fr; }
+  .add-field { grid-template-columns: 1fr; }
+}

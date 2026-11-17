@@ -1,0 +1,490 @@
+import { useMemo, useState } from 'react'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { useLiveQuery } from 'dexie-react-hooks'
+import {
+  addRelation, createCharacter, deleteCharacter, isDuplicateRelation,
+  listCharacters, listRelationsFor, removeRelation, updateCharacter,
+} from '../../db/characters'
+import type { Character, ID, Project, Relation, RelationType } from '../../db/schema'
+import { fileToPortraitDataUrl, monogram } from '../../lib/portrait'
+import './characters.css'
+
+type BondKind =
+  | 'parent_of' | 'child_of'
+  | 'adopted_parent_of' | 'adopted_child_of'
+  | 'spouse' | 'partner' | 'sibling' | 'rival' | 'other'
+
+const BOND_OPTIONS: { id: BondKind; label: string }[] = [
+  { id: 'parent_of', label: 'is parent of' },
+  { id: 'child_of', label: 'is child of' },
+  { id: 'adopted_parent_of', label: 'adopted parent of' },
+  { id: 'adopted_child_of', label: 'adopted child of' },
+  { id: 'spouse', label: 'spouse of' },
+  { id: 'partner', label: 'partner of' },
+  { id: 'sibling', label: 'sibling of' },
+  { id: 'rival', label: 'rival of' },
+  { id: 'other', label: 'other' },
+]
+
+function bondToRelation(selfId: ID, otherId: ID, bond: BondKind): { fromId: ID; toId: ID; type: RelationType } {
+  switch (bond) {
+    case 'parent_of': return { fromId: selfId, toId: otherId, type: 'parent' }
+    case 'child_of': return { fromId: otherId, toId: selfId, type: 'parent' }
+    case 'adopted_parent_of': return { fromId: selfId, toId: otherId, type: 'adopted' }
+    case 'adopted_child_of': return { fromId: otherId, toId: selfId, type: 'adopted' }
+    case 'spouse': return { fromId: selfId, toId: otherId, type: 'spouse' }
+    case 'partner': return { fromId: selfId, toId: otherId, type: 'partner' }
+    case 'sibling': return { fromId: selfId, toId: otherId, type: 'sibling' }
+    case 'rival': return { fromId: selfId, toId: otherId, type: 'rival' }
+    case 'other': return { fromId: selfId, toId: otherId, type: 'other' }
+  }
+}
+
+export default function CharactersScreen({ project }: { project: Project }) {
+  const { entityId: characterId } = useParams()
+  const navigate = useNavigate()
+  const characters = useLiveQuery(() => listCharacters(project.id), [project.id], [])
+  const [query, setQuery] = useState('')
+  const [creating, setCreating] = useState(false)
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return characters
+    return characters.filter((c) =>
+      c.name.toLowerCase().includes(q)
+      || c.aliases.some((a) => a.toLowerCase().includes(q)),
+    )
+  }, [characters, query])
+
+  const selected = characterId ? characters.find((c) => c.id === characterId) : null
+  if (characterId && characters.length > 0 && !selected) {
+    return <Navigate to={`/p/${project.id}/characters`} replace />
+  }
+
+  return (
+    <div className="chars">
+      <aside className="chars-rail">
+        <div className="chars-rail-head">
+          <h2 className="section-label"><em>☉</em> Roster</h2>
+          <button type="button" className="btn" onClick={() => setCreating(true)}>+ New character</button>
+        </div>
+        <label className="field chars-search">
+          <span className="sr-only">Search</span>
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search name or alias…"
+          />
+        </label>
+        {filtered.length === 0 ? (
+          <p className="hand empty-hint">{characters.length ? 'No matches.' : 'No souls recorded yet.'}</p>
+        ) : (
+          <ul className="chars-list">
+            {filtered.map((c) => (
+              <li key={c.id}>
+                <Link
+                  to={`/p/${project.id}/characters/${c.id}`}
+                  className={`dossier-card ${c.id === characterId ? 'on' : ''}`}
+                >
+                  <Thumb character={c} />
+                  <span className="dossier-card-text">
+                    <span className="dossier-card-name">{c.name}</span>
+                    {c.role && <span className="dossier-card-role">{c.role}</span>}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </aside>
+
+      <div className="chars-detail">
+        {selected ? (
+          <Dossier
+            key={selected.id}
+            character={selected}
+            project={project}
+            characters={characters}
+            onDeleted={() => navigate(`/p/${project.id}/characters`)}
+          />
+        ) : (
+          <div className="coming">
+            <h2>Characters</h2>
+            <p className="hand">Select a dossier, or ink a new name.</p>
+          </div>
+        )}
+      </div>
+
+      {creating && (
+        <VeilForm
+          title="New Dossier"
+          placeholder="Lysandra Vale"
+          submitLabel="Open dossier"
+          onCancel={() => setCreating(false)}
+          onSubmit={async (name) => {
+            const c = await createCharacter(project.id, name)
+            setCreating(false)
+            navigate(`/p/${project.id}/characters/${c.id}`)
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+function Thumb({ character: c }: { character: Character }) {
+  if (c.portrait) return <img src={c.portrait} alt="" className="dossier-thumb" />
+  return <span className="dossier-mono" aria-hidden>{monogram(c.name)}</span>
+}
+
+function ageLine(c: Character, presentTime: number) {
+  if (c.birthTime == null) return null
+  if (c.deathTime != null) {
+    const span = c.deathTime - c.birthTime
+    return `died aged ${fmtYears(span)}`
+  }
+  return `Age at story present: ${fmtYears(presentTime - c.birthTime)}`
+}
+
+function fmtYears(n: number) {
+  const abs = Math.abs(n)
+  const s = Number.isInteger(abs) ? String(abs) : abs.toFixed(1)
+  return `${s}`
+}
+
+function Dossier({ character: c, project, characters, onDeleted }: {
+  character: Character
+  project: Project
+  characters: Character[]
+  onDeleted: () => void
+}) {
+  const relations = useLiveQuery(() => listRelationsFor(c.id), [c.id], [])
+  const byId = useMemo(() => new Map(characters.map((x) => [x.id, x])), [characters])
+  const age = ageLine(c, project.presentTime)
+  const fieldEntries = Object.entries(c.fields)
+  const anchor = project.anchorLabel || 'Year 0'
+
+  return (
+    <div className="dossier">
+      <header className="dossier-head">
+        <div className="portrait-slot">
+          {c.portrait ? (
+            <img src={c.portrait} alt="" className="portrait" />
+          ) : (
+            <span className="portrait-empty" aria-hidden>{monogram(c.name)}</span>
+          )}
+          <label className="field">
+            <span>Portrait URL</span>
+            <input
+              defaultValue={c.portrait?.startsWith('data:') ? '' : (c.portrait ?? '')}
+              placeholder="https://…"
+              onBlur={(e) => {
+                const v = e.target.value.trim()
+                if (v) updateCharacter(c.id, { portrait: v })
+              }}
+            />
+          </label>
+          <label className="portrait-pick">
+            <span>Upload image</span>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={async (e) => {
+                const file = e.target.files?.[0]
+                if (!file) return
+                const dataUrl = await fileToPortraitDataUrl(file)
+                await updateCharacter(c.id, { portrait: dataUrl })
+              }}
+            />
+          </label>
+          {c.portrait && (
+            <button type="button" className="btn portrait-clear" onClick={() => updateCharacter(c.id, { portrait: undefined })}>
+              Clear portrait
+            </button>
+          )}
+        </div>
+
+        <div className="dossier-title">
+          <p className="dossier-file-mark">Admission file · {project.title}</p>
+          <label className="field">
+            <span>Name</span>
+            <input
+              defaultValue={c.name}
+              onBlur={(e) => e.target.value.trim() && updateCharacter(c.id, { name: e.target.value.trim() })}
+            />
+          </label>
+          <label className="field">
+            <span>Role</span>
+            <input
+              defaultValue={c.role ?? ''}
+              onBlur={(e) => updateCharacter(c.id, { role: e.target.value.trim() || undefined })}
+            />
+          </label>
+          {age && <p className="dossier-age">{age}</p>}
+          <button
+            type="button"
+            className="btn danger-ghost"
+            onClick={async () => {
+              if (!confirm(`Strike "${c.name}" from the record?`)) return
+              await deleteCharacter(c.id)
+              onDeleted()
+            }}
+          >
+            Delete character
+          </button>
+        </div>
+      </header>
+
+      <section>
+        <h2 className="section-label"><em>01</em> Vital dates</h2>
+        <div className="dossier-grid">
+          <label className="field">
+            <span>Birth (years from “{anchor}”)</span>
+            <input
+              type="number"
+              defaultValue={c.birthTime ?? ''}
+              onBlur={(e) => {
+                const v = e.target.value.trim()
+                updateCharacter(c.id, { birthTime: v === '' ? undefined : Number(v) })
+              }}
+            />
+          </label>
+          <label className="field">
+            <span>Death (years from “{anchor}”)</span>
+            <input
+              type="number"
+              defaultValue={c.deathTime ?? ''}
+              onBlur={(e) => {
+                const v = e.target.value.trim()
+                updateCharacter(c.id, { deathTime: v === '' ? undefined : Number(v) })
+              }}
+            />
+          </label>
+          <label className="field wide">
+            <span>Aliases (comma separated)</span>
+            <input
+              defaultValue={c.aliases.join(', ')}
+              onBlur={(e) => {
+                const aliases = e.target.value.split(',').map((s) => s.trim()).filter(Boolean)
+                updateCharacter(c.id, { aliases })
+              }}
+            />
+          </label>
+        </div>
+      </section>
+
+      <section>
+        <h2 className="section-label"><em>02</em> Biography</h2>
+        <label className="field">
+          <span className="sr-only">Biography</span>
+          <textarea
+            rows={5}
+            defaultValue={c.bio}
+            onBlur={(e) => updateCharacter(c.id, { bio: e.target.value })}
+          />
+        </label>
+      </section>
+
+      <section>
+        <h2 className="section-label"><em>03</em> Custom fields</h2>
+        <div className="custom-fields">
+          {fieldEntries.map(([key, value]) => (
+            <div key={key} className="custom-row">
+              <label className="field">
+                <span>{key}</span>
+                <input
+                  defaultValue={value}
+                  onBlur={(e) => updateCharacter(c.id, { fields: { ...c.fields, [key]: e.target.value } })}
+                />
+              </label>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  const next = { ...c.fields }
+                  delete next[key]
+                  updateCharacter(c.id, { fields: next })
+                }}
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          <AddFieldForm
+            onAdd={(key, value) => {
+              if (!key.trim() || key in c.fields) return
+              updateCharacter(c.id, { fields: { ...c.fields, [key.trim()]: value } })
+            }}
+          />
+        </div>
+      </section>
+
+      <section className="secret-block">
+        <h2 className="section-label"><em>04</em> Secret</h2>
+        <div className="stamp-wrap">
+          <label className="field">
+            <span className="sr-only">Secret</span>
+            <textarea
+              rows={3}
+              className="secret-ink"
+              defaultValue={c.secret ?? ''}
+              placeholder="Stamped under seal…"
+              onBlur={(e) => updateCharacter(c.id, { secret: e.target.value.trim() || undefined })}
+            />
+          </label>
+          {c.secret && <span className="stamp" aria-hidden>CONFIDENTIAL</span>}
+        </div>
+      </section>
+
+      <section>
+        <h2 className="section-label"><em>05</em> Relations</h2>
+        <RelationEditor
+          projectId={project.id}
+          character={c}
+          characters={characters}
+          relations={relations}
+          byId={byId}
+        />
+      </section>
+    </div>
+  )
+}
+
+function relationPhrase(r: Relation, selfId: ID, byId: Map<ID, Character>) {
+  const otherId = r.fromId === selfId ? r.toId : r.fromId
+  const other = byId.get(otherId)?.name ?? 'Unknown'
+  const label = r.label ? ` (${r.label})` : ''
+  if (r.type === 'parent') {
+    return r.fromId === selfId ? `parent of ${other}${label}` : `child of ${other}${label}`
+  }
+  if (r.type === 'adopted') {
+    return r.fromId === selfId ? `adoptive parent of ${other}${label}` : `adopted child of ${other}${label}`
+  }
+  return `${r.type} of ${other}${label}`
+}
+
+function RelationEditor({ projectId, character, characters, relations, byId }: {
+  projectId: ID
+  character: Character
+  characters: Character[]
+  relations: Relation[]
+  byId: Map<ID, Character>
+}) {
+  const others = characters.filter((x) => x.id !== character.id)
+  const [toId, setToId] = useState(others[0]?.id ?? '')
+  const [bond, setBond] = useState<BondKind>('parent_of')
+  const [label, setLabel] = useState('')
+  const [dupMsg, setDupMsg] = useState('')
+
+  return (
+    <div className="rel-block">
+      <ul className="rel-list">
+        {relations.map((r) => (
+          <li key={r.id} className="rel-row">
+            <span>{relationPhrase(r, character.id, byId)}</span>
+            <button type="button" className="btn" onClick={() => removeRelation(r.id)}>×</button>
+          </li>
+        ))}
+        {relations.length === 0 && <li className="hand empty-hint">No bonds recorded.</li>}
+      </ul>
+
+      {others.length === 0 ? (
+        <p className="hint">Add another character to link a relation.</p>
+      ) : (
+        <form
+          className="rel-form"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!toId) return
+            const mapped = bondToRelation(character.id, toId, bond)
+            if (isDuplicateRelation(relations, mapped.fromId, mapped.toId, mapped.type)) {
+              setDupMsg('That bond is already recorded.')
+              return
+            }
+            setDupMsg('')
+            addRelation({ projectId, ...mapped, label: label || undefined })
+            setLabel('')
+          }}
+        >
+          <label className="field">
+            <span>Bond</span>
+            <select value={bond} onChange={(e) => { setBond(e.target.value as BondKind); setDupMsg('') }}>
+              {BOND_OPTIONS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+            </select>
+          </label>
+          <label className="field">
+            <span>Other character</span>
+            <select value={toId} onChange={(e) => { setToId(e.target.value); setDupMsg('') }}>
+              {others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+            </select>
+          </label>
+          <label className="field">
+            <span>Label</span>
+            <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="optional" />
+          </label>
+          <button type="submit" className="btn primary">Add relation</button>
+          {dupMsg && <p className="rel-dup" role="status">{dupMsg}</p>}
+        </form>
+      )}
+    </div>
+  )
+}
+
+function AddFieldForm({ onAdd }: { onAdd: (key: string, value: string) => void }) {
+  const [key, setKey] = useState('')
+  const [value, setValue] = useState('')
+  return (
+    <form
+      className="add-field"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (!key.trim()) return
+        onAdd(key, value)
+        setKey('')
+        setValue('')
+      }}
+    >
+      <label className="field">
+        <span>Label</span>
+        <input value={key} onChange={(e) => setKey(e.target.value)} placeholder="House" />
+      </label>
+      <label className="field">
+        <span>Value</span>
+        <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="Ashen" />
+      </label>
+      <button type="submit" className="btn" disabled={!key.trim()}>Add</button>
+    </form>
+  )
+}
+
+function VeilForm({ title, placeholder, submitLabel, onCancel, onSubmit }: {
+  title: string
+  placeholder: string
+  submitLabel: string
+  onCancel: () => void
+  onSubmit: (name: string) => void
+}) {
+  const [name, setName] = useState('')
+  return (
+    <div className="veil" onClick={onCancel}>
+      <form
+        className="parchment-card"
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (name.trim()) onSubmit(name.trim())
+        }}
+      >
+        <h2>{title}</h2>
+        <label className="field">
+          <span>Name</span>
+          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={placeholder} />
+        </label>
+        <div className="card-actions">
+          <button type="button" className="btn" onClick={onCancel}>Cancel</button>
+          <button type="submit" className="btn primary" disabled={!name.trim()}>{submitLabel}</button>
+        </div>
+      </form>
+    </div>
+  )
+}
