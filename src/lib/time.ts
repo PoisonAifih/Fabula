@@ -21,8 +21,9 @@ export function formatStoryTime(
 
   const delta = project.presentTime - t
   if (Math.abs(delta) < 1e-9) return `${prefix}now`
-  if (delta > 0) return `${prefix}${fmtNum(delta)} years ago`
-  return `${prefix}in ${fmtNum(-delta)} years`
+  const unit = Math.abs(delta) === 1 ? 'year' : 'years'
+  if (delta > 0) return `${prefix}${fmtNum(delta)} ${unit} ago`
+  return `${prefix}in ${fmtNum(-delta)} ${unit}`
 }
 
 /**
