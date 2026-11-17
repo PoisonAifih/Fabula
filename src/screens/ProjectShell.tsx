@@ -4,6 +4,7 @@ import { db, projectCounts, updateProject } from '../db/db'
 import type { Project } from '../db/schema'
 import CharactersScreen from './characters/CharactersScreen'
 import TreesScreen from './trees/TreesScreen'
+import TimelinesScreen from './timelines/TimelinesScreen'
 import { useTheme } from '../theme/useTheme'
 import './ProjectShell.css'
 
@@ -42,7 +43,7 @@ export default function ProjectShell() {
               key={t.id}
               to={`/p/${projectId}/${t.id}`}
               className={() => `bookmark ${current.id === t.id ? 'on' : ''}`}
-              end={t.id !== 'characters' && t.id !== 'trees'}
+              end={t.id !== 'characters' && t.id !== 'trees' && t.id !== 'timelines'}
             >
               <span className="bookmark-glyph" aria-hidden>{t.glyph}</span>
               <span className="bookmark-label">{t.label}</span>
@@ -62,6 +63,8 @@ export default function ProjectShell() {
           <CharactersScreen project={project} />
         ) : current.id === 'trees' ? (
           <TreesScreen project={project} />
+        ) : current.id === 'timelines' ? (
+          <TimelinesScreen project={project} />
         ) : (
           <ComingSoon label={current.label} phase={current.phase} />
         )}

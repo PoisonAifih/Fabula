@@ -145,6 +145,16 @@
   color: var(--accent);
 }
 
+.appears-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+.appears-link {
+  display: grid; gap: 2px; text-decoration: none; color: var(--paper-ink);
+  padding: 8px 10px;
+  border-bottom: 1px dashed color-mix(in srgb, var(--paper-muted) 40%, transparent);
+}
+.appears-link:hover { background: rgba(255,255,255,0.28); }
+.appears-title { font-family: var(--font-display); font-weight: 600; }
+.appears-meta { font-size: 0.88rem; color: var(--paper-muted); font-style: italic; }
+
 .chars .veil {
   position: fixed; inset: 0; z-index: 30;
   background: rgba(10, 7, 4, 0.6); backdrop-filter: blur(2px);

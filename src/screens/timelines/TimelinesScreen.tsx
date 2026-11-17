@@ -1,0 +1,672 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { listCharacters } from '../../db/characters'
+import {
+  createEvent, createTimeline, deleteEvent, deleteTimeline,
+  listEvents, listTimelines, updateEvent, updateTimeline,
+} from '../../db/timelines'
+import type { Character, ID, Project, StoryEvent, Timeline } from '../../db/schema'
+import { checkEvent } from '../../lib/checks'
+import { monogram } from '../../lib/portrait'
+import { formatStoryTime, parseStoryTime, type TimeMode } from '../../lib/time'
+import './timelines.css'
+
+const DISPLAY_KEY = 'fabula.timeDisplay'
+const PAGE_SIZE = 6
+const PX_MIN = 4
+const PX_MAX = 80
+const PAD_YEARS = 2
+
+function loadDisplayMode(): TimeMode {
+  try {
+    const v = localStorage.getItem(DISPLAY_KEY)
+    if (v === 'year' || v === 'ago') return v
+  } catch { /* ignore */ }
+  return 'year'
+}
+
+function saveDisplayMode(mode: TimeMode) {
+  try { localStorage.setItem(DISPLAY_KEY, mode) } catch { /* ignore */ }
+}
+
+function stableRot(id: string) {
+  let h = 0
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0
+  return (Math.abs(h) % 9) - 4
+}
+
+function niceStep(span: number) {
+  if (span <= 0) return 1
+  const rough = span / 8
+  const mag = 10 ** Math.floor(Math.log10(rough))
+  for (const m of [1, 2, 5, 10]) {
+    if (m * mag >= rough) return m * mag
+  }
+  return 10 * mag
+}
+
+function ticks(min: number, max: number) {
+  const step = niceStep(max - min)
+  const start = Math.ceil(min / step) * step
+  const out: number[] = []
+  for (let t = start; t <= max + 1e-9; t += step) out.push(Math.round(t * 1000) / 1000)
+  return out
+}
+
+export default function TimelinesScreen({ project }: { project: Project }) {
+  const { entityId: eventId } = useParams()
+  const navigate = useNavigate()
+  const timelines = useLiveQuery(() => listTimelines(project.id), [project.id], [])
+  const events = useLiveQuery(() => listEvents(project.id), [project.id], [])
+  const characters = useLiveQuery(() => listCharacters(project.id), [project.id], [])
+
+  const [display, setDisplay] = useState<TimeMode>(loadDisplayMode)
+  const [view, setView] = useState<'strip' | 'binder'>('strip')
+  const [hidden, setHidden] = useState<Set<ID>>(new Set())
+  const [draft, setDraft] = useState<{ timelineId: ID; storyTime: number } | null>(null)
+  const [pxPerYear, setPxPerYear] = useState(24)
+
+  const selected = eventId ? events.find((e) => e.id === eventId) : null
+  if (eventId && events.length > 0 && !selected && !draft) {
+    return <Navigate to={`/p/${project.id}/timelines`} replace />
+  }
+
+  const byId = useMemo(() => new Map(characters.map((c) => [c.id, c])), [characters])
+  const tlById = useMemo(() => new Map(timelines.map((t) => [t.id, t])), [timelines])
+  const visible = timelines.filter((t) => !hidden.has(t.id))
+  const visibleEvents = events.filter((e) => !hidden.has(e.timelineId))
+
+  const setMode = (mode: TimeMode) => {
+    setDisplay(mode)
+    saveDisplayMode(mode)
+  }
+
+  const openEvent = (id: ID) => {
+    setDraft(null)
+    navigate(`/p/${project.id}/timelines/${id}`)
+  }
+
+  const closeEditor = () => {
+    setDraft(null)
+    navigate(`/p/${project.id}/timelines`)
+  }
+
+  const moveTimeline = async (id: ID, dir: -1 | 1) => {
+    const i = timelines.findIndex((t) => t.id === id)
+    const j = i + dir
+    if (i < 0 || j < 0 || j >= timelines.length) return
+    const next = [...timelines]
+    ;[next[i], next[j]] = [next[j], next[i]]
+    await Promise.all(next.map((t, order) => updateTimeline(t.id, { order })))
+  }
+
+  return (
+    <div className={`timelines ${selected || draft ? 'has-editor' : ''}`}>
+      <aside className="tl-rail">
+        <div className="tl-rail-head">
+          <h2 className="section-label"><em>⧗</em> Timelines</h2>
+          <button
+            type="button"
+            className="btn"
+            onClick={async () => {
+              await createTimeline(project.id, `Timeline ${timelines.length + 1}`)
+            }}
+          >
+            + New timeline
+          </button>
+        </div>
+
+        <div className="tl-toggles">
+          <span className="tl-toggle-label">Display as</span>
+          <div className="tl-seg">
+            <button type="button" className={display === 'year' ? 'on' : ''} onClick={() => setMode('year')}>Year</button>
+            <button type="button" className={display === 'ago' ? 'on' : ''} onClick={() => setMode('ago')}>Years ago</button>
+          </div>
+          <span className="tl-toggle-label">View</span>
+          <div className="tl-seg">
+            <button type="button" className={view === 'strip' ? 'on' : ''} onClick={() => setView('strip')}>Strip</button>
+            <button type="button" className={view === 'binder' ? 'on' : ''} onClick={() => setView('binder')}>Binder</button>
+          </div>
+        </div>
+
+        {timelines.length === 0 ? (
+          <p className="hand empty-hint">No timelines inked yet.</p>
+        ) : (
+          <ul className="tl-list">
+            {timelines.map((t) => (
+              <li key={t.id} className="tl-item">
+                <label className="tl-vis" title="Visible">
+                  <input
+                    type="checkbox"
+                    checked={!hidden.has(t.id)}
+                    onChange={() => {
+                      setHidden((prev) => {
+                        const next = new Set(prev)
+                        if (next.has(t.id)) next.delete(t.id)
+                        else next.add(t.id)
+                        return next
+                      })
+                    }}
+                  />
+                  <span className="tl-dot" style={{ background: t.color }} />
+                </label>
+                <input
+                  className="tl-name"
+                  defaultValue={t.name}
+                  onBlur={(e) => {
+                    const name = e.target.value.trim()
+                    if (name && name !== t.name) updateTimeline(t.id, { name })
+                    else e.target.value = t.name
+                  }}
+                />
+                <input
+                  type="color"
+                  className="tl-color"
+                  value={t.color}
+                  title="Color"
+                  onChange={(e) => updateTimeline(t.id, { color: e.target.value })}
+                />
+                <button type="button" className="btn tl-icon" title="Move up" onClick={() => moveTimeline(t.id, -1)}>↑</button>
+                <button type="button" className="btn tl-icon" title="Move down" onClick={() => moveTimeline(t.id, 1)}>↓</button>
+                <button
+                  type="button"
+                  className="btn tl-icon danger-ghost"
+                  title="Delete"
+                  onClick={async () => {
+                    if (!confirm(`Delete timeline "${t.name}" and its events?`)) return
+                    await deleteTimeline(t.id)
+                  }}
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </aside>
+
+      <div className="tl-main">
+        {timelines.length === 0 ? (
+          <div className="coming">
+            <h2>Timelines</h2>
+            <p className="hand">Ink a timeline to begin the chronicle.</p>
+          </div>
+        ) : view === 'strip' ? (
+          <StripView
+            project={project}
+            timelines={visible}
+            events={visibleEvents}
+            charactersById={byId}
+            display={display}
+            pxPerYear={pxPerYear}
+            setPxPerYear={setPxPerYear}
+            selectedId={eventId}
+            onSelect={openEvent}
+            onLaneClick={(timelineId, storyTime) => {
+              setDraft({ timelineId, storyTime })
+              navigate(`/p/${project.id}/timelines`)
+            }}
+          />
+        ) : (
+          <BinderView
+            project={project}
+            events={visibleEvents}
+            timelinesById={tlById}
+            charactersById={byId}
+            display={display}
+            selectedId={eventId}
+            onSelect={openEvent}
+          />
+        )}
+      </div>
+
+      {(selected || draft) && (
+        <EventEditor
+          key={selected?.id ?? `draft-${draft?.timelineId}-${draft?.storyTime}`}
+          project={project}
+          event={selected ?? null}
+          draft={draft}
+          timelines={timelines}
+          characters={characters}
+          display={display}
+          onClose={closeEditor}
+          onCreated={(id) => {
+            setDraft(null)
+            navigate(`/p/${project.id}/timelines/${id}`)
+          }}
+          onDeleted={closeEditor}
+        />
+      )}
+    </div>
+  )
+}
+
+function StripView({
+  project, timelines, events, charactersById, display, pxPerYear, setPxPerYear, selectedId, onSelect, onLaneClick,
+}: {
+  project: Project
+  timelines: Timeline[]
+  events: StoryEvent[]
+  charactersById: Map<ID, Character>
+  display: TimeMode
+  pxPerYear: number
+  setPxPerYear: (n: number | ((p: number) => number)) => void
+  selectedId?: string
+  onSelect: (id: ID) => void
+  onLaneClick: (timelineId: ID, storyTime: number) => void
+}) {
+  const scroller = useRef<HTMLDivElement>(null)
+  const times = events.map((e) => e.storyTime)
+  times.push(project.presentTime, 0)
+  const rawMin = Math.min(...times)
+  const rawMax = Math.max(...times)
+  const min = rawMin - PAD_YEARS
+  const max = rawMax === rawMin ? rawMax + PAD_YEARS * 2 : rawMax + PAD_YEARS
+  const span = Math.max(max - min, 1)
+  const width = Math.max(span * pxPerYear, 320)
+  const axisTicks = ticks(min, max)
+
+  useEffect(() => {
+    const el = scroller.current
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return
+      e.preventDefault()
+      const delta = e.deltaY > 0 ? 0.9 : 1.1
+      setPxPerYear((p) => Math.min(PX_MAX, Math.max(PX_MIN, p * delta)))
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [setPxPerYear])
+
+  const xOf = (t: number) => ((t - min) / span) * width
+
+  return (
+    <div className="strip">
+      <div className="strip-toolbar">
+        <button type="button" className="btn" onClick={() => setPxPerYear((p) => Math.min(PX_MAX, p * 1.25))}>Zoom in</button>
+        <button type="button" className="btn" onClick={() => setPxPerYear((p) => Math.max(PX_MIN, p / 1.25))}>Zoom out</button>
+        <span className="hint">Ctrl + scroll to zoom</span>
+      </div>
+      <div className="strip-scroll" ref={scroller}>
+        <div className="strip-canvas" style={{ width }}>
+          <div className="strip-axis" style={{ width }}>
+            {axisTicks.map((t) => (
+              <span key={t} className="strip-tick" style={{ left: xOf(t) }}>
+                <i />
+                {formatStoryTime(t, project, display)}
+              </span>
+            ))}
+            <span className="strip-marker anchor" style={{ left: xOf(0) }} title={project.anchorLabel || 'Anchor'}>
+              <b>0</b>
+            </span>
+            <span className="strip-marker now" style={{ left: xOf(project.presentTime) }} title="Now">
+              <b>Now</b>
+            </span>
+          </div>
+
+          {timelines.length === 0 ? (
+            <p className="hand empty-hint">All timelines are hidden.</p>
+          ) : timelines.map((tl) => {
+            const laneEvents = events.filter((e) => e.timelineId === tl.id)
+            return (
+              <div
+                key={tl.id}
+                className="strip-lane"
+                style={{ ['--lane-color' as string]: tl.color, width }}
+              >
+                <span className="strip-lane-label">{tl.name}</span>
+                <div
+                  className="strip-lane-track"
+                  onClick={(e) => {
+                    if ((e.target as HTMLElement).closest('.strip-event')) return
+                    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
+                    const x = e.clientX - rect.left
+                    const storyTime = min + (x / width) * span
+                    onLaneClick(tl.id, Math.round(storyTime * 10) / 10)
+                  }}
+                >
+                  {laneEvents.map((ev) => {
+                    const warns = checkEvent(ev, charactersById)
+                    return (
+                      <button
+                        key={ev.id}
+                        type="button"
+                        className={`strip-event ${ev.id === selectedId ? 'on' : ''}`}
+                        style={{ left: xOf(ev.storyTime) }}
+                        title={ev.title}
+                        onClick={() => onSelect(ev.id)}
+                      >
+                        <span className="strip-event-card">
+                          <strong>{ev.title}</strong>
+                          <em>{formatStoryTime(ev.storyTime, project, display, ev.approximate)}</em>
+                        </span>
+                        {warns.length > 0 && (
+                          <span className="wax-seal" title={warns.join('\n')}>{warns.length}</span>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function BinderView({
+  project, events, timelinesById, charactersById, display, selectedId, onSelect,
+}: {
+  project: Project
+  events: StoryEvent[]
+  timelinesById: Map<ID, Timeline>
+  charactersById: Map<ID, Character>
+  display: TimeMode
+  selectedId?: string
+  onSelect: (id: ID) => void
+}) {
+  const [page, setPage] = useState(0)
+  const sorted = events
+  const pages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE))
+  const safePage = Math.min(page, pages - 1)
+  const slice = sorted.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE)
+
+  useEffect(() => {
+    if (page > pages - 1) setPage(Math.max(0, pages - 1))
+  }, [page, pages])
+
+  if (sorted.length === 0) {
+    return (
+      <div className="coming">
+        <h2>Binder</h2>
+        <p className="hand">No events on these pages yet.</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="binder">
+      <div className="binder-nav">
+        <button type="button" className="btn" disabled={safePage <= 0} onClick={() => setPage((p) => p - 1)}>Prev</button>
+        <span className="binder-page">page {safePage + 1} / {pages}</span>
+        <button type="button" className="btn" disabled={safePage >= pages - 1} onClick={() => setPage((p) => p + 1)}>Next</button>
+      </div>
+      <div className="binder-grid">
+        {slice.map((ev, i) => {
+          const tl = timelinesById.get(ev.timelineId)
+          const warns = checkEvent(ev, charactersById)
+          const rot = stableRot(ev.id)
+          const n = safePage * PAGE_SIZE + i + 1
+          return (
+            <button
+              key={ev.id}
+              type="button"
+              className={`polaroid ${ev.id === selectedId ? 'on' : ''}`}
+              style={{ transform: `rotate(${rot}deg)` }}
+              onClick={() => onSelect(ev.id)}
+            >
+              <span className="polaroid-tape" aria-hidden />
+              <span className="polaroid-num">{n}</span>
+              <span className="polaroid-tab" style={{ background: tl?.color ?? 'var(--accent)' }} title={tl?.name} />
+              <span className="polaroid-body">
+                <strong>{ev.title}</strong>
+                <em>{formatStoryTime(ev.storyTime, project, display, ev.approximate)}</em>
+                <span className="polaroid-monos">
+                  {ev.characterIds.slice(0, 4).map((id) => {
+                    const c = charactersById.get(id)
+                    return c ? <span key={id}>{monogram(c.name)}</span> : null
+                  })}
+                </span>
+              </span>
+              {warns.length > 0 && (
+                <span className="wax-seal" title={warns.join('\n')}>{warns.length}</span>
+              )}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function EventEditor({
+  project, event, draft, timelines, characters, display, onClose, onCreated, onDeleted,
+}: {
+  project: Project
+  event: StoryEvent | null
+  draft: { timelineId: ID; storyTime: number } | null
+  timelines: Timeline[]
+  characters: Character[]
+  display: TimeMode
+  onClose: () => void
+  onCreated: (id: ID) => void
+  onDeleted: () => void
+}) {
+  const byId = useMemo(() => new Map(characters.map((c) => [c.id, c])), [characters])
+  const [title, setTitle] = useState(event?.title ?? 'Untitled')
+  const [timelineId, setTimelineId] = useState(event?.timelineId ?? draft?.timelineId ?? timelines[0]?.id ?? '')
+  const [inputMode, setInputMode] = useState<TimeMode>(display)
+  const [timeInput, setTimeInput] = useState(() => {
+    const st = event?.storyTime ?? draft?.storyTime ?? 0
+    return inputMode === 'year' ? st : project.presentTime - st
+  })
+  const [approximate, setApproximate] = useState(event?.approximate ?? false)
+  const [notes, setNotes] = useState(event?.notes ?? '')
+  const [characterIds, setCharacterIds] = useState<ID[]>(event?.characterIds ?? [])
+  const [charQuery, setCharQuery] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  const storyTime = parseStoryTime(Number(timeInput) || 0, inputMode, project)
+  const preview = formatStoryTime(storyTime, project, display, approximate)
+  const warnings = checkEvent(
+    { storyTime, approximate, characterIds },
+    byId,
+  )
+
+  const switchInputMode = (mode: TimeMode) => {
+    const st = parseStoryTime(Number(timeInput) || 0, inputMode, project)
+    setInputMode(mode)
+    setTimeInput(mode === 'year' ? st : project.presentTime - st)
+  }
+
+  const persist = async (patch?: Partial<StoryEvent>) => {
+    if (!timelineId) return
+    setSaving(true)
+    try {
+      if (event) {
+        await updateEvent(event.id, {
+          title: title.trim() || 'Untitled',
+          timelineId,
+          storyTime,
+          approximate,
+          notes,
+          characterIds,
+          ...patch,
+        })
+      } else {
+        const created = await createEvent({
+          projectId: project.id,
+          timelineId,
+          title: title.trim() || 'Untitled',
+          storyTime,
+          approximate,
+          notes,
+          characterIds,
+        })
+        onCreated(created.id)
+      }
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const filtered = characters.filter((c) => {
+    if (characterIds.includes(c.id)) return false
+    const q = charQuery.trim().toLowerCase()
+    if (!q) return true
+    return c.name.toLowerCase().includes(q) || c.aliases.some((a) => a.toLowerCase().includes(q))
+  })
+
+  return (
+    <div className="tl-editor-veil" onClick={onClose}>
+      <aside className="tl-editor parchment-card" onClick={(e) => e.stopPropagation()}>
+        <div className="tl-editor-head">
+          <h2>{event ? 'Event' : 'New event'}</h2>
+          <button type="button" className="btn" onClick={onClose}>Close</button>
+        </div>
+
+        <label className="field">
+          <span>Title</span>
+          <input
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            onBlur={() => { if (event) persist() }}
+          />
+        </label>
+
+        <label className="field">
+          <span>Timeline</span>
+          <select
+            value={timelineId}
+            onChange={(e) => {
+              setTimelineId(e.target.value)
+              if (event) updateEvent(event.id, { timelineId: e.target.value })
+            }}
+          >
+            {timelines.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+        </label>
+
+        <div className="tl-time-row">
+          <div className="tl-seg">
+            <button type="button" className={inputMode === 'year' ? 'on' : ''} onClick={() => switchInputMode('year')}>Year</button>
+            <button type="button" className={inputMode === 'ago' ? 'on' : ''} onClick={() => switchInputMode('ago')}>Years ago</button>
+          </div>
+          <label className="field">
+            <span>{inputMode === 'year' ? 'Year' : 'Years ago'}</span>
+            <input
+              type="number"
+              step="any"
+              value={timeInput}
+              onChange={(e) => setTimeInput(Number(e.target.value))}
+              onBlur={() => { if (event) persist() }}
+            />
+          </label>
+          <label className="tl-approx">
+            <input
+              type="checkbox"
+              checked={approximate}
+              onChange={(e) => {
+                setApproximate(e.target.checked)
+                if (event) updateEvent(event.id, { approximate: e.target.checked })
+              }}
+            />
+            Approximate
+          </label>
+        </div>
+        <p className="tl-preview">{preview}</p>
+
+        <label className="field">
+          <span>Notes</span>
+          <textarea
+            rows={4}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            onBlur={() => { if (event) persist({ notes }) }}
+          />
+        </label>
+
+        <div className="tl-chars">
+          <span className="field"><span>Linked characters</span></span>
+          <div className="tl-chips">
+            {characterIds.map((id) => {
+              const c = byId.get(id)
+              if (!c) return null
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  className="tl-chip"
+                  onClick={() => {
+                    const next = characterIds.filter((x) => x !== id)
+                    setCharacterIds(next)
+                    if (event) updateEvent(event.id, { characterIds: next })
+                  }}
+                >
+                  {c.name} ×
+                </button>
+              )
+            })}
+          </div>
+          <label className="field">
+            <span className="sr-only">Search characters</span>
+            <input
+              value={charQuery}
+              onChange={(e) => setCharQuery(e.target.value)}
+              placeholder="Search characters…"
+            />
+          </label>
+          {charQuery.trim() && (
+            <ul className="tl-char-pick">
+              {filtered.slice(0, 8).map((c) => (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      const next = [...characterIds, c.id]
+                      setCharacterIds(next)
+                      setCharQuery('')
+                      if (event) updateEvent(event.id, { characterIds: next })
+                    }}
+                  >
+                    {c.name}
+                  </button>
+                </li>
+              ))}
+              {filtered.length === 0 && <li className="hand empty-hint">No matches.</li>}
+            </ul>
+          )}
+        </div>
+
+        {warnings.length > 0 && (
+          <ul className="tl-warnings" role="alert">
+            {warnings.map((w) => <li key={w}>{w}</li>)}
+          </ul>
+        )}
+
+        <div className="card-actions">
+          {event ? (
+            <button
+              type="button"
+              className="btn danger-ghost"
+              onClick={async () => {
+                if (!confirm(`Delete event "${event.title}"?`)) return
+                await deleteEvent(event.id)
+                onDeleted()
+              }}
+            >
+              Delete
+            </button>
+          ) : (
+            <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          )}
+          {!event && (
+            <button type="button" className="btn primary" disabled={saving || !timelineId} onClick={() => persist()}>
+              Create event
+            </button>
+          )}
+          {event && (
+            <button type="button" className="btn primary" disabled={saving} onClick={() => persist()}>
+              Save
+            </button>
+          )}
+        </div>
+      </aside>
+    </div>
+  )
+}

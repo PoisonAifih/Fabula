@@ -5,8 +5,10 @@ import {
   addRelation, createCharacter, deleteCharacter, isDuplicateRelation,
   listCharacters, listRelationsFor, removeRelation, updateCharacter,
 } from '../../db/characters'
+import { listEventsForCharacter } from '../../db/timelines'
 import type { Character, ID, Project, Relation, RelationType } from '../../db/schema'
 import { fileToPortraitDataUrl, monogram } from '../../lib/portrait'
+import { formatStoryTime } from '../../lib/time'
 import './characters.css'
 
 type BondKind =
@@ -346,7 +348,38 @@ function Dossier({ character: c, project, characters, onDeleted }: {
           byId={byId}
         />
       </section>
+
+      <section>
+        <h2 className="section-label"><em>06</em> Appears in</h2>
+        <AppearsIn character={c} project={project} />
+      </section>
     </div>
+  )
+}
+
+function AppearsIn({ character, project }: { character: Character; project: Project }) {
+  const events = useLiveQuery(() => listEventsForCharacter(character.id), [character.id], [])
+  if (events.length === 0) {
+    return <p className="hand empty-hint">No chronicle entries yet.</p>
+  }
+  return (
+    <ul className="appears-list">
+      {events.map((ev) => {
+        const age = character.birthTime != null
+          ? ` · age ${fmtYears(ev.storyTime - character.birthTime)}`
+          : ''
+        return (
+          <li key={ev.id}>
+            <Link to={`/p/${project.id}/timelines/${ev.id}`} className="appears-link">
+              <span className="appears-title">{ev.title}</span>
+              <span className="appears-meta">
+                {formatStoryTime(ev.storyTime, project, 'year', ev.approximate)}{age}
+              </span>
+            </Link>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 
