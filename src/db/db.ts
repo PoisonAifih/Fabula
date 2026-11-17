@@ -1,0 +1,75 @@
+import Dexie, { type EntityTable } from 'dexie'
+import type {
+  ArchivistAlert, Board, Chapter, Character, CoverColor, Entity, FamilyTree,
+  ID, Project, Reference, Relation, StoryEvent, Timeline,
+} from './schema'
+
+export const db = new Dexie('fabula') as Dexie & {
+  projects: EntityTable<Project, 'id'>
+  timelines: EntityTable<Timeline, 'id'>
+  events: EntityTable<StoryEvent, 'id'>
+  characters: EntityTable<Character, 'id'>
+  relations: EntityTable<Relation, 'id'>
+  trees: EntityTable<FamilyTree, 'id'>
+  entities: EntityTable<Entity, 'id'>
+  boards: EntityTable<Board, 'id'>
+  references: EntityTable<Reference, 'id'>
+  chapters: EntityTable<Chapter, 'id'>
+  alerts: EntityTable<ArchivistAlert, 'id'>
+}
+
+const scoped = 'id, projectId, updatedAt'
+
+db.version(1).stores({
+  projects: 'id, updatedAt',
+  timelines: scoped,
+  events: `${scoped}, timelineId, storyTime`,
+  characters: `${scoped}, name`,
+  relations: `${scoped}, fromId, toId`,
+  trees: scoped,
+  entities: `${scoped}, kind`,
+  boards: scoped,
+  references: scoped,
+  chapters: `${scoped}, order`,
+  alerts: `${scoped}, status`,
+})
+
+const now = () => Date.now()
+export const newId = (): ID => crypto.randomUUID()
+
+export async function createProject(input: { title: string; subtitle?: string; cover: CoverColor }) {
+  const t = now()
+  const project: Project = {
+    id: newId(),
+    title: input.title.trim(),
+    subtitle: input.subtitle?.trim() || undefined,
+    cover: input.cover,
+    anchorLabel: 'Year 0',
+    presentTime: 0,
+    createdAt: t,
+    updatedAt: t,
+  }
+  await db.projects.add(project)
+  return project
+}
+
+export function updateProject(id: ID, changes: Partial<Omit<Project, 'id' | 'createdAt'>>) {
+  return db.projects.update(id, { ...changes, updatedAt: now() })
+}
+
+/** Soft delete so the deletion can sync later. */
+export function deleteProject(id: ID) {
+  const t = now()
+  return db.projects.update(id, { deletedAt: t, updatedAt: t })
+}
+
+export async function projectCounts(projectId: ID) {
+  const count = (table: Dexie.Table) =>
+    table.where('projectId').equals(projectId).filter((r) => !r.deletedAt).count()
+  const [timelines, events, characters, trees, boards, references, chapters, alerts] = await Promise.all([
+    count(db.timelines), count(db.events), count(db.characters), count(db.trees),
+    count(db.boards), count(db.references), count(db.chapters),
+    db.alerts.where('projectId').equals(projectId).filter((a) => a.status === 'open' && !a.deletedAt).count(),
+  ])
+  return { timelines, events, characters, trees, boards, references, chapters, alerts }
+}
