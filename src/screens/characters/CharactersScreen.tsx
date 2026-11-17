@@ -10,12 +10,14 @@ import type { Character, ID, Project, Relation, RelationType } from '../../db/sc
 import { checkSiblingOrder } from '../../lib/checks'
 import { fileToPortraitDataUrl, monogram } from '../../lib/portrait'
 import { ordinalLabel, relatedSiblingGroup, sortSiblings } from '../../lib/siblings'
+import { hasParentPath } from '../trees/layout'
 import { formatStoryTime } from '../../lib/time'
 import './characters.css'
 
 type BondKind =
   | 'parent_of' | 'child_of'
   | 'adopted_parent_of' | 'adopted_child_of'
+  | 'distant_ancestor_of' | 'distant_descendant_of'
   | 'spouse' | 'partner' | 'sibling' | 'rival' | 'other'
 
 const BOND_OPTIONS: { id: BondKind; label: string }[] = [
@@ -23,6 +25,8 @@ const BOND_OPTIONS: { id: BondKind; label: string }[] = [
   { id: 'child_of', label: 'is child of' },
   { id: 'adopted_parent_of', label: 'adopted parent of' },
   { id: 'adopted_child_of', label: 'adopted child of' },
+  { id: 'distant_ancestor_of', label: 'is distant ancestor of' },
+  { id: 'distant_descendant_of', label: 'is distant descendant of' },
   { id: 'spouse', label: 'spouse of' },
   { id: 'partner', label: 'partner of' },
   { id: 'sibling', label: 'sibling of' },
@@ -36,12 +40,19 @@ function bondToRelation(selfId: ID, otherId: ID, bond: BondKind): { fromId: ID; 
     case 'child_of': return { fromId: otherId, toId: selfId, type: 'parent' }
     case 'adopted_parent_of': return { fromId: selfId, toId: otherId, type: 'adopted' }
     case 'adopted_child_of': return { fromId: otherId, toId: selfId, type: 'adopted' }
+    case 'distant_ancestor_of': return { fromId: selfId, toId: otherId, type: 'descendant' }
+    case 'distant_descendant_of': return { fromId: otherId, toId: selfId, type: 'descendant' }
     case 'spouse': return { fromId: selfId, toId: otherId, type: 'spouse' }
     case 'partner': return { fromId: selfId, toId: otherId, type: 'partner' }
     case 'sibling': return { fromId: selfId, toId: otherId, type: 'sibling' }
     case 'rival': return { fromId: selfId, toId: otherId, type: 'rival' }
     case 'other': return { fromId: selfId, toId: otherId, type: 'other' }
   }
+}
+
+function gapPhrase(generations?: number) {
+  if (generations == null) return 'unknown generations between'
+  return `${generations} generation${generations === 1 ? '' : 's'} between`
 }
 
 export default function CharactersScreen({ project }: { project: Project }) {
@@ -382,6 +393,7 @@ function Dossier({ character: c, project, characters, onDeleted }: {
           characters={characters}
           relations={relations}
           byId={byId}
+          allRelations={allRelations}
         />
       </section>
 
@@ -429,34 +441,53 @@ function relationPhrase(r: Relation, selfId: ID, byId: Map<ID, Character>) {
   if (r.type === 'adopted') {
     return r.fromId === selfId ? `adoptive parent of ${other}${label}` : `adopted child of ${other}${label}`
   }
+  if (r.type === 'descendant') {
+    const gap = gapPhrase(r.generations)
+    return r.fromId === selfId
+      ? `distant ancestor of ${other} (${gap})${label}`
+      : `distant descendant of ${other} (${gap})${label}`
+  }
   return `${r.type} of ${other}${label}`
 }
 
-function RelationEditor({ projectId, character, characters, relations, byId }: {
+function RelationEditor({ projectId, character, characters, relations, byId, allRelations }: {
   projectId: ID
   character: Character
   characters: Character[]
   relations: Relation[]
   byId: Map<ID, Character>
+  allRelations: Relation[]
 }) {
   const others = characters.filter((x) => x.id !== character.id)
   const [toId, setToId] = useState(others[0]?.id ?? '')
   const [bond, setBond] = useState<BondKind>('parent_of')
   const [secondParentId, setSecondParentId] = useState('')
+  const [generations, setGenerations] = useState('')
   const [label, setLabel] = useState('')
   const [dupMsg, setDupMsg] = useState('')
   const needsSecond = bond === 'child_of' || bond === 'adopted_child_of'
+  const needsGap = bond === 'distant_ancestor_of' || bond === 'distant_descendant_of'
   const secondOptions = others.filter((o) => o.id !== toId)
 
   return (
     <div className="rel-block">
       <ul className="rel-list">
-        {relations.map((r) => (
-          <li key={r.id} className="rel-row">
-            <span>{relationPhrase(r, character.id, byId)}</span>
-            <button type="button" className="btn" onClick={() => removeRelation(r.id)}>×</button>
-          </li>
-        ))}
+        {relations.map((r) => {
+          const filled = r.type === 'descendant' && hasParentPath(r.fromId, r.toId, allRelations)
+          return (
+            <li key={r.id} className="rel-row">
+              <span>
+                {relationPhrase(r, character.id, byId)}
+                {filled && (
+                  <span className="gap-filled-hint">
+                    {' '}This gap is now filled — you can remove the distant link.
+                  </span>
+                )}
+              </span>
+              <button type="button" className="btn" onClick={() => removeRelation(r.id)}>×</button>
+            </li>
+          )
+        })}
         {relations.length === 0 && <li className="hand empty-hint">No bonds recorded.</li>}
       </ul>
 
@@ -485,8 +516,16 @@ function RelationEditor({ projectId, character, characters, relations, byId }: {
                 updatedAt: 0,
               })
             }
+            const gens = needsGap && generations.trim() !== ''
+              ? Number(generations)
+              : undefined
             setDupMsg('')
-            addRelation({ projectId, ...mapped, label: label || undefined })
+            addRelation({
+              projectId,
+              ...mapped,
+              label: label || undefined,
+              generations: Number.isFinite(gens) ? gens : undefined,
+            })
             push(mapped.fromId, mapped.toId, mapped.type)
 
             if (needsSecond && secondParentId && secondParentId !== toId) {
@@ -505,6 +544,7 @@ function RelationEditor({ projectId, character, characters, relations, byId }: {
             }
             setLabel('')
             setSecondParentId('')
+            setGenerations('')
           }}
         >
           <label className="field">
@@ -526,6 +566,18 @@ function RelationEditor({ projectId, character, characters, relations, byId }: {
                 <option value="">— none —</option>
                 {secondOptions.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
               </select>
+            </label>
+          )}
+          {needsGap && (
+            <label className="field">
+              <span>Generations in between</span>
+              <input
+                type="number"
+                min={1}
+                value={generations}
+                onChange={(e) => setGenerations(e.target.value)}
+                placeholder="blank = unknown"
+              />
             </label>
           )}
           <label className="field">

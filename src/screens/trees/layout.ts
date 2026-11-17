@@ -5,12 +5,15 @@ import { siblingOrdinals, sortSiblings } from '../../lib/siblings'
 const NODE_W = 150
 const NODE_H = 72
 const UNION_SIZE = 8
+const GAP_W = 130
+const GAP_H = 44
 const ROW_GAP = 70
 const COL_GAP = 40
 const COUPLE_GAP = 60
 const HIERARCHY: RelationType[] = ['parent', 'adopted']
 const SAME_GEN: RelationType[] = ['spouse', 'partner', 'sibling']
 const COUPLE: RelationType[] = ['spouse', 'partner']
+const MAX_EMPTY_ROWS = 3
 
 export type TreeMember = {
   id: ID
@@ -25,24 +28,57 @@ export type TreeUnion = {
   label?: string
 }
 
+export type TreeGap = {
+  id: ID
+  relationId: ID
+  ancestorId: ID
+  descendantId: ID
+  generations?: number
+}
+
 export type TreeLink = {
   id: ID
   source: ID
   target: ID
   type: RelationType
   label?: string
+  generations?: number
 }
 
 export type BuiltTree = {
   members: TreeMember[]
   unions: TreeUnion[]
+  gaps: TreeGap[]
   links: TreeLink[]
   positions: Map<ID, { x: number; y: number }>
   hasCycle: boolean
-  /** Sibling groups (oldest → youngest), length >= 2. */
   siblingGroups: ID[][]
-  /** Ordinal badge text for members who have siblings in the tree. */
   ordinals: Map<ID, string>
+}
+
+/** True if a parent/adopted path already runs from ancestor to descendant. */
+export function hasParentPath(fromId: ID, toId: ID, relations: Relation[]): boolean {
+  const kids = new Map<ID, ID[]>()
+  for (const r of relations) {
+    if (r.type !== 'parent' && r.type !== 'adopted') continue
+    if (!kids.has(r.fromId)) kids.set(r.fromId, [])
+    kids.get(r.fromId)!.push(r.toId)
+  }
+  const seen = new Set<ID>()
+  const q = [fromId]
+  while (q.length) {
+    const id = q.shift()!
+    if (id === toId) return true
+    if (seen.has(id)) continue
+    seen.add(id)
+    for (const k of kids.get(id) ?? []) q.push(k)
+  }
+  return false
+}
+
+export function emptyRowsForGap(generations?: number) {
+  if (generations == null || !Number.isFinite(generations) || generations < 1) return 1
+  return Math.min(Math.floor(generations), MAX_EMPTY_ROWS)
 }
 
 /** Collect members reachable from roots via family relations; layout with dagre. */
@@ -51,7 +87,9 @@ export function buildFamilyGraph(
   relations: Relation[],
   byId: Map<ID, Character>,
 ): BuiltTree {
-  const familyTypes: RelationType[] = ['parent', 'adopted', 'spouse', 'partner', 'sibling']
+  const familyTypes: RelationType[] = [
+    'parent', 'adopted', 'spouse', 'partner', 'sibling', 'descendant',
+  ]
   const relevant = relations.filter(
     (r) => familyTypes.includes(r.type) && byId.has(r.fromId) && byId.has(r.toId),
   )
@@ -85,26 +123,53 @@ export function buildFamilyGraph(
       target: r.toId,
       type: r.type,
       label: r.label,
+      generations: r.generations,
     }))
 
   const parentEdges = rawLinks.filter((l) => HIERARCHY.includes(l.type))
-  const hasCycle = detectCycle(parentEdges)
+  const descendantRels = rawLinks.filter((l) => l.type === 'descendant')
+  const activeDescendants = descendantRels.filter(
+    (l) => !hasParentPath(l.source, l.target, relations),
+  )
+  const hierarchyForCycle = [
+    ...parentEdges,
+    ...activeDescendants.map((l) => ({ ...l, type: 'parent' as RelationType })),
+  ]
+  const hasCycle = detectCycle(hierarchyForCycle)
   const positions = new Map<ID, { x: number; y: number }>()
   const empty: BuiltTree = {
-    members, unions: [], links: [], positions, hasCycle,
+    members, unions: [], gaps: [], links: [], positions, hasCycle,
     siblingGroups: [], ordinals: new Map(),
   }
   if (!members.length) return empty
+
+  const gapSpans = activeDescendants.map((l) => ({
+    source: l.source,
+    target: l.target,
+    emptyRows: emptyRowsForGap(l.generations),
+    relationId: l.id,
+    generations: l.generations,
+  }))
 
   const gens = computeGenerations(
     [...keep],
     parentEdges,
     rawLinks.filter((l) => SAME_GEN.includes(l.type)),
     rootIds.filter((id) => keep.has(id)),
+    gapSpans,
   )
 
   const ranked = hasCycle ? acyclicParentEdges(parentEdges) : parentEdges
-  const xById = dagreXOrder([...keep], ranked)
+  const dagreEdges = [
+    ...ranked,
+    ...gapSpans.map((g) => ({
+      id: `d:${g.relationId}`,
+      source: g.source,
+      target: g.target,
+      type: 'descendant' as RelationType,
+    })),
+  ]
+  const xById = dagreXOrder([...keep], dagreEdges)
 
   for (const id of keep) {
     const gen = gens.get(id) ?? 0
@@ -183,6 +248,23 @@ export function buildFamilyGraph(
   snapCouples(positions, unions)
   placeUnions(positions, unions)
 
+  const gaps: TreeGap[] = []
+  for (const g of gapSpans) {
+    const gapId = `gap:${g.relationId}`
+    const pa = positions.get(g.source)!
+    const pd = positions.get(g.target)!
+    const midX = (pa.x + pd.x) / 2 + NODE_W / 2 - GAP_W / 2
+    const midY = (pa.y + NODE_H + pd.y) / 2 - GAP_H / 2
+    positions.set(gapId, { x: midX, y: midY })
+    gaps.push({
+      id: gapId,
+      relationId: g.relationId,
+      ancestorId: g.source,
+      descendantId: g.target,
+      generations: g.generations,
+    })
+  }
+
   const ordinals = new Map<ID, string>()
   for (const group of siblingGroups) {
     const chars = group.map((id) => byId.get(id)!).filter(Boolean)
@@ -230,11 +312,28 @@ export function buildFamilyGraph(
     links.push(e)
   }
 
+  for (const gap of gaps) {
+    links.push({
+      id: `${gap.id}:up`,
+      source: gap.ancestorId,
+      target: gap.id,
+      type: 'descendant',
+      generations: gap.generations,
+    })
+    links.push({
+      id: `${gap.id}:down`,
+      source: gap.id,
+      target: gap.descendantId,
+      type: 'descendant',
+      generations: gap.generations,
+    })
+  }
+
   for (const e of rawLinks) {
     if (e.type === 'sibling') links.push(e)
   }
 
-  return { members, unions, links, positions, hasCycle, siblingGroups, ordinals }
+  return { members, unions, gaps, links, positions, hasCycle, siblingGroups, ordinals }
 }
 
 function sortKidIds(ids: ID[], byId: Map<ID, Character>) {
@@ -273,6 +372,8 @@ function layoutSiblingRow(
 export const TREE_NODE_W = NODE_W
 export const TREE_NODE_H = NODE_H
 export const TREE_UNION_SIZE = UNION_SIZE
+export const TREE_GAP_W = GAP_W
+export const TREE_GAP_H = GAP_H
 
 function snapCouples(positions: Map<ID, { x: number; y: number }>, unions: TreeUnion[]) {
   const ordered = [...unions].sort((u, v) => {
@@ -312,6 +413,7 @@ export function computeGenerations(
   parentEdges: TreeLink[],
   sameGenEdges: TreeLink[],
   seedIds: ID[],
+  gapSpans: { source: ID; target: ID; emptyRows: number }[] = [],
 ) {
   const gen = new Map<ID, number>()
   for (const id of seedIds) gen.set(id, 0)
@@ -332,11 +434,28 @@ export function computeGenerations(
       }
       if (gc != null) {
         const want = gc - 1
-        if (gp == null || gp > want) {
-          if (gp == null) {
-            gen.set(e.source, want)
-            changed = true
-          }
+        if (gp == null) {
+          gen.set(e.source, want)
+          changed = true
+        }
+      }
+    }
+
+    for (const e of gapSpans) {
+      const gp = gen.get(e.source)
+      const gc = gen.get(e.target)
+      if (gp != null) {
+        const want = gp + e.emptyRows + 1
+        if (gc == null || gc < want) {
+          gen.set(e.target, want)
+          changed = true
+        }
+      }
+      if (gc != null) {
+        const want = gc - e.emptyRows - 1
+        if (gp == null) {
+          gen.set(e.source, want)
+          changed = true
         }
       }
     }

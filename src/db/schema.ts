@@ -57,7 +57,9 @@ export interface Character extends Scoped {
   secret?: string
 }
 
-export type RelationType = 'parent' | 'spouse' | 'sibling' | 'adopted' | 'partner' | 'rival' | 'other'
+export type RelationType =
+  | 'parent' | 'spouse' | 'sibling' | 'adopted' | 'partner' | 'rival' | 'other'
+  | 'descendant'
 
 export interface Relation extends Scoped {
   fromId: ID
@@ -66,6 +68,8 @@ export interface Relation extends Scoped {
   label?: string
   startTime?: number
   endTime?: number
+  /** Generations BETWEEN ancestor and descendant for type 'descendant'. */
+  generations?: number
 }
 
 export interface FamilyTree extends Scoped {

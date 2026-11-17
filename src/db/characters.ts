@@ -82,6 +82,7 @@ export async function addRelation(input: {
   toId: ID
   type: RelationType
   label?: string
+  generations?: number
 }) {
   const t = now()
   const relation: Relation = {
@@ -91,11 +92,32 @@ export async function addRelation(input: {
     toId: input.toId,
     type: input.type,
     label: input.label?.trim() || undefined,
+    generations: input.generations,
     createdAt: t,
     updatedAt: t,
   }
   await db.relations.add(relation)
   return relation
+}
+
+export async function updateRelation(
+  id: ID,
+  changes: Partial<Omit<Relation, 'id' | 'projectId' | 'createdAt'>>,
+) {
+  const t = now()
+  const unset: (keyof Relation)[] = []
+  const patch: Partial<Relation> = { updatedAt: t }
+  for (const key of Object.keys(changes) as (keyof typeof changes)[]) {
+    const v = changes[key]
+    if (v === undefined) unset.push(key as keyof Relation)
+    else (patch as Record<string, unknown>)[key as string] = v
+  }
+  await db.relations.update(id, patch)
+  if (unset.length) {
+    await db.relations.where('id').equals(id).modify((row) => {
+      for (const k of unset) delete (row as unknown as Record<string, unknown>)[k]
+    })
+  }
 }
 
 export function removeRelation(id: ID) {

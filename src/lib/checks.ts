@@ -48,3 +48,33 @@ export function checkSiblingOrder(
   }
   return warnings
 }
+
+/** Soft warnings for distant-descendant gaps vs birth years. */
+export function checkDescendantGap(
+  ancestor: Pick<Character, 'name' | 'birthTime'>,
+  descendant: Pick<Character, 'name' | 'birthTime'>,
+  generations?: number,
+): string[] {
+  const warnings: string[] = []
+  if (ancestor.birthTime == null || descendant.birthTime == null) return warnings
+  if (descendant.birthTime <= ancestor.birthTime) {
+    warnings.push(
+      `${descendant.name}'s birth should be later than ${ancestor.name}'s`,
+    )
+    return warnings
+  }
+  if (generations == null || generations < 1) return warnings
+  const span = descendant.birthTime - ancestor.birthTime
+  const steps = generations + 1
+  const per = span / steps
+  if (per < 15) {
+    warnings.push(
+      `Gap looks tight: ~${Math.round(per)} years per generation (under 15)`,
+    )
+  } else if (per > 60) {
+    warnings.push(
+      `Gap looks sparse: ~${Math.round(per)} years per generation (over 60)`,
+    )
+  }
+  return warnings
+}

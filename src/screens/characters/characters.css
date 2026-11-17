@@ -150,6 +150,13 @@
   font-size: 1.2rem;
   color: var(--accent);
 }
+.gap-filled-hint {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-hand);
+  font-size: 1.1rem;
+  color: var(--paper-muted);
+}
 
 .appears-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
 .appears-link {

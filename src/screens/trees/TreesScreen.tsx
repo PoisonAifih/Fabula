@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   Background, BaseEdge, Controls, EdgeLabelRenderer, Handle, MarkerType, MiniMap, Position,
@@ -9,12 +9,15 @@ import {
 import '@xyflow/react/dist/style.css'
 import {
   addRelation, createCharacter, isDuplicateRelation, listCharacters, listRelations,
-  updateCharacter,
+  removeRelation, updateCharacter, updateRelation,
 } from '../../db/characters'
 import { createTree, deleteTree, listTrees, updateTree } from '../../db/trees'
 import type { Character, FamilyTree, ID, Project, Relation, RelationType } from '../../db/schema'
 import { monogram } from '../../lib/portrait'
-import { buildFamilyGraph, TREE_NODE_H, TREE_NODE_W, TREE_UNION_SIZE } from './layout'
+import {
+  buildFamilyGraph, TREE_GAP_H, TREE_GAP_W, TREE_NODE_H, TREE_NODE_W, TREE_UNION_SIZE,
+  type TreeGap,
+} from './layout'
 import './trees.css'
 
 export default function TreesScreen({ project }: { project: Project }) {
@@ -33,6 +36,16 @@ function TreesInner({ project }: { project: Project }) {
   const relations = useLiveQuery(() => listRelations(project.id), [project.id], [])
   const [creating, setCreating] = useState(false)
 
+  const byId = useMemo(() => new Map(characters.map((c) => [c.id, c])), [characters])
+  const memberSets = useMemo(() => {
+    const map = new Map<ID, Set<ID>>()
+    for (const t of trees) {
+      const g = buildFamilyGraph(t.rootIds, relations, byId)
+      map.set(t.id, new Set(g.members.map((m) => m.id)))
+    }
+    return map
+  }, [trees, relations, byId])
+
   const selected = treeId ? trees.find((t) => t.id === treeId) : null
   if (treeId && trees.length > 0 && !selected) {
     return <Navigate to={`/p/${project.id}/trees`} replace />
@@ -49,16 +62,31 @@ function TreesInner({ project }: { project: Project }) {
           <p className="hand empty-hint">No lineage charts yet.</p>
         ) : (
           <ul className="trees-list">
-            {trees.map((t) => (
-              <li key={t.id}>
-                <Link
-                  to={`/p/${project.id}/trees/${t.id}`}
-                  className={`trees-item ${t.id === treeId ? 'on' : ''}`}
-                >
-                  {t.name}
-                </Link>
-              </li>
-            ))}
+            {trees.map((t) => {
+              const members = memberSets.get(t.id)
+              let links = 0
+              if (members && members.size > 0) {
+                for (const other of trees) {
+                  if (other.id === t.id) continue
+                  const om = memberSets.get(other.id)
+                  if (!om) continue
+                  for (const id of members) {
+                    if (om.has(id)) { links++; break }
+                  }
+                }
+              }
+              return (
+                <li key={t.id}>
+                  <Link
+                    to={`/p/${project.id}/trees/${t.id}`}
+                    className={`trees-item ${t.id === treeId ? 'on' : ''}`}
+                  >
+                    {t.name}
+                    {links > 0 && <span className="trees-links">links: {links}</span>}
+                  </Link>
+                </li>
+              )
+            })}
           </ul>
         )}
       </aside>
@@ -68,6 +96,7 @@ function TreesInner({ project }: { project: Project }) {
           <TreeView
             key={selected.id}
             tree={selected}
+            trees={trees}
             project={project}
             characters={characters}
             relations={relations}
@@ -98,15 +127,17 @@ function TreesInner({ project }: { project: Project }) {
   )
 }
 
-function TreeView({ tree, project, characters, relations, onDeleted }: {
+function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
   tree: FamilyTree
+  trees: FamilyTree[]
   project: Project
   characters: Character[]
   relations: Awaited<ReturnType<typeof listRelations>>
   onDeleted: () => void
 }) {
   const navigate = useNavigate()
-  const { fitView, zoomIn, zoomOut } = useReactFlow()
+  const location = useLocation()
+  const { fitView, setCenter, zoomIn, zoomOut } = useReactFlow()
   const byId = useMemo(() => new Map(characters.map((c) => [c.id, c])), [characters])
   const graph = useMemo(
     () => buildFamilyGraph(tree.rootIds, relations, byId),
@@ -117,15 +148,44 @@ function TreeView({ tree, project, characters, relations, onDeleted }: {
   const [pickingRoot, setPickingRoot] = useState(false)
   const [addingRelative, setAddingRelative] = useState<AddingRelative | null>(null)
   const [menu, setMenu] = useState<{ id: ID; x: number; y: number } | null>(null)
+  const [gapMenu, setGapMenu] = useState<{ gap: TreeGap; x: number; y: number } | null>(null)
+  const [startingTree, setStartingTree] = useState<{ id: ID; name: string } | null>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
+  const skipFitRef = useRef(false)
   const memberIdSet = useMemo(() => new Set(graph.members.map((m) => m.id)), [graph.members])
 
+  const otherTreeMembers = useMemo(() => {
+    return trees
+      .filter((t) => t.id !== tree.id)
+      .map((t) => ({
+        id: t.id,
+        name: t.name,
+        members: new Set(buildFamilyGraph(t.rootIds, relations, byId).members.map((m) => m.id)),
+      }))
+  }, [trees, tree.id, relations, byId])
+
   useEffect(() => {
-    if (!menu) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(null) }
+    if (!menu && !gapMenu) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setMenu(null); setGapMenu(null) }
+    }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [menu])
+  }, [menu, gapMenu])
+
+  useEffect(() => {
+    const focusId = (location.state as { focusCharacterId?: ID } | null)?.focusCharacterId
+    if (!focusId || !memberIdSet.has(focusId)) return
+    skipFitRef.current = true
+    setSelectedNode(focusId)
+    const pos = graph.positions.get(focusId)
+    if (pos) {
+      window.setTimeout(() => {
+        setCenter(pos.x + TREE_NODE_W / 2, pos.y + TREE_NODE_H / 2, { zoom: 1, duration: 300 })
+      }, 80)
+    }
+    navigate(location.pathname, { replace: true, state: null })
+  }, [location.state, location.pathname, memberIdSet, graph.positions, setCenter, navigate])
 
   const nodes: Node[] = useMemo(
     () => [
@@ -133,7 +193,13 @@ function TreeView({ tree, project, characters, relations, onDeleted }: {
         id: m.id,
         type: 'person' as const,
         position: graph.positions.get(m.id) ?? { x: 0, y: 0 },
-        data: { character: m.character, ordinal: graph.ordinals.get(m.id) },
+        data: {
+          character: m.character,
+          ordinal: graph.ordinals.get(m.id),
+          otherTrees: otherTreeMembers
+            .filter((t) => t.members.has(m.id))
+            .map(({ id, name }) => ({ id, name })),
+        },
         selected: m.id === selectedNode,
       })),
       ...graph.unions.map((u) => ({
@@ -144,8 +210,19 @@ function TreeView({ tree, project, characters, relations, onDeleted }: {
         selectable: false,
         focusable: false,
       })),
+      ...graph.gaps.map((gap) => ({
+        id: gap.id,
+        type: 'gap' as const,
+        position: graph.positions.get(gap.id) ?? { x: 0, y: 0 },
+        data: {
+          gap,
+          label: gap.generations == null
+            ? '⋯ unknown generations ⋯'
+            : `⋯ ${gap.generations} generations ⋯`,
+        },
+      })),
     ],
-    [graph, selectedNode],
+    [graph, selectedNode, otherTreeMembers],
   )
 
   const memberChars = useMemo(
@@ -155,13 +232,15 @@ function TreeView({ tree, project, characters, relations, onDeleted }: {
 
   const edges: Edge[] = useMemo(
     () => graph.links.map((l) => {
-      const vertical = ['parent', 'adopted'].includes(l.type)
+      const vertical = ['parent', 'adopted', 'descendant'].includes(l.type)
       const sx = graph.positions.get(l.source)?.x ?? 0
       const tx = graph.positions.get(l.target)?.x ?? 0
       const flip = !vertical && sx > tx
       const source = flip ? l.target : l.source
       const target = flip ? l.source : l.target
-      const tooltip = l.label ? `${l.type} (${l.label})` : l.type
+      const tooltip = l.type === 'descendant'
+        ? 'descendant'
+        : l.label ? `${l.type} (${l.label})` : l.type
       return {
         id: l.id,
         source,
@@ -173,7 +252,9 @@ function TreeView({ tree, project, characters, relations, onDeleted }: {
         className: `tree-edge type-${l.type}`,
         markerEnd: ['parent', 'adopted'].includes(l.type)
           ? { type: MarkerType.ArrowClosed, width: 14, height: 14, color: 'var(--accent)' }
-          : undefined,
+          : l.type === 'descendant'
+            ? { type: MarkerType.ArrowClosed, width: 10, height: 10, color: 'var(--accent)' }
+            : undefined,
         data: {
           pathKind: vertical ? 'smoothstep' : 'straight',
           tooltip,
@@ -182,7 +263,7 @@ function TreeView({ tree, project, characters, relations, onDeleted }: {
           stroke: 'var(--paper-ink)',
           strokeWidth: 1.4,
           opacity: 0.7,
-          strokeDasharray: l.type === 'partner' ? '6 4' : undefined,
+          strokeDasharray: l.type === 'partner' ? '6 4' : l.type === 'descendant' ? '2 4' : undefined,
         },
       }
     }),
@@ -190,18 +271,30 @@ function TreeView({ tree, project, characters, relations, onDeleted }: {
   )
 
   useEffect(() => {
+    if (skipFitRef.current) {
+      skipFitRef.current = false
+      return
+    }
     const t = window.setTimeout(() => fitView({ padding: 0.2, duration: 200 }), 50)
     return () => window.clearTimeout(t)
-  }, [tree.id, graph.members.length, graph.unions.length, fitView])
+  }, [tree.id, graph.members.length, graph.unions.length, graph.gaps.length, fitView])
 
   const onNodeClick = useCallback((e: React.MouseEvent, node: Node) => {
     if (node.type === 'union') return
-    setSelectedNode(node.id)
     const box = canvasRef.current?.getBoundingClientRect()
     if (!box) return
     const x = Math.min(e.clientX - box.left, box.width - 210)
     const y = Math.min(e.clientY - box.top, box.height - 280)
-    setMenu({ id: node.id, x: Math.max(8, x), y: Math.max(8, y) })
+    const pos = { x: Math.max(8, x), y: Math.max(8, y) }
+    if (node.type === 'gap') {
+      const gap = (node.data as { gap: TreeGap }).gap
+      setMenu(null)
+      setGapMenu({ gap, ...pos })
+      return
+    }
+    setGapMenu(null)
+    setSelectedNode(node.id)
+    setMenu({ id: node.id, ...pos })
   }, [])
 
   const menuChar = menu ? byId.get(menu.id) : undefined
@@ -215,6 +308,9 @@ function TreeView({ tree, project, characters, relations, onDeleted }: {
   const menuSiblingIndex = menuSiblingGroup && menu
     ? menuSiblingGroup.indexOf(menu.id)
     : -1
+  const menuOtherTrees = menu
+    ? otherTreeMembers.filter((t) => t.members.has(menu.id)).map(({ id, name }) => ({ id, name }))
+    : []
 
   const moveSibling = async (dir: -1 | 1) => {
     if (!menu || !menuSiblingGroup || menuSiblingIndex < 0) return
@@ -239,7 +335,10 @@ function TreeView({ tree, project, characters, relations, onDeleted }: {
     setMenu(null)
   }
 
-  const nodeTypes = useMemo(() => ({ person: PersonNode, union: UnionNode }) satisfies NodeTypes, [])
+  const nodeTypes = useMemo(
+    () => ({ person: PersonNode, union: UnionNode, gap: GapNode }) satisfies NodeTypes,
+    [],
+  )
   const edgeTypes = useMemo(() => ({ family: FamilyEdge }), [])
 
   return (
@@ -293,8 +392,8 @@ function TreeView({ tree, project, characters, relations, onDeleted }: {
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           onNodeClick={onNodeClick}
-          onPaneClick={() => { setSelectedNode(null); setMenu(null) }}
-          onMoveStart={() => setMenu(null)}
+          onPaneClick={() => { setSelectedNode(null); setMenu(null); setGapMenu(null) }}
+          onMoveStart={() => { setMenu(null); setGapMenu(null) }}
           nodesDraggable={false}
           nodesConnectable={false}
           elementsSelectable
@@ -334,6 +433,12 @@ function TreeView({ tree, project, characters, relations, onDeleted }: {
             ))}
             <button type="button" role="menuitem" onClick={() => openRelative('spouse')}>Add spouse</button>
             <button type="button" role="menuitem" onClick={() => openRelative('sibling')}>Add sibling</button>
+            <button type="button" role="menuitem" onClick={() => openRelative('descendant')}>
+              Add distant descendant…
+            </button>
+            <button type="button" role="menuitem" onClick={() => openRelative('ancestor')}>
+              Add distant ancestor…
+            </button>
             {menuSiblingGroup && menuSiblingGroup.length > 1 && (
               <>
                 <hr />
@@ -349,7 +454,37 @@ function TreeView({ tree, project, characters, relations, onDeleted }: {
                 )}
               </>
             )}
+            {menuOtherTrees.length > 0 && (
+              <>
+                <hr />
+                {menuOtherTrees.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      navigate(`/p/${project.id}/trees/${t.id}`, {
+                        state: { focusCharacterId: menu.id },
+                      })
+                      setMenu(null)
+                    }}
+                  >
+                    Open in {t.name}
+                  </button>
+                ))}
+              </>
+            )}
             <hr />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setStartingTree({ id: menu.id, name: menuChar.name })
+                setMenu(null)
+              }}
+            >
+              Start a new tree from {menuChar.name}…
+            </button>
             <button
               type="button"
               role="menuitem"
@@ -361,6 +496,41 @@ function TreeView({ tree, project, characters, relations, onDeleted }: {
               }}
             >
               {isRoot ? 'Remove from roots' : 'Make root'}
+            </button>
+          </div>
+        )}
+
+        {gapMenu && (
+          <div className="node-menu" role="menu" style={{ left: gapMenu.x, top: gapMenu.y }}>
+            <div className="node-menu-title">Generation gap</div>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={async () => {
+                const raw = window.prompt(
+                  'Generations in between (blank = unknown)',
+                  gapMenu.gap.generations != null ? String(gapMenu.gap.generations) : '',
+                )
+                if (raw === null) return
+                const trimmed = raw.trim()
+                const n = trimmed === '' ? undefined : Number(trimmed)
+                if (trimmed !== '' && (!Number.isFinite(n) || (n as number) < 0)) return
+                await updateRelation(gapMenu.gap.relationId, { generations: n })
+                setGapMenu(null)
+              }}
+            >
+              Edit gap
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={async () => {
+                if (!confirm('Remove this distant link?')) return
+                await removeRelation(gapMenu.gap.relationId)
+                setGapMenu(null)
+              }}
+            >
+              Remove link
             </button>
           </div>
         )}
@@ -392,6 +562,21 @@ function TreeView({ tree, project, characters, relations, onDeleted }: {
           onDone={() => setAddingRelative(null)}
         />
       )}
+
+      {startingTree && (
+        <VeilForm
+          title={`New tree from ${startingTree.name}`}
+          placeholder="House name"
+          submitLabel="Draw chart"
+          onCancel={() => setStartingTree(null)}
+          onSubmit={async (name) => {
+            const t = await createTree(project.id, name)
+            await updateTree(t.id, { rootIds: [startingTree.id] })
+            setStartingTree(null)
+            navigate(`/p/${project.id}/trees/${t.id}`)
+          }}
+        />
+      )}
     </div>
   )
 }
@@ -406,7 +591,11 @@ function partnersInTree(id: ID, relations: Relation[], members: Set<ID>) {
   return out
 }
 
-type PersonData = { character: Character; ordinal?: string }
+type PersonData = {
+  character: Character
+  ordinal?: string
+  otherTrees?: { id: ID; name: string }[]
+}
 
 function PersonNode({ data, selected }: NodeProps<Node<PersonData>>) {
   const c = data.character
@@ -414,6 +603,9 @@ function PersonNode({ data, selected }: NodeProps<Node<PersonData>>) {
     c.birthTime != null ? String(c.birthTime) : '?',
     c.deathTime != null ? String(c.deathTime) : '',
   ].filter((x, i) => i === 0 || x).join('–')
+  const crossTitle = data.otherTrees?.length
+    ? data.otherTrees.map((t) => t.name).join(', ')
+    : undefined
 
   return (
     <div
@@ -426,6 +618,9 @@ function PersonNode({ data, selected }: NodeProps<Node<PersonData>>) {
       <Handle type="target" position={Position.Left} id="left" className="person-handle" isConnectable={false} />
       <Handle type="source" position={Position.Right} id="right" className="person-handle" isConnectable={false} />
       {data.ordinal && <span className="person-ordinal">{data.ordinal}</span>}
+      {data.otherTrees && data.otherTrees.length > 0 && (
+        <span className="person-cross-tab" title={crossTitle}>↗</span>
+      )}
       {c.portrait
         ? <img src={c.portrait} alt="" className="person-thumb" />
         : <span className="person-mono">{monogram(c.name)}</span>}
@@ -433,6 +628,22 @@ function PersonNode({ data, selected }: NodeProps<Node<PersonData>>) {
         <strong>{c.name}</strong>
         <span>{years === '?' ? '—' : years}</span>
       </span>
+    </div>
+  )
+}
+
+type GapData = { gap: TreeGap; label: string }
+
+function GapNode({ data }: NodeProps<Node<GapData>>) {
+  return (
+    <div
+      className="gap-node"
+      style={{ width: TREE_GAP_W, height: TREE_GAP_H }}
+      title={data.label}
+    >
+      <Handle type="target" position={Position.Top} id="top" className="person-handle" isConnectable={false} />
+      <Handle type="source" position={Position.Bottom} id="bottom" className="person-handle" isConnectable={false} />
+      <span>{data.label}</span>
     </div>
   )
 }
@@ -476,7 +687,7 @@ function FamilyEdge({
   )
 }
 
-type RelativeKind = 'parent' | 'child' | 'spouse' | 'sibling'
+type RelativeKind = 'parent' | 'child' | 'spouse' | 'sibling' | 'descendant' | 'ancestor'
 
 type AddingRelative = {
   fromId: ID
@@ -505,11 +716,13 @@ function AddRelativeModal({
   const [otherId, setOtherId] = useState(characters.find((c) => c.id !== defaultFromId)?.id ?? '')
   const [newName, setNewName] = useState('')
   const [secondParentId, setSecondParentId] = useState<ID | ''>(defaultSecondParentId || '')
+  const [generations, setGenerations] = useState('')
   const [dupMsg, setDupMsg] = useState('')
 
   const others = characters.filter((c) => c.id !== fromId)
   const secondOptions = characters.filter((c) => c.id !== fromId && c.id !== (mode === 'existing' ? otherId : ''))
   const anchors = treeMembers.length ? treeMembers : characters
+  const isDistant = kind === 'descendant' || kind === 'ancestor'
 
   return (
     <div className="veil" onClick={onCancel}>
@@ -527,8 +740,20 @@ function AddRelativeModal({
           }
           if (!toId) return
 
+          const gensRaw = generations.trim()
+          const gens = gensRaw === '' ? undefined : Number(gensRaw)
+          if (gensRaw !== '' && (!Number.isFinite(gens) || (gens as number) < 0)) {
+            setDupMsg('Generations must be a non-negative number.')
+            return
+          }
+
           const existing = await listRelations(projectId)
-          const addIfNew = async (input: { fromId: ID; toId: ID; type: RelationType }) => {
+          const addIfNew = async (input: {
+            fromId: ID
+            toId: ID
+            type: RelationType
+            generations?: number
+          }) => {
             if (isDuplicateRelation(existing, input.fromId, input.toId, input.type)) return false
             await addRelation({ projectId, ...input })
             existing.push({
@@ -537,6 +762,7 @@ function AddRelativeModal({
               fromId: input.fromId,
               toId: input.toId,
               type: input.type,
+              generations: input.generations,
               createdAt: 0,
               updatedAt: 0,
             })
@@ -557,6 +783,16 @@ function AddRelativeModal({
             if (secondParentId && secondParentId !== toId) {
               linked = await addIfNew({ fromId: secondParentId, toId, type: 'parent' })
               if (!linked) setDupMsg('Second parent bond was already recorded.')
+            }
+          } else if (kind === 'descendant') {
+            if (!(await addIfNew({ fromId, toId, type: 'descendant', generations: gens }))) {
+              setDupMsg('That bond is already recorded.')
+              return
+            }
+          } else if (kind === 'ancestor') {
+            if (!(await addIfNew({ fromId: toId, toId: fromId, type: 'descendant', generations: gens }))) {
+              setDupMsg('That bond is already recorded.')
+              return
             }
           } else {
             const type: RelationType = kind === 'spouse' ? 'spouse' : 'sibling'
@@ -583,6 +819,8 @@ function AddRelativeModal({
             <option value="child">Child</option>
             <option value="spouse">Spouse</option>
             <option value="sibling">Sibling</option>
+            <option value="descendant">Distant descendant</option>
+            <option value="ancestor">Distant ancestor</option>
           </select>
         </label>
         <label className="field">
@@ -616,6 +854,19 @@ function AddRelativeModal({
               <option value="">— none —</option>
               {secondOptions.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
+          </label>
+        )}
+        {isDistant && (
+          <label className="field">
+            <span>Generations in between</span>
+            <input
+              type="number"
+              min={0}
+              step={1}
+              value={generations}
+              onChange={(e) => { setGenerations(e.target.value); setDupMsg('') }}
+              placeholder="optional"
+            />
           </label>
         )}
         {dupMsg && <p className="rel-dup" role="status">{dupMsg}</p>}
