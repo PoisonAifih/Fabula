@@ -3,11 +3,13 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   addRelation, createCharacter, deleteCharacter, isDuplicateRelation,
-  listCharacters, listRelationsFor, removeRelation, updateCharacter,
+  listCharacters, listRelations, listRelationsFor, removeRelation, updateCharacter,
 } from '../../db/characters'
 import { listEventsForCharacter } from '../../db/timelines'
 import type { Character, ID, Project, Relation, RelationType } from '../../db/schema'
+import { checkSiblingOrder } from '../../lib/checks'
 import { fileToPortraitDataUrl, monogram } from '../../lib/portrait'
+import { ordinalLabel, relatedSiblingGroup, sortSiblings } from '../../lib/siblings'
 import { formatStoryTime } from '../../lib/time'
 import './characters.css'
 
@@ -161,10 +163,23 @@ function Dossier({ character: c, project, characters, onDeleted }: {
   onDeleted: () => void
 }) {
   const relations = useLiveQuery(() => listRelationsFor(c.id), [c.id], [])
+  const allRelations = useLiveQuery(() => listRelations(project.id), [project.id], [])
   const byId = useMemo(() => new Map(characters.map((x) => [x.id, x])), [characters])
   const age = ageLine(c, project.presentTime)
   const fieldEntries = Object.entries(c.fields)
   const anchor = project.anchorLabel || 'Year 0'
+  const siblingGroup = useMemo(
+    () => relatedSiblingGroup(c.id, allRelations, byId),
+    [c.id, allRelations, byId],
+  )
+  const siblingWarn = useMemo(() => checkSiblingOrder(siblingGroup), [siblingGroup])
+  const autoOrdinal = useMemo(() => {
+    if (siblingGroup.length < 2) return null
+    const ordered = sortSiblings(siblingGroup.map((s) => ({ ...s, birthOrder: undefined })))
+    const idx = ordered.findIndex((s) => s.id === c.id)
+    if (idx < 0) return null
+    return `${ordinalLabel(idx + 1)} of ${ordered.length}`
+  }, [siblingGroup, c.id])
 
   return (
     <div className="dossier">
@@ -261,6 +276,27 @@ function Dossier({ character: c, project, characters, onDeleted }: {
                 updateCharacter(c.id, { deathTime: v === '' ? undefined : Number(v) })
               }}
             />
+          </label>
+          <label className="field">
+            <span>Child number</span>
+            <select
+              value={c.birthOrder ?? ''}
+              onChange={(e) => {
+                const v = e.target.value
+                updateCharacter(c.id, { birthOrder: v === '' ? undefined : Number(v) })
+              }}
+            >
+              <option value="">Auto (by birth year)</option>
+              {Array.from({ length: Math.max(siblingGroup.length, 8) }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n}>{n}</option>
+              ))}
+            </select>
+            {autoOrdinal && (
+              <span className="child-auto-hint">Auto: {autoOrdinal} (by birth year)</span>
+            )}
+            {siblingWarn.length > 0 && (
+              <span className="child-order-warn" role="status">{siblingWarn[0]}</span>
+            )}
           </label>
           <label className="field wide">
             <span>Aliases (comma separated)</span>

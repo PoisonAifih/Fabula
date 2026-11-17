@@ -9,6 +9,7 @@ import {
 import '@xyflow/react/dist/style.css'
 import {
   addRelation, createCharacter, isDuplicateRelation, listCharacters, listRelations,
+  updateCharacter,
 } from '../../db/characters'
 import { createTree, deleteTree, listTrees, updateTree } from '../../db/trees'
 import type { Character, FamilyTree, ID, Project, Relation, RelationType } from '../../db/schema'
@@ -132,7 +133,7 @@ function TreeView({ tree, project, characters, relations, onDeleted }: {
         id: m.id,
         type: 'person' as const,
         position: graph.positions.get(m.id) ?? { x: 0, y: 0 },
-        data: { character: m.character },
+        data: { character: m.character, ordinal: graph.ordinals.get(m.id) },
         selected: m.id === selectedNode,
       })),
       ...graph.unions.map((u) => ({
@@ -208,6 +209,22 @@ function TreeView({ tree, project, characters, relations, onDeleted }: {
   const menuPartners = menu
     ? partnersInTree(menu.id, relations, memberIdSet).map((id) => byId.get(id)!).filter(Boolean)
     : []
+  const menuSiblingGroup = menu
+    ? graph.siblingGroups.find((g) => g.includes(menu.id))
+    : undefined
+  const menuSiblingIndex = menuSiblingGroup && menu
+    ? menuSiblingGroup.indexOf(menu.id)
+    : -1
+
+  const moveSibling = async (dir: -1 | 1) => {
+    if (!menu || !menuSiblingGroup || menuSiblingIndex < 0) return
+    const j = menuSiblingIndex + dir
+    if (j < 0 || j >= menuSiblingGroup.length) return
+    const next = [...menuSiblingGroup]
+    ;[next[menuSiblingIndex], next[j]] = [next[j], next[menuSiblingIndex]]
+    await Promise.all(next.map((id, i) => updateCharacter(id, { birthOrder: i + 1 })))
+    setMenu(null)
+  }
 
   const openRelative = (kind: RelativeKind, secondParentId?: ID, lockSecond = false) => {
     if (!menu) return
@@ -317,6 +334,21 @@ function TreeView({ tree, project, characters, relations, onDeleted }: {
             ))}
             <button type="button" role="menuitem" onClick={() => openRelative('spouse')}>Add spouse</button>
             <button type="button" role="menuitem" onClick={() => openRelative('sibling')}>Add sibling</button>
+            {menuSiblingGroup && menuSiblingGroup.length > 1 && (
+              <>
+                <hr />
+                {menuSiblingIndex > 0 && (
+                  <button type="button" role="menuitem" onClick={() => moveSibling(-1)}>
+                    Move older ←
+                  </button>
+                )}
+                {menuSiblingIndex >= 0 && menuSiblingIndex < menuSiblingGroup.length - 1 && (
+                  <button type="button" role="menuitem" onClick={() => moveSibling(1)}>
+                    Move younger →
+                  </button>
+                )}
+              </>
+            )}
             <hr />
             <button
               type="button"
@@ -374,7 +406,7 @@ function partnersInTree(id: ID, relations: Relation[], members: Set<ID>) {
   return out
 }
 
-type PersonData = { character: Character }
+type PersonData = { character: Character; ordinal?: string }
 
 function PersonNode({ data, selected }: NodeProps<Node<PersonData>>) {
   const c = data.character
@@ -393,6 +425,7 @@ function PersonNode({ data, selected }: NodeProps<Node<PersonData>>) {
       <Handle type="source" position={Position.Bottom} id="bottom" className="person-handle" isConnectable={false} />
       <Handle type="target" position={Position.Left} id="left" className="person-handle" isConnectable={false} />
       <Handle type="source" position={Position.Right} id="right" className="person-handle" isConnectable={false} />
+      {data.ordinal && <span className="person-ordinal">{data.ordinal}</span>}
       {c.portrait
         ? <img src={c.portrait} alt="" className="person-thumb" />
         : <span className="person-mono">{monogram(c.name)}</span>}

@@ -91,6 +91,7 @@
 .tree-canvas .react-flow__edge-textbg { fill: var(--paper); }
 
 .person-node {
+  position: relative;
   display: grid;
   grid-template-columns: 40px 1fr;
   gap: 8px;
@@ -102,6 +103,12 @@
   box-shadow: 2px 2px 0 rgba(80, 55, 25, 0.12);
   text-align: left;
   cursor: pointer;
+}
+.person-ordinal {
+  position: absolute; top: 2px; right: 4px;
+  font-family: var(--font-display); font-size: 0.62rem; font-weight: 700;
+  letter-spacing: 0.04em; color: var(--accent);
+  line-height: 1;
 }
 .person-node.on,
 .person-node:focus-visible {

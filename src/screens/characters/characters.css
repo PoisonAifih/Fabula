@@ -93,6 +93,12 @@
 }
 .dossier-grid .wide { grid-column: 1 / -1; }
 .dossier .field textarea { width: 100%; resize: vertical; min-height: 6rem; margin-top: 10px; }
+.child-auto-hint {
+  font-family: var(--font-hand); font-size: 1.15rem; color: var(--paper-muted);
+}
+.child-order-warn {
+  font-family: var(--font-hand); font-size: 1.15rem; color: var(--accent);
+}
 
 .custom-fields { display: grid; gap: 12px; margin-top: 14px; }
 .custom-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; }

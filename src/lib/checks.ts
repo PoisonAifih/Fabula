@@ -27,3 +27,24 @@ export function checkEvent(
 
   return warnings
 }
+
+/** Manual child numbers that disagree with birth years. */
+export function checkSiblingOrder(
+  siblings: Pick<Character, 'name' | 'birthOrder' | 'birthTime'>[],
+): string[] {
+  const ranked = siblings.filter((c) => c.birthOrder != null && c.birthTime != null)
+  const warnings: string[] = []
+  for (let i = 0; i < ranked.length; i++) {
+    for (let j = i + 1; j < ranked.length; j++) {
+      const a = ranked[i]
+      const b = ranked[j]
+      const orderEarlier = a.birthOrder! < b.birthOrder!
+      const bornEarlier = a.birthTime! < b.birthTime!
+      if (orderEarlier !== bornEarlier) {
+        warnings.push('Child number conflicts with birth years')
+        return warnings
+      }
+    }
+  }
+  return warnings
+}

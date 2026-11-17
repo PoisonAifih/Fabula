@@ -1,5 +1,6 @@
 import dagre from 'dagre'
 import type { Character, ID, Relation, RelationType } from '../../db/schema'
+import { siblingOrdinals, sortSiblings } from '../../lib/siblings'
 
 const NODE_W = 150
 const NODE_H = 72
@@ -38,6 +39,10 @@ export type BuiltTree = {
   links: TreeLink[]
   positions: Map<ID, { x: number; y: number }>
   hasCycle: boolean
+  /** Sibling groups (oldest → youngest), length >= 2. */
+  siblingGroups: ID[][]
+  /** Ordinal badge text for members who have siblings in the tree. */
+  ordinals: Map<ID, string>
 }
 
 /** Collect members reachable from roots via family relations; layout with dagre. */
@@ -85,7 +90,10 @@ export function buildFamilyGraph(
   const parentEdges = rawLinks.filter((l) => HIERARCHY.includes(l.type))
   const hasCycle = detectCycle(parentEdges)
   const positions = new Map<ID, { x: number; y: number }>()
-  const empty: BuiltTree = { members, unions: [], links: [], positions, hasCycle }
+  const empty: BuiltTree = {
+    members, unions: [], links: [], positions, hasCycle,
+    siblingGroups: [], ordinals: new Map(),
+  }
   if (!members.length) return empty
 
   const gens = computeGenerations(
@@ -125,6 +133,7 @@ export function buildFamilyGraph(
 
   const covered = new Set<ID>()
   const coupleKids = new Map<ID, ID[]>()
+  const coupleKidSet = new Set<ID>()
   for (const u of unions) {
     const pair = new Set([u.a, u.b])
     const kids: ID[] = []
@@ -132,16 +141,53 @@ export function buildFamilyGraph(
       const hits = plist.filter((p) => pair.has(p.parentId))
       if (hits.length < 2) continue
       kids.push(childId)
+      coupleKidSet.add(childId)
       for (const h of hits) covered.add(h.edge.id)
     }
-    kids.sort((a, b) => (positions.get(a)!.x - positions.get(b)!.x) || a.localeCompare(b))
-    coupleKids.set(u.id, kids)
+    coupleKids.set(u.id, sortKidIds(kids, byId))
   }
 
-  centerCoupleChildren(positions, unions, coupleKids)
+  const spouseOf = (id: ID): ID | null => {
+    for (const u of unions) {
+      if (u.a === id && keep.has(u.b)) return u.b
+      if (u.b === id && keep.has(u.a)) return u.a
+    }
+    return null
+  }
+
+  const siblingGroups: ID[][] = []
+  for (const u of unions) {
+    const kids = coupleKids.get(u.id) ?? []
+    if (kids.length >= 2) siblingGroups.push(kids)
+    if (!kids.length) continue
+    const up = positions.get(u.id)!
+    layoutSiblingRow(positions, kids, up.x + UNION_SIZE / 2, spouseOf)
+  }
+
+  const singleParentKids = new Map<ID, ID[]>()
+  for (const e of parentEdges) {
+    if (coupleKidSet.has(e.target)) continue
+    if (!singleParentKids.has(e.source)) singleParentKids.set(e.source, [])
+    const arr = singleParentKids.get(e.source)!
+    if (!arr.includes(e.target)) arr.push(e.target)
+  }
+  for (const [parentId, kids] of singleParentKids) {
+    const ordered = sortKidIds(kids, byId)
+    if (ordered.length >= 2) siblingGroups.push(ordered)
+    if (ordered.length < 1) continue
+    const pp = positions.get(parentId)!
+    layoutSiblingRow(positions, ordered, pp.x + NODE_W / 2, spouseOf)
+  }
+
   separateOverlaps(positions, gens, keep)
   snapCouples(positions, unions)
   placeUnions(positions, unions)
+
+  const ordinals = new Map<ID, string>()
+  for (const group of siblingGroups) {
+    const chars = group.map((id) => byId.get(id)!).filter(Boolean)
+    for (const [id, label] of siblingOrdinals(chars)) ordinals.set(id, label)
+  }
 
   const links: TreeLink[] = []
 
@@ -188,7 +234,40 @@ export function buildFamilyGraph(
     if (e.type === 'sibling') links.push(e)
   }
 
-  return { members, unions, links, positions, hasCycle }
+  return { members, unions, links, positions, hasCycle, siblingGroups, ordinals }
+}
+
+function sortKidIds(ids: ID[], byId: Map<ID, Character>) {
+  const chars = ids.map((id) => byId.get(id)!).filter(Boolean)
+  return sortSiblings(chars).map((c) => c.id)
+}
+
+function layoutSiblingRow(
+  positions: Map<ID, { x: number; y: number }>,
+  kidIds: ID[],
+  centerX: number,
+  spouseOf: (id: ID) => ID | null,
+) {
+  const seq: ID[] = []
+  for (let i = 0; i < kidIds.length; i++) {
+    const id = kidIds[i]
+    const sp = spouseOf(id)
+    const outerLeft = i < kidIds.length / 2
+    if (sp && !kidIds.includes(sp)) {
+      if (outerLeft) seq.push(sp, id)
+      else seq.push(id, sp)
+    } else {
+      seq.push(id)
+    }
+  }
+  const totalW = seq.length * NODE_W + Math.max(0, seq.length - 1) * COL_GAP
+  let x = centerX - totalW / 2
+  for (const id of seq) {
+    const p = positions.get(id)
+    if (!p) continue
+    p.x = x
+    x += NODE_W + COL_GAP
+  }
 }
 
 export const TREE_NODE_W = NODE_W
@@ -224,26 +303,6 @@ function placeUnions(positions: Map<ID, { x: number; y: number }>, unions: TreeU
       x: midX - UNION_SIZE / 2,
       y: left.y + NODE_H / 2 - UNION_SIZE / 2,
     })
-  }
-}
-
-function centerCoupleChildren(
-  positions: Map<ID, { x: number; y: number }>,
-  unions: TreeUnion[],
-  coupleKids: Map<ID, ID[]>,
-) {
-  for (const u of unions) {
-    const kids = coupleKids.get(u.id) ?? []
-    if (!kids.length) continue
-    const up = positions.get(u.id)!
-    const mid = up.x + UNION_SIZE / 2
-    const totalW = kids.length * NODE_W + (kids.length - 1) * COL_GAP
-    let x = mid - totalW / 2
-    for (const id of kids) {
-      const p = positions.get(id)!
-      p.x = x
-      x += NODE_W + COL_GAP
-    }
   }
 }
 

@@ -50,6 +50,8 @@ export interface Character extends Scoped {
   portrait?: string
   birthTime?: number
   deathTime?: number
+  /** Manual child number (1 = first-born). Undefined = auto by birth year. */
+  birthOrder?: number
   bio: string
   fields: Record<string, string>
   secret?: string
