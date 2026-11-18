@@ -344,6 +344,29 @@
   overflow: visible;
   border-bottom: 1px solid color-mix(in srgb, var(--paper-muted) 28%, transparent);
 }
+.strip-lane.drag-target {
+  background: color-mix(in srgb, var(--lane-color, var(--accent)) 12%, transparent);
+}
+.strip-row-guide {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  margin-top: -1px;
+  background: color-mix(in srgb, var(--gold) 75%, var(--lane-color, var(--accent)));
+  pointer-events: none;
+  z-index: 5;
+}
+.strip-event-wrap.is-dragging {
+  z-index: 6;
+  opacity: 0.92;
+  cursor: grabbing;
+}
+.strip-event-wrap.is-marker,
+.strip-event-wrap.is-block {
+  touch-action: none;
+  cursor: grab;
+}
 .strip-lane-gutter {
   width: 120px;
   flex-shrink: 0;
@@ -576,6 +599,22 @@
   background: color-mix(in srgb, var(--lane-color, var(--accent)) 70%, transparent);
   border-radius: 1px;
 }
+.tl-row-field .tl-row-ctrl {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+}
+.btn.linkish {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
+.btn.linkish:hover { color: var(--paper-ink); }
 .tl-time-block {
   display: grid;
   gap: 10px;

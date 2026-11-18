@@ -156,9 +156,15 @@ function intervalsOverlap(
   return aL < bR + gap - 1e-9 && bL < aR + gap - 1e-9
 }
 
-/** Pack DFS: parent then children; first free row ≥ parent+1 with real interval fit. */
+/** Pack DFS: parent then children; first free row ≥ parent+1 with real interval fit.
+ *  Manual `preferredRow` placed first; autos fill around them. Gaps allowed. */
 export function packLaneRowsNested(
-  items: { left: number; right: number; parentIndex: number | null }[],
+  items: {
+    left: number
+    right: number
+    parentIndex: number | null
+    preferredRow?: number
+  }[],
 ): { rows: number; rowOf: number[] } {
   const n = items.length
   const rowOf = new Array<number>(n).fill(0)
@@ -192,29 +198,73 @@ export function packLaneRowsNested(
     return true
   }
 
-  const place = (i: number, minRow: number) => {
-    if (placed[i]) return
-    placed[i] = true
-    const { left: L, right: R } = items[i]
-    let row = minRow
-    while (!rowFree(row, L, R)) row++
+  const claim = (row: number, L: number, R: number) => {
     while (rowOcc.length <= row) rowOcc.push([])
     rowOcc[row].push({ left: L, right: R })
-    rowOf[i] = row
-    const children = kids.get(i)
-    if (children) for (const c of children) place(c, row + 1)
   }
 
-  for (const i of roots) place(i, 0)
-
-  for (let i = 0; i < n; i++) {
-    if (placed[i]) continue
+  const minRowOf = (i: number) => {
     const p = items[i].parentIndex
-    const minRow = p != null && p >= 0 && p < n && placed[p] ? rowOf[p] + 1 : 0
-    place(i, minRow)
+    if (p != null && p >= 0 && p < n && placed[p]) return rowOf[p] + 1
+    return 0
   }
 
-  return { rows: Math.max(rowOcc.length, 1), rowOf }
+  const findFree = (minRow: number, L: number, R: number) => {
+    let row = Math.max(0, minRow)
+    while (!rowFree(row, L, R)) row++
+    return row
+  }
+
+  const placeAt = (i: number, row: number) => {
+    placed[i] = true
+    const { left: L, right: R } = items[i]
+    claim(row, L, R)
+    rowOf[i] = row
+  }
+
+  // Pass 1: manuals (parents before children via DFS).
+  const placeManual = (i: number) => {
+    if (placed[i]) return
+    const pref = items[i].preferredRow
+    if (pref == null || !Number.isFinite(pref) || pref < 0) {
+      const children = kids.get(i)
+      if (children) for (const c of children) placeManual(c)
+      return
+    }
+    const { left: L, right: R } = items[i]
+    const minRow = minRowOf(i)
+    const want = Math.max(minRow, Math.floor(pref))
+    const row = rowFree(want, L, R) ? want : findFree(want + 1, L, R)
+    placeAt(i, row)
+    const children = kids.get(i)
+    if (children) for (const c of children) placeManual(c)
+  }
+  for (const i of roots) placeManual(i)
+  for (let i = 0; i < n; i++) {
+    if (!placed[i] && items[i].preferredRow != null) placeManual(i)
+  }
+
+  // Pass 2: autos, DFS first-fit around manuals.
+  const placeAuto = (i: number) => {
+    if (placed[i]) {
+      const children = kids.get(i)
+      if (children) for (const c of children) placeAuto(c)
+      return
+    }
+    const { left: L, right: R } = items[i]
+    const row = findFree(minRowOf(i), L, R)
+    placeAt(i, row)
+    const children = kids.get(i)
+    if (children) for (const c of children) placeAuto(c)
+  }
+  for (const i of roots) placeAuto(i)
+  for (let i = 0; i < n; i++) {
+    if (!placed[i]) placeAuto(i)
+  }
+
+  let maxRow = 0
+  for (let i = 0; i < n; i++) maxRow = Math.max(maxRow, rowOf[i])
+  return { rows: Math.max(maxRow + 1, 1), rowOf }
 }
 
 export function laneHeight(rows: number) {

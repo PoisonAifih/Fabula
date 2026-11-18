@@ -55,6 +55,8 @@ export interface StoryEvent extends Scoped {
   endDay?: number
   /** Block this event lives inside. Undefined = top level. Only blocks can be parents. */
   parentId?: ID
+  /** Preferred strip row within the lane (0 = top). Undefined = automatic packing. */
+  row?: number
   approximate: boolean
   notes: string
   characterIds: ID[]

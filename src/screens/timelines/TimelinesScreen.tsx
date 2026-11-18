@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { listCharacters } from '../../db/characters'
@@ -17,8 +20,11 @@ import {
 } from '../../lib/time'
 import {
   BLOCK_H, BLOCK_MIN_W, CARD_H, CARD_PAD_X, LANE_GUTTER, TRACK_INSET, computeTimeExtent,
-  eventOccupancy, laneHeight, packLaneRows, packLaneRowsNested,
+  eventOccupancy, laneHeight, packLaneRowsNested,
 } from './extent'
+
+const ROW_DRAG_DEAD = 4
+const ROW_TOUCH_MS = 300
 import { buildRuler, stickyContextLabel } from './ruler'
 import './timelines.css'
 
@@ -377,7 +383,19 @@ export default function TimelinesScreen({ project }: { project: Project }) {
               <button type="button" className="btn" onClick={() => stripCtl.current?.zoom(ZOOM_STEP)}>Zoom in</button>
               <button type="button" className="btn" onClick={() => stripCtl.current?.zoom(1 / ZOOM_STEP)}>Zoom out</button>
               <button type="button" className="btn" onClick={requestFit}>Fit</button>
-              <span className="hint">Ctrl + scroll to zoom</span>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  const targets = laneEvents.filter((e) => e.row != null)
+                  if (targets.length === 0) return
+                  if (!confirm(`Reset rows for ${targets.length} event${targets.length === 1 ? '' : 's'}?`)) return
+                  void Promise.all(targets.map((e) => updateEvent(e.id, { row: undefined })))
+                }}
+              >
+                Reset rows
+              </button>
+              <span className="hint">Ctrl + scroll to zoom · Alt + scroll to pan</span>
             </div>
           )}
         </div>
@@ -571,10 +589,25 @@ function StripView({
   onEnterBlock: (id: ID) => void
 }) {
   const scroller = useRef<HTMLDivElement>(null)
+  const lanesRef = useRef<HTMLDivElement>(null)
   const userZoomed = useRef(false)
   const pendingScroll = useRef<number | null>(null)
   const [viewW, setViewW] = useState(880)
   const [scrollLeft, setScrollLeft] = useState(0)
+  const [drag, setDrag] = useState<{
+    id: ID
+    startClientY: number
+    originRow: number
+    currentRow: number
+    timelineId: ID
+    targetTimelineId: ID
+    canChangeLane: boolean
+    active: boolean
+  } | null>(null)
+  const dragRef = useRef(drag)
+  dragRef.current = drag
+  const touchTimer = useRef<number | null>(null)
+  const suppressClick = useRef(false)
   const times = useMemo(() => {
     const fromKids = events.flatMap((e) => {
       if (e.endTime == null) return [e.storyTime]
@@ -693,10 +726,18 @@ function StripView({
     const el = scroller.current
     if (!el) return
     const onWheel = (e: WheelEvent) => {
-      if (!e.ctrlKey) return
+      if (e.ctrlKey) {
+        e.preventDefault()
+        const delta = e.deltaY > 0 ? 0.85 : 1.18
+        zoomAt(delta, e.clientX)
+        return
+      }
+      if (!e.altKey) return
       e.preventDefault()
-      const delta = e.deltaY > 0 ? 0.85 : 1.18
-      zoomAt(delta, e.clientX)
+      let dx = e.deltaX + e.deltaY
+      if (e.deltaMode === 1) dx *= 16
+      else if (e.deltaMode === 2) dx *= el.clientWidth
+      el.scrollLeft += dx
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
@@ -725,6 +766,145 @@ function StripView({
     userZoomed.current = false
     fitRef.current()
   }, [fitKey])
+
+  useEffect(() => {
+    if (!drag) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      if (touchTimer.current != null) {
+        window.clearTimeout(touchTimer.current)
+        touchTimer.current = null
+      }
+      setDrag(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [drag])
+
+  const clearTouchTimer = () => {
+    if (touchTimer.current != null) {
+      window.clearTimeout(touchTimer.current)
+      touchTimer.current = null
+    }
+  }
+
+  const laneAtPoint = (clientY: number) => {
+    const root = lanesRef.current
+    if (!root) return null
+    const lanes = root.querySelectorAll<HTMLElement>('[data-timeline-id]')
+    for (const lane of lanes) {
+      const r = lane.getBoundingClientRect()
+      if (clientY >= r.top && clientY <= r.bottom) {
+        return { id: lane.dataset.timelineId!, el: lane }
+      }
+    }
+    let best: { id: string; el: HTMLElement; dist: number } | null = null
+    for (const lane of lanes) {
+      const r = lane.getBoundingClientRect()
+      const mid = (r.top + r.bottom) / 2
+      const dist = Math.abs(clientY - mid)
+      if (!best || dist < best.dist) best = { id: lane.dataset.timelineId!, el: lane, dist }
+    }
+    return best ? { id: best.id, el: best.el } : null
+  }
+
+  const rowAtPoint = (clientY: number, laneEl: HTMLElement) => {
+    const r = laneEl.getBoundingClientRect()
+    const y = clientY - r.top - 8
+    return Math.max(0, Math.round(y / CARD_H))
+  }
+
+  const commitDrag = async (state: NonNullable<typeof drag>) => {
+    const ev = allEvents.find((e) => e.id === state.id)
+    if (!ev) return
+    const patch: Partial<StoryEvent> = { row: state.currentRow }
+    if (state.canChangeLane && state.targetTimelineId !== state.timelineId) {
+      patch.timelineId = state.targetTimelineId
+    }
+    const delta = state.currentRow - state.originRow
+    await updateEvent(state.id, patch)
+    if (delta !== 0) {
+      const desc = descendantIdsOf(state.id, allEvents)
+      const updates: Promise<unknown>[] = []
+      for (const e of allEvents) {
+        if (!desc.has(e.id) || e.row == null) continue
+        updates.push(updateEvent(e.id, { row: Math.max(0, e.row + delta) }))
+      }
+      if (updates.length) await Promise.all(updates)
+    }
+  }
+
+  const onEventPointerDown = (
+    e: ReactPointerEvent,
+    ev: StoryEvent,
+    originRow: number,
+  ) => {
+    if (e.button !== 0) return
+    const target = e.target as HTMLElement
+    if (target.closest('.strip-nest-badge') || target.closest('.wax-seal')) return
+    const canChangeLane = !ev.parentId
+    const start: typeof drag = {
+      id: ev.id,
+      startClientY: e.clientY,
+      originRow,
+      currentRow: originRow,
+      timelineId: ev.timelineId,
+      targetTimelineId: ev.timelineId,
+      canChangeLane,
+      active: false,
+    }
+    setDrag(start)
+    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+
+    if (e.pointerType === 'touch') {
+      clearTouchTimer()
+      touchTimer.current = window.setTimeout(() => {
+        touchTimer.current = null
+        setDrag((d) => (d && d.id === ev.id ? { ...d, active: true } : d))
+      }, ROW_TOUCH_MS)
+    }
+  }
+
+  const onEventPointerMove = (e: ReactPointerEvent) => {
+    const state = dragRef.current
+    if (!state || state.id !== (e.currentTarget as HTMLElement).dataset.eventId) return
+    const dy = e.clientY - state.startClientY
+    let next = { ...state }
+    if (!next.active) {
+      if (e.pointerType === 'touch') return
+      if (Math.abs(dy) < ROW_DRAG_DEAD) return
+      clearTouchTimer()
+      next = { ...next, active: true }
+      suppressClick.current = true
+    }
+    const hit = laneAtPoint(e.clientY)
+    if (hit) {
+      next.currentRow = rowAtPoint(e.clientY, hit.el)
+      if (next.canChangeLane) next.targetTimelineId = hit.id
+    } else {
+      next.currentRow = Math.max(0, next.originRow + Math.round(dy / CARD_H))
+    }
+    setDrag(next)
+  }
+
+  const onEventPointerUp = (e: ReactPointerEvent, ev: StoryEvent) => {
+    clearTouchTimer()
+    const state = dragRef.current
+    if (!state || state.id !== ev.id) {
+      setDrag(null)
+      return
+    }
+    try {
+      ;(e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId)
+    } catch { /* ignore */ }
+    if (state.active) {
+      suppressClick.current = true
+      void commitDrag(state).finally(() => setDrag(null))
+      return
+    }
+    setDrag(null)
+    if (e.pointerType === 'touch') onSelect(ev.id)
+  }
 
   const xOf = (t: number) => TRACK_INSET + ((t - min) / span) * plotWidth
 
@@ -840,7 +1020,7 @@ function StripView({
           {timelines.length === 0 ? (
             <p className="hand empty-hint">All timelines are hidden.</p>
           ) : (
-            <div className="strip-lanes">
+            <div className="strip-lanes" ref={lanesRef}>
               {timelines.map((tl) => {
                 const laneEvents = events.filter((e) => e.timelineId === tl.id)
                 const idToIndex = new Map(laneEvents.map((e, i) => [e.id, i]))
@@ -853,15 +1033,25 @@ function StripView({
                   const parentIndex = e.parentId != null && idToIndex.has(e.parentId)
                     ? idToIndex.get(e.parentId)!
                     : null
-                  return { ...slot, parentIndex }
+                  return {
+                    ...slot,
+                    parentIndex,
+                    preferredRow: e.row != null && e.row >= 0 ? e.row : undefined,
+                  }
                 })
-                const packed = showNested ? packLaneRowsNested(occ) : packLaneRows(occ)
-                const height = laneHeight(packed.rows)
+                const packed = packLaneRowsNested(occ)
+                const dragExtra = drag?.active && drag.targetTimelineId === tl.id
+                  ? Math.max(0, drag.currentRow + 1 - packed.rows)
+                  : 0
+                const height = laneHeight(packed.rows + dragExtra)
                 const allById = new Map(allEvents.map((e) => [e.id, e]))
+                const laneHot = !!(drag?.active && drag.canChangeLane && drag.targetTimelineId === tl.id
+                  && drag.targetTimelineId !== drag.timelineId)
                 return (
                   <div
                     key={tl.id}
-                    className="strip-lane"
+                    className={`strip-lane ${laneHot ? 'drag-target' : ''}`}
+                    data-timeline-id={tl.id}
                     style={{
                       ['--lane-color' as string]: tl.color,
                       width: canvasWidth,
@@ -925,6 +1115,13 @@ function StripView({
                           />
                         )
                       })}
+                      {drag?.active && drag.targetTimelineId === tl.id && (
+                        <span
+                          className="strip-row-guide"
+                          style={{ top: 8 + drag.currentRow * CARD_H + BLOCK_H / 2 }}
+                          aria-hidden
+                        />
+                      )}
                       {laneEvents.map((ev, i) => {
                         const parentEv = ev.parentId ? allById.get(ev.parentId) : undefined
                         const outWarns = checkChildInParent(ev, parentEv ?? focusParent)
@@ -932,7 +1129,9 @@ function StripView({
                           ...checkEvent(ev, charactersById, project),
                           ...outWarns,
                         ]
-                        const row = packed.rowOf[i] ?? 0
+                        const packedRow = packed.rowOf[i] ?? 0
+                        const dragging = drag?.active && drag.id === ev.id
+                        const row = dragging ? drag.currentRow : packedRow
                         const slot = occ[i]
                         const x0 = xOf(ev.storyTime)
                         const isBlock = slot.kind === 'block'
@@ -953,18 +1152,37 @@ function StripView({
                         const depth = nestDepthOf(ev, allById, focusParent?.id)
                         const nestCls = depth > 0 ? `is-nested nest-d${Math.min(depth, 4)}` : ''
                         const outCls = outWarns.length > 0 ? 'is-out-of-parent' : ''
+                        const dragCls = dragging ? 'is-dragging' : ''
+                        const ptr = {
+                          'data-event-id': ev.id,
+                          onPointerDown: (e: ReactPointerEvent) => onEventPointerDown(e, ev, packedRow),
+                          onPointerMove: onEventPointerMove,
+                          onPointerUp: (e: ReactPointerEvent) => onEventPointerUp(e, ev),
+                          onPointerCancel: () => {
+                            clearTouchTimer()
+                            setDrag(null)
+                          },
+                        }
                         if (!isBlock) {
                           return (
                             <div
                               key={ev.id}
-                              className={`strip-event-wrap is-marker ${nestCls} ${outCls} ${ev.id === selectedId ? 'on' : ''}`}
+                              className={`strip-event-wrap is-marker ${nestCls} ${outCls} ${dragCls} ${ev.id === selectedId ? 'on' : ''}`}
                               style={{ left: x0, top }}
+                              {...ptr}
                             >
                               <button
                                 type="button"
                                 className="strip-pin"
                                 title={tip}
-                                onClick={() => onSelect(ev.id)}
+                                onClick={(e) => {
+                                  if (suppressClick.current) {
+                                    suppressClick.current = false
+                                    e.preventDefault()
+                                    return
+                                  }
+                                  onSelect(ev.id)
+                                }}
                               >
                                 <span className="strip-pin-stem" aria-hidden />
                                 <span className="strip-pin-head" aria-hidden />
@@ -982,17 +1200,26 @@ function StripView({
                         return (
                           <div
                             key={ev.id}
-                            className={`strip-event-wrap is-block ${slot.titleOutside ? 'title-out' : ''} ${nestCls} ${outCls} ${ev.id === selectedId ? 'on' : ''}`}
+                            className={`strip-event-wrap is-block ${slot.titleOutside ? 'title-out' : ''} ${nestCls} ${outCls} ${dragCls} ${ev.id === selectedId ? 'on' : ''}`}
                             style={{ left: x0, top }}
+                            {...ptr}
                           >
                             <button
                               type="button"
                               className="strip-block"
                               title={tip}
                               style={{ width: barW }}
-                              onClick={() => onSelect(ev.id)}
+                              onClick={(e) => {
+                                if (suppressClick.current) {
+                                  suppressClick.current = false
+                                  e.preventDefault()
+                                  return
+                                }
+                                onSelect(ev.id)
+                              }}
                               onDoubleClick={(e) => {
                                 e.preventDefault()
+                                if (suppressClick.current) return
                                 onEnterBlock(ev.id)
                               }}
                             >
@@ -1373,6 +1600,26 @@ function EventEditor({
             ))}
           </select>
         </label>
+
+        {event && (
+          <div className="field tl-row-field">
+            <span>Row</span>
+            <div className="tl-row-ctrl">
+              <span className="hint">
+                {event.row == null ? 'Auto' : event.row}
+              </span>
+              {event.row != null && (
+                <button
+                  type="button"
+                  className="btn linkish"
+                  onClick={() => void updateEvent(event.id, { row: undefined })}
+                >
+                  Reset to auto
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {event && shape === 'block' && (
           <div className="tl-nest-actions">
