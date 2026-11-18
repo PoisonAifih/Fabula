@@ -5,6 +5,7 @@ import {
   addRelation, createCharacter, deleteCharacter, isDuplicateRelation,
   listCharacters, listRelations, listRelationsFor, removeRelation, updateCharacter,
 } from '../../db/characters'
+import { db } from '../../db/db'
 import { listEventsForCharacter } from '../../db/timelines'
 import type { Character, ID, Project, Relation, RelationType } from '../../db/schema'
 import { checkSiblingOrder, isPlaceholder } from '../../lib/checks'
@@ -59,6 +60,12 @@ export default function CharactersScreen({ project }: { project: Project }) {
   const { entityId: characterId } = useParams()
   const navigate = useNavigate()
   const characters = useLiveQuery(() => listCharacters(project.id), [project.id], [])
+  const routedCharacter = useLiveQuery(async (): Promise<Character | null> => {
+    if (!characterId) return null
+    const c = await db.characters.get(characterId)
+    if (!c || c.deletedAt) return null
+    return c
+  }, [characterId])
   const [query, setQuery] = useState('')
   const [creating, setCreating] = useState(false)
   const [placeholdersOpen, setPlaceholdersOpen] = useState(false)
@@ -76,8 +83,14 @@ export default function CharactersScreen({ project }: { project: Project }) {
   const placeholderList = useMemo(() => filtered.filter((c) => isPlaceholder(c)), [filtered])
   const searching = query.trim().length > 0
 
-  const selected = characterId ? characters.find((c) => c.id === characterId) : null
-  if (characterId && characters.length > 0 && !selected) {
+  const selected: Character | null = !characterId
+    ? null
+    : routedCharacter !== undefined
+      ? routedCharacter
+      : (characters.find((c) => c.id === characterId) ?? null)
+  const routedMissing = !!(characterId && routedCharacter === null)
+
+  if (routedMissing) {
     return <Navigate to={`/p/${project.id}/characters`} replace />
   }
 

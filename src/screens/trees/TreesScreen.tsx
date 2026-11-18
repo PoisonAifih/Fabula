@@ -12,6 +12,7 @@ import {
   removeRelation, updateCharacter, updateRelation,
 } from '../../db/characters'
 import { isPlaceholder } from '../../lib/checks'
+import { db } from '../../db/db'
 import { createTree, deleteTree, listTrees, updateTree } from '../../db/trees'
 import type { Character, FamilyTree, ID, Project, Relation, RelationType } from '../../db/schema'
 import { monogram } from '../../lib/portrait'
@@ -36,6 +37,12 @@ function TreesInner({ project }: { project: Project }) {
   const trees = useLiveQuery(() => listTrees(project.id), [project.id], [])
   const characters = useLiveQuery(() => listCharacters(project.id), [project.id], [])
   const relations = useLiveQuery(() => listRelations(project.id), [project.id], [])
+  const routedTree = useLiveQuery(async (): Promise<FamilyTree | null> => {
+    if (!treeId) return null
+    const t = await db.trees.get(treeId)
+    if (!t || t.deletedAt) return null
+    return t
+  }, [treeId])
   const [creating, setCreating] = useState(false)
 
   const byId = useMemo(() => new Map(characters.map((c) => [c.id, c])), [characters])
@@ -48,8 +55,14 @@ function TreesInner({ project }: { project: Project }) {
     return map
   }, [trees, relations, byId])
 
-  const selected = treeId ? trees.find((t) => t.id === treeId) : null
-  if (treeId && trees.length > 0 && !selected) {
+  const selected: FamilyTree | null = !treeId
+    ? null
+    : routedTree !== undefined
+      ? routedTree
+      : (trees.find((t) => t.id === treeId) ?? null)
+  const routedMissing = !!(treeId && routedTree === null)
+
+  if (routedMissing) {
     return <Navigate to={`/p/${project.id}/trees`} replace />
   }
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { listCharacters } from '../../db/characters'
+import { db } from '../../db/db'
 import {
   createEvent, createTimeline, deleteEvent, deleteTimeline,
   listEvents, listTimelines, updateEvent, updateTimeline,
@@ -79,6 +80,12 @@ export default function TimelinesScreen({ project }: { project: Project }) {
   const timelines = useLiveQuery(() => listTimelines(project.id), [project.id], [])
   const events = useLiveQuery(() => listEvents(project.id), [project.id], [])
   const characters = useLiveQuery(() => listCharacters(project.id), [project.id], [])
+  const routedEvent = useLiveQuery(async (): Promise<StoryEvent | null> => {
+    if (!eventId) return null
+    const ev = await db.events.get(eventId)
+    if (!ev || ev.deletedAt) return null
+    return ev
+  }, [eventId])
 
   const [display, setDisplay] = useState<TimeMode>(loadDisplayMode)
   const [view, setView] = useState<'strip' | 'binder'>('strip')
@@ -89,21 +96,32 @@ export default function TimelinesScreen({ project }: { project: Project }) {
   const [forceNow, setForceNow] = useState(false)
   const [forceAnchor, setForceAnchor] = useState(false)
 
+  const byId = useMemo(() => new Map(characters.map((c) => [c.id, c])), [characters])
+  const tlById = useMemo(() => new Map(timelines.map((t) => [t.id, t])), [timelines])
+  const visible = timelines.filter((t) => !hidden.has(t.id))
+  const visibleEvents = events.filter((e) => !hidden.has(e.timelineId))
+
   const requestFit = () => {
     setForceNow(false)
     setForceAnchor(false)
     setFitKey((k) => k + 1)
   }
 
-  const selected = eventId ? events.find((e) => e.id === eventId) : null
-  if (eventId && events.length > 0 && !selected && !draft) {
+  // undefined = still loading the routed id
+  const selected: StoryEvent | null = !eventId
+    ? null
+    : routedEvent !== undefined
+      ? routedEvent
+      : (events.find((e) => e.id === eventId) ?? null)
+  const routedMissing = !!(eventId && routedEvent === null)
+
+  useEffect(() => {
+    if (draft && selected) setDraft(null)
+  }, [draft, selected])
+
+  if (routedMissing && !draft) {
     return <Navigate to={`/p/${project.id}/timelines`} replace />
   }
-
-  const byId = useMemo(() => new Map(characters.map((c) => [c.id, c])), [characters])
-  const tlById = useMemo(() => new Map(timelines.map((t) => [t.id, t])), [timelines])
-  const visible = timelines.filter((t) => !hidden.has(t.id))
-  const visibleEvents = events.filter((e) => !hidden.has(e.timelineId))
 
   const setMode = (mode: TimeMode) => {
     setDisplay(mode)
@@ -266,16 +284,15 @@ export default function TimelinesScreen({ project }: { project: Project }) {
 
         {(selected || draft) && (
           <EventEditor
-            key={selected?.id ?? `draft-${draft?.timelineId}-${draft?.storyTime}`}
+            key={eventId ?? `draft-${draft?.timelineId}-${draft?.storyTime}`}
             project={project}
             event={selected ?? null}
-            draft={draft}
+            draft={selected ? null : draft}
             timelines={timelines}
             characters={characters}
             display={display}
             onClose={closeEditor}
             onCreated={(id) => {
-              setDraft(null)
               navigate(`/p/${project.id}/timelines/${id}`)
             }}
             onDeleted={closeEditor}
