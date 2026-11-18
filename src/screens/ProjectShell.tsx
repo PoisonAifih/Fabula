@@ -2,6 +2,7 @@ import { Link, NavLink, Navigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, projectCounts, updateProject } from '../db/db'
 import type { Project } from '../db/schema'
+import { fromDisplayYear, toDisplayYear } from '../lib/time'
 import CharactersScreen from './characters/CharactersScreen'
 import TreesScreen from './trees/TreesScreen'
 import TimelinesScreen from './timelines/TimelinesScreen'
@@ -106,13 +107,93 @@ function Overview({ project }: { project: Project }) {
             <input defaultValue={project.anchorLabel} onBlur={(e) => updateProject(project.id, { anchorLabel: e.target.value.trim() || 'Year 0' })} />
           </label>
           <label className="field">
-            <span>Story's present (years after anchor)</span>
+            <span>
+              {project.calendarYear != null
+                ? 'Story\'s present (calendar year)'
+                : 'Story\'s present (years after anchor)'}
+            </span>
             <input
+              key={`present-${project.calendarYear ?? 'story'}`}
               type="number"
-              defaultValue={project.presentTime}
-              onBlur={(e) => updateProject(project.id, { presentTime: Number(e.target.value) || 0 })}
+              defaultValue={
+                project.calendarYear != null
+                  ? toDisplayYear(project.presentTime, project)
+                  : project.presentTime
+              }
+              onBlur={(e) => {
+                const n = Number(e.target.value)
+                const raw = Number.isFinite(n) ? n : 0
+                updateProject(project.id, {
+                  presentTime: project.calendarYear != null
+                    ? fromDisplayYear(raw, project)
+                    : raw,
+                })
+              }}
             />
           </label>
+          <div className="field calendar-field">
+            <span>Calendar</span>
+            <div className="calendar-seg">
+              <button
+                type="button"
+                className={project.calendarYear == null ? 'on' : ''}
+                onClick={() => updateProject(project.id, {
+                  calendarYear: undefined,
+                  eraLabel: undefined,
+                  eraBeforeLabel: undefined,
+                })}
+              >
+                Story years
+              </button>
+              <button
+                type="button"
+                className={project.calendarYear != null ? 'on' : ''}
+                onClick={() => {
+                  if (project.calendarYear != null) return
+                  updateProject(project.id, { calendarYear: project.presentTime })
+                }}
+              >
+                Calendar years
+              </button>
+            </div>
+          </div>
+          {project.calendarYear != null && (
+            <>
+              <label className="field">
+                <span>Year 0 ({project.anchorLabel || 'anchor'}) =</span>
+                <input
+                  key={`cal-${project.calendarYear}`}
+                  type="number"
+                  defaultValue={project.calendarYear}
+                  onBlur={(e) => {
+                    const n = Number(e.target.value)
+                    if (!Number.isFinite(n)) return
+                    updateProject(project.id, { calendarYear: n })
+                  }}
+                />
+              </label>
+              <label className="field">
+                <span>Era label (optional)</span>
+                <input
+                  defaultValue={project.eraLabel ?? ''}
+                  placeholder="AD, CE, AC…"
+                  onBlur={(e) => updateProject(project.id, {
+                    eraLabel: e.target.value.trim() || undefined,
+                  })}
+                />
+              </label>
+              <label className="field">
+                <span>Before-era label (optional)</span>
+                <input
+                  defaultValue={project.eraBeforeLabel ?? ''}
+                  placeholder="BC"
+                  onBlur={(e) => updateProject(project.id, {
+                    eraBeforeLabel: e.target.value.trim() || undefined,
+                  })}
+                />
+              </label>
+            </>
+          )}
         </div>
       </section>
 

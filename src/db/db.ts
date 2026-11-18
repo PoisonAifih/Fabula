@@ -53,8 +53,21 @@ export async function createProject(input: { title: string; subtitle?: string; c
   return project
 }
 
-export function updateProject(id: ID, changes: Partial<Omit<Project, 'id' | 'createdAt'>>) {
-  return db.projects.update(id, { ...changes, updatedAt: now() })
+export async function updateProject(id: ID, changes: Partial<Omit<Project, 'id' | 'createdAt'>>) {
+  const t = now()
+  const unset: (keyof Project)[] = []
+  const patch: Partial<Project> = { updatedAt: t }
+  for (const key of Object.keys(changes) as (keyof typeof changes)[]) {
+    const v = changes[key]
+    if (v === undefined) unset.push(key as keyof Project)
+    else (patch as Record<string, unknown>)[key as string] = v
+  }
+  await db.projects.update(id, patch)
+  if (unset.length) {
+    await db.projects.where('id').equals(id).modify((row) => {
+      for (const k of unset) delete (row as unknown as Record<string, unknown>)[k]
+    })
+  }
 }
 
 /** Soft delete so the deletion can sync later. */

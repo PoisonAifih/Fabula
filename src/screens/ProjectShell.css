@@ -170,6 +170,21 @@
 
 .overview { display: grid; gap: 36px; }
 .title-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px 28px; margin-top: 18px; }
+.calendar-seg {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 0;
+  border: 1px solid color-mix(in srgb, var(--paper-muted) 55%, transparent);
+  border-radius: var(--radius); overflow: hidden;
+}
+.calendar-seg button {
+  border: none; background: transparent; color: var(--paper-ink);
+  font-family: var(--font-display); font-size: 0.78rem; font-weight: 600;
+  padding: 0.35rem 0.4rem; letter-spacing: 0.04em; cursor: pointer;
+}
+.calendar-seg button.on {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+.calendar-seg button:not(.on):hover { background: rgba(255,255,255,0.22); }
 
 .ledger { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin: 18px 0 0; }
 .ledger div {

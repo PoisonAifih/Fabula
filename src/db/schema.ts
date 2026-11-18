@@ -24,6 +24,12 @@ export interface Project extends Base {
   anchorLabel: string
   /** The story's "now" on the storyTime scale; used for "N years ago". */
   presentTime: number
+  /** Calendar year that storyTime 0 maps to. Undefined = "Year N" display. */
+  calendarYear?: number
+  /** Optional suffix after years, e.g. "AD", "CE", "AC". */
+  eraLabel?: string
+  /** Label for years <= 0 when set, e.g. "BC" → shown as (1 - y) BC. */
+  eraBeforeLabel?: string
 }
 
 export interface Timeline extends Scoped {

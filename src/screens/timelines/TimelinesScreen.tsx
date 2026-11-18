@@ -9,7 +9,9 @@ import {
 import type { Character, ID, Project, StoryEvent, Timeline } from '../../db/schema'
 import { checkEvent, isPlaceholder } from '../../lib/checks'
 import { monogram } from '../../lib/portrait'
-import { formatStoryTime, parseStoryTime, type TimeMode } from '../../lib/time'
+import {
+  formatStoryTime, fromDisplayYear, parseStoryTime, toDisplayYear, type TimeMode,
+} from '../../lib/time'
 import './timelines.css'
 
 const DISPLAY_KEY = 'fabula.timeDisplay'
@@ -265,7 +267,10 @@ function StripView({
   const max = rawMax === rawMin ? rawMax + PAD_YEARS * 2 : rawMax + PAD_YEARS
   const span = Math.max(max - min, 1)
   const width = Math.max(span * pxPerYear, 320)
-  const axisTicks = ticks(min, max)
+  const axisTicks = project.calendarYear != null
+    ? ticks(toDisplayYear(min, project), toDisplayYear(max, project))
+      .map((d) => fromDisplayYear(d, project))
+    : ticks(min, max)
 
   useEffect(() => {
     const el = scroller.current
@@ -299,10 +304,14 @@ function StripView({
               </span>
             ))}
             <span className="strip-marker anchor" style={{ left: xOf(0) }} title={project.anchorLabel || 'Anchor'}>
-              <b>0</b>
+              <b>{project.calendarYear != null ? formatStoryTime(0, project, 'year') : '0'}</b>
             </span>
-            <span className="strip-marker now" style={{ left: xOf(project.presentTime) }} title="Now">
-              <b>Now</b>
+            <span
+              className="strip-marker now"
+              style={{ left: xOf(project.presentTime) }}
+              title={project.calendarYear != null ? formatStoryTime(project.presentTime, project, 'year') : 'Now'}
+            >
+              <b>{project.calendarYear != null ? formatStoryTime(project.presentTime, project, 'year') : 'Now'}</b>
             </span>
           </div>
 
@@ -328,7 +337,7 @@ function StripView({
                   }}
                 >
                   {laneEvents.map((ev) => {
-                    const warns = checkEvent(ev, charactersById)
+                    const warns = checkEvent(ev, charactersById, project)
                     return (
                       <button
                         key={ev.id}
@@ -398,7 +407,7 @@ function BinderView({
       <div className="binder-grid">
         {slice.map((ev, i) => {
           const tl = timelinesById.get(ev.timelineId)
-          const warns = checkEvent(ev, charactersById)
+          const warns = checkEvent(ev, charactersById, project)
           const rot = stableRot(ev.id)
           const n = safePage * PAGE_SIZE + i + 1
           return (
@@ -452,7 +461,7 @@ function EventEditor({
   const [inputMode, setInputMode] = useState<TimeMode>(display)
   const [timeInput, setTimeInput] = useState(() => {
     const st = event?.storyTime ?? draft?.storyTime ?? 0
-    return inputMode === 'year' ? st : project.presentTime - st
+    return inputMode === 'year' ? toDisplayYear(st, project) : project.presentTime - st
   })
   const [approximate, setApproximate] = useState(event?.approximate ?? false)
   const [notes, setNotes] = useState(event?.notes ?? '')
@@ -465,12 +474,13 @@ function EventEditor({
   const warnings = checkEvent(
     { storyTime, approximate, characterIds },
     byId,
+    project,
   )
 
   const switchInputMode = (mode: TimeMode) => {
     const st = parseStoryTime(Number(timeInput) || 0, inputMode, project)
     setInputMode(mode)
-    setTimeInput(mode === 'year' ? st : project.presentTime - st)
+    setTimeInput(mode === 'year' ? toDisplayYear(st, project) : project.presentTime - st)
   }
 
   const persist = async (patch?: Partial<StoryEvent>) => {

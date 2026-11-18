@@ -15,6 +15,7 @@ import { isPlaceholder } from '../../lib/checks'
 import { createTree, deleteTree, listTrees, updateTree } from '../../db/trees'
 import type { Character, FamilyTree, ID, Project, Relation, RelationType } from '../../db/schema'
 import { monogram } from '../../lib/portrait'
+import { toDisplayYear } from '../../lib/time'
 import {
   buildFamilyGraph, TREE_GAP_H, TREE_GAP_W, TREE_NODE_H, TREE_NODE_W, TREE_UNION_SIZE,
   type TreeGap,
@@ -247,6 +248,7 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
             .map(({ id, name }) => ({ id, name })),
           pulse: pulseId === m.id,
           outsideHome: !graph.homeIds.has(m.id),
+          yearLabel: personYearLabel(m.character, project),
         },
         selected: m.id === selectedNode,
       })),
@@ -271,7 +273,7 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
         },
       })),
     ],
-    [graph, selectedNode, otherTreeMembers, pulseId],
+    [graph, selectedNode, otherTreeMembers, pulseId, project],
   )
 
   const memberChars = useMemo(
@@ -722,15 +724,19 @@ type PersonData = {
   otherTrees?: { id: ID; name: string }[]
   pulse?: boolean
   outsideHome?: boolean
+  yearLabel?: string
+}
+
+function personYearLabel(c: Character, project: Project) {
+  const birth = c.birthTime != null ? String(toDisplayYear(c.birthTime, project)) : '?'
+  const death = c.deathTime != null ? String(toDisplayYear(c.deathTime, project)) : ''
+  const years = [birth, death].filter((x, i) => i === 0 || x).join('–')
+  return years === '?' ? '—' : years
 }
 
 function PersonNode({ data, selected }: NodeProps<Node<PersonData>>) {
   const c = data.character
   const ph = isPlaceholder(c)
-  const years = [
-    c.birthTime != null ? String(c.birthTime) : '?',
-    c.deathTime != null ? String(c.deathTime) : '',
-  ].filter((x, i) => i === 0 || x).join('–')
   const crossTitle = data.otherTrees?.length
     ? data.otherTrees.map((t) => t.name).join(', ')
     : undefined
@@ -757,7 +763,7 @@ function PersonNode({ data, selected }: NodeProps<Node<PersonData>>) {
             : <span className="person-mono">{monogram(c.name)}</span>}
         <span className="person-text">
           <strong>{c.name}</strong>
-          <span>{years === '?' ? '—' : years}</span>
+          <span>{data.yearLabel ?? '—'}</span>
         </span>
       </div>
     </div>
