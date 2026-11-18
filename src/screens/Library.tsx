@@ -18,7 +18,10 @@ export default function Library() {
   return (
     <main className="library">
       <header className="library-head">
-        <h1>Fabula</h1>
+        <div className="library-brand">
+          <img src="./mark.png" alt="" className="library-mark" />
+          <h1>Fabula</h1>
+        </div>
         <p>Your shelf of stories</p>
       </header>
 

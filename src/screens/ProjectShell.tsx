@@ -33,6 +33,9 @@ export default function ProjectShell() {
   return (
     <div className="shell">
       <aside className="shelf-rail">
+        <Link to="/" className="rail-brand" title="Back to the library">
+          <img src="./mark.png" alt="" className="rail-mark" />
+        </Link>
         <Link to="/" className="back" title="Back to the library">‹ Library</Link>
         <h1 className="rail-title" title={project.title}>{project.title}</h1>
         {project.subtitle && <p className="rail-sub">{project.subtitle}</p>}
