@@ -148,46 +148,73 @@ export function packLaneRows(
   return { rows: Math.max(rowEnds.length, 1), rowOf }
 }
 
-/** Pack parents before children; each child sits on a row below its parent. */
+const NEST_GAP = 4
+
+function intervalsOverlap(
+  aL: number, aR: number, bL: number, bR: number, gap = NEST_GAP,
+) {
+  return aL < bR + gap - 1e-9 && bL < aR + gap - 1e-9
+}
+
+/** Pack DFS: parent then children; first free row ≥ parent+1 with real interval fit. */
 export function packLaneRowsNested(
   items: { left: number; right: number; parentIndex: number | null }[],
 ): { rows: number; rowOf: number[] } {
   const n = items.length
   const rowOf = new Array<number>(n).fill(0)
   const placed = new Array<boolean>(n).fill(false)
-  const rowEnds: number[] = []
-  let left = n
+  const rowOcc: { left: number; right: number }[][] = []
+  const kids = new Map<number, number[]>()
+  const roots: number[] = []
 
-  while (left > 0) {
-    const ready: number[] = []
-    for (let i = 0; i < n; i++) {
-      if (placed[i]) continue
-      const p = items[i].parentIndex
-      if (p != null && p >= 0 && p < n && !placed[p]) continue
-      ready.push(i)
-    }
-    if (ready.length === 0) {
-      for (let i = 0; i < n; i++) if (!placed[i]) ready.push(i)
-    }
-    ready.sort((a, b) => items[a].left - items[b].left || a - b)
-    for (const i of ready) {
-      const { left: L, right: R, parentIndex } = items[i]
-      let minRow = 0
-      if (parentIndex != null && parentIndex >= 0 && parentIndex < n && placed[parentIndex]) {
-        minRow = rowOf[parentIndex] + 1
-      }
-      let row = minRow
-      while (row < rowEnds.length && L < rowEnds[row] - 1e-9) row++
-      while (rowEnds.length < row) rowEnds.push(Number.NEGATIVE_INFINITY)
-      if (row === rowEnds.length) rowEnds.push(R)
-      else rowEnds[row] = Math.max(rowEnds[row], R)
-      rowOf[i] = row
-      placed[i] = true
-      left--
+  for (let i = 0; i < n; i++) {
+    const p = items[i].parentIndex
+    if (p != null && p >= 0 && p < n) {
+      const list = kids.get(p)
+      if (list) list.push(i)
+      else kids.set(p, [i])
+    } else {
+      roots.push(i)
     }
   }
 
-  return { rows: Math.max(rowEnds.length, 1), rowOf }
+  const byLeft = (a: number, b: number) =>
+    items[a].left - items[b].left || a - b
+  roots.sort(byLeft)
+  for (const list of kids.values()) list.sort(byLeft)
+
+  const rowFree = (row: number, L: number, R: number) => {
+    const occ = rowOcc[row]
+    if (!occ) return true
+    for (const it of occ) {
+      if (intervalsOverlap(L, R, it.left, it.right)) return false
+    }
+    return true
+  }
+
+  const place = (i: number, minRow: number) => {
+    if (placed[i]) return
+    placed[i] = true
+    const { left: L, right: R } = items[i]
+    let row = minRow
+    while (!rowFree(row, L, R)) row++
+    while (rowOcc.length <= row) rowOcc.push([])
+    rowOcc[row].push({ left: L, right: R })
+    rowOf[i] = row
+    const children = kids.get(i)
+    if (children) for (const c of children) place(c, row + 1)
+  }
+
+  for (const i of roots) place(i, 0)
+
+  for (let i = 0; i < n; i++) {
+    if (placed[i]) continue
+    const p = items[i].parentIndex
+    const minRow = p != null && p >= 0 && p < n && placed[p] ? rowOf[p] + 1 : 0
+    place(i, minRow)
+  }
+
+  return { rows: Math.max(rowOcc.length, 1), rowOf }
 }
 
 export function laneHeight(rows: number) {
