@@ -82,11 +82,10 @@ export default function TimelinesScreen({ project }: { project: Project }) {
   const timelines = useLiveQuery(() => listTimelines(project.id), [project.id], [])
   const events = useLiveQuery(() => listEvents(project.id), [project.id], [])
   const characters = useLiveQuery(() => listCharacters(project.id), [project.id], [])
-  const routedEvent = useLiveQuery(async (): Promise<StoryEvent | null> => {
-    if (!eventId) return null
+  const routed = useLiveQuery(async () => {
+    if (!eventId) return { id: null as ID | null, ev: null as StoryEvent | null }
     const ev = await db.events.get(eventId)
-    if (!ev || ev.deletedAt) return null
-    return ev
+    return { id: eventId, ev: ev && !ev.deletedAt ? ev : null }
   }, [eventId])
 
   const [display, setDisplay] = useState<TimeMode>(loadDisplayMode)
@@ -109,19 +108,17 @@ export default function TimelinesScreen({ project }: { project: Project }) {
     setFitKey((k) => k + 1)
   }
 
-  // undefined = still loading the routed id
+  const routedReady = routed !== undefined && routed.id === (eventId ?? null)
+  const routedEvent = routedReady ? routed.ev : undefined
   const selected: StoryEvent | null = !eventId
     ? null
-    : routedEvent !== undefined
-      ? routedEvent
-      : (events.find((e) => e.id === eventId) ?? null)
-  const routedMissing = !!(eventId && routedEvent === null)
+    : (routedEvent ?? events.find((e) => e.id === eventId) ?? null)
 
   useEffect(() => {
     if (draft && selected) setDraft(null)
   }, [draft, selected])
 
-  if (routedMissing && !draft) {
+  if (routedReady && eventId && routed.ev === null && !draft) {
     return <Navigate to={`/p/${project.id}/timelines`} replace />
   }
 

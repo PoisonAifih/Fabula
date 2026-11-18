@@ -61,11 +61,10 @@ export default function CharactersScreen({ project }: { project: Project }) {
   const { entityId: characterId } = useParams()
   const navigate = useNavigate()
   const characters = useLiveQuery(() => listCharacters(project.id), [project.id], [])
-  const routedCharacter = useLiveQuery(async (): Promise<Character | null> => {
-    if (!characterId) return null
+  const routed = useLiveQuery(async () => {
+    if (!characterId) return { id: null as ID | null, c: null as Character | null }
     const c = await db.characters.get(characterId)
-    if (!c || c.deletedAt) return null
-    return c
+    return { id: characterId, c: c && !c.deletedAt ? c : null }
   }, [characterId])
   const [query, setQuery] = useState('')
   const [creating, setCreating] = useState(false)
@@ -84,14 +83,13 @@ export default function CharactersScreen({ project }: { project: Project }) {
   const placeholderList = useMemo(() => filtered.filter((c) => isPlaceholder(c)), [filtered])
   const searching = query.trim().length > 0
 
+  const routedReady = routed !== undefined && routed.id === (characterId ?? null)
+  const routedCharacter = routedReady ? routed.c : undefined
   const selected: Character | null = !characterId
     ? null
-    : routedCharacter !== undefined
-      ? routedCharacter
-      : (characters.find((c) => c.id === characterId) ?? null)
-  const routedMissing = !!(characterId && routedCharacter === null)
+    : (routedCharacter ?? characters.find((c) => c.id === characterId) ?? null)
 
-  if (routedMissing) {
+  if (routedReady && characterId && routed.c === null) {
     return <Navigate to={`/p/${project.id}/characters`} replace />
   }
 

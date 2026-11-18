@@ -37,11 +37,10 @@ function TreesInner({ project }: { project: Project }) {
   const trees = useLiveQuery(() => listTrees(project.id), [project.id], [])
   const characters = useLiveQuery(() => listCharacters(project.id), [project.id], [])
   const relations = useLiveQuery(() => listRelations(project.id), [project.id], [])
-  const routedTree = useLiveQuery(async (): Promise<FamilyTree | null> => {
-    if (!treeId) return null
+  const routed = useLiveQuery(async () => {
+    if (!treeId) return { id: null as ID | null, t: null as FamilyTree | null }
     const t = await db.trees.get(treeId)
-    if (!t || t.deletedAt) return null
-    return t
+    return { id: treeId, t: t && !t.deletedAt ? t : null }
   }, [treeId])
   const [creating, setCreating] = useState(false)
 
@@ -55,14 +54,13 @@ function TreesInner({ project }: { project: Project }) {
     return map
   }, [trees, relations, byId])
 
+  const routedReady = routed !== undefined && routed.id === (treeId ?? null)
+  const routedTree = routedReady ? routed.t : undefined
   const selected: FamilyTree | null = !treeId
     ? null
-    : routedTree !== undefined
-      ? routedTree
-      : (trees.find((t) => t.id === treeId) ?? null)
-  const routedMissing = !!(treeId && routedTree === null)
+    : (routedTree ?? trees.find((t) => t.id === treeId) ?? null)
 
-  if (routedMissing) {
+  if (routedReady && treeId && routed.t === null) {
     return <Navigate to={`/p/${project.id}/trees`} replace />
   }
 
