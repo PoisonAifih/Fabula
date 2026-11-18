@@ -1,0 +1,43 @@
+.year-input {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.year-input input[type="text"],
+.year-input input[type="number"] {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  color: var(--paper-ink);
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--paper-muted);
+  padding: 0.35rem 0.1rem;
+}
+.year-input input:focus {
+  outline: none;
+  border-bottom-color: var(--accent);
+}
+.year-input-era {
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 6px 8px;
+}
+.year-input-era .year-input-error {
+  grid-column: 1 / -1;
+}
+.year-input-era-select {
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--paper-ink);
+  background: color-mix(in srgb, var(--paper) 80%, transparent);
+  border: 1px solid color-mix(in srgb, var(--paper-muted) 55%, transparent);
+  border-radius: var(--radius);
+  padding: 0.3rem 0.4rem;
+  min-height: 2rem;
+}
+.year-input-error {
+  font-size: 0.8rem;
+  color: var(--accent);
+}

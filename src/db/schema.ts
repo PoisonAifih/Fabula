@@ -30,6 +30,8 @@ export interface Project extends Base {
   eraLabel?: string
   /** Label for years <= 0 when set, e.g. "BC" → shown as (1 - y) BC. */
   eraBeforeLabel?: string
+  /** When 'auto', eraLabel is omitted for years ≥ 1000 unless a range crosses eras. */
+  eraLabelMode?: 'always' | 'auto'
 }
 
 export interface Timeline extends Scoped {

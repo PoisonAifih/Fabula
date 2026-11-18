@@ -2,7 +2,7 @@ import { Link, NavLink, Navigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, projectCounts, updateProject } from '../db/db'
 import type { Project } from '../db/schema'
-import { fromDisplayYear, toDisplayYear } from '../lib/time'
+import YearInput from '../components/YearInput'
 import CharactersScreen from './characters/CharactersScreen'
 import TreesScreen from './trees/TreesScreen'
 import TimelinesScreen from './timelines/TimelinesScreen'
@@ -112,23 +112,12 @@ function Overview({ project }: { project: Project }) {
                 ? 'Story\'s present (calendar year)'
                 : 'Story\'s present (years after anchor)'}
             </span>
-            <input
-              key={`present-${project.calendarYear ?? 'story'}`}
-              type="number"
-              defaultValue={
-                project.calendarYear != null
-                  ? toDisplayYear(project.presentTime, project)
-                  : project.presentTime
-              }
-              onBlur={(e) => {
-                const n = Number(e.target.value)
-                const raw = Number.isFinite(n) ? n : 0
-                updateProject(project.id, {
-                  presentTime: project.calendarYear != null
-                    ? fromDisplayYear(raw, project)
-                    : raw,
-                })
-              }}
+            <YearInput
+              key={`present-${project.calendarYear ?? 's'}-${project.eraBeforeLabel ?? ''}-${project.eraLabel ?? ''}`}
+              value={project.presentTime}
+              project={project}
+              mode="year"
+              onChange={(v) => updateProject(project.id, { presentTime: v ?? 0 })}
             />
           </label>
           <div className="field calendar-field">
@@ -141,6 +130,7 @@ function Overview({ project }: { project: Project }) {
                   calendarYear: undefined,
                   eraLabel: undefined,
                   eraBeforeLabel: undefined,
+                  eraLabelMode: undefined,
                 })}
               >
                 Story years
@@ -158,41 +148,7 @@ function Overview({ project }: { project: Project }) {
             </div>
           </div>
           {project.calendarYear != null && (
-            <>
-              <label className="field">
-                <span>Year 0 ({project.anchorLabel || 'anchor'}) =</span>
-                <input
-                  key={`cal-${project.calendarYear}`}
-                  type="number"
-                  defaultValue={project.calendarYear}
-                  onBlur={(e) => {
-                    const n = Number(e.target.value)
-                    if (!Number.isFinite(n)) return
-                    updateProject(project.id, { calendarYear: n })
-                  }}
-                />
-              </label>
-              <label className="field">
-                <span>Era label (optional)</span>
-                <input
-                  defaultValue={project.eraLabel ?? ''}
-                  placeholder="AD, CE, AC…"
-                  onBlur={(e) => updateProject(project.id, {
-                    eraLabel: e.target.value.trim() || undefined,
-                  })}
-                />
-              </label>
-              <label className="field">
-                <span>Before-era label (optional)</span>
-                <input
-                  defaultValue={project.eraBeforeLabel ?? ''}
-                  placeholder="BC"
-                  onBlur={(e) => updateProject(project.id, {
-                    eraBeforeLabel: e.target.value.trim() || undefined,
-                  })}
-                />
-              </label>
-            </>
+            <EraSettings project={project} />
           )}
         </div>
       </section>
@@ -218,6 +174,122 @@ function Overview({ project }: { project: Project }) {
         </dl>
       </section>
     </div>
+  )
+}
+
+type EraStyle = 'plain' | 'bce' | 'bc' | 'custom'
+
+function detectEraStyle(project: Project): EraStyle {
+  const before = project.eraBeforeLabel
+  const after = project.eraLabel
+  if (!before && !after) return 'plain'
+  if (before === 'BCE' && after === 'CE') return 'bce'
+  if (before === 'BC' && after === 'AD') return 'bc'
+  return 'custom'
+}
+
+function EraSettings({ project }: { project: Project }) {
+  const style = detectEraStyle(project)
+  const onlyOld = (project.eraLabelMode ?? 'always') === 'auto'
+
+  const setStyle = (next: EraStyle) => {
+    if (next === 'plain') {
+      updateProject(project.id, {
+        eraLabel: undefined,
+        eraBeforeLabel: undefined,
+        eraLabelMode: undefined,
+      })
+      return
+    }
+    if (next === 'bce') {
+      updateProject(project.id, {
+        eraBeforeLabel: 'BCE',
+        eraLabel: 'CE',
+        eraLabelMode: 'auto',
+      })
+      return
+    }
+    if (next === 'bc') {
+      updateProject(project.id, {
+        eraBeforeLabel: 'BC',
+        eraLabel: 'AD',
+        eraLabelMode: 'auto',
+      })
+      return
+    }
+    updateProject(project.id, {
+      eraBeforeLabel: project.eraBeforeLabel || 'BC',
+      eraLabel: project.eraLabel || 'AD',
+      eraLabelMode: project.eraLabelMode ?? 'always',
+    })
+  }
+
+  return (
+    <>
+      <label className="field">
+        <span>Year 0 ({project.anchorLabel || 'anchor'}) =</span>
+        <input
+          key={`cal-${project.calendarYear}`}
+          type="number"
+          defaultValue={project.calendarYear}
+          onBlur={(e) => {
+            const n = Number(e.target.value)
+            if (!Number.isFinite(n)) return
+            updateProject(project.id, { calendarYear: n })
+          }}
+        />
+      </label>
+      <label className="field">
+        <span>Era style</span>
+        <select
+          value={style}
+          onChange={(e) => setStyle(e.target.value as EraStyle)}
+        >
+          <option value="plain">Plain numbers (use minus)</option>
+          <option value="bce">BCE / CE</option>
+          <option value="bc">BC / AD</option>
+          <option value="custom">Custom…</option>
+        </select>
+      </label>
+      {style !== 'plain' && (
+        <label className="field checkbox-field">
+          <span>Only label old years</span>
+          <input
+            type="checkbox"
+            checked={onlyOld}
+            onChange={(e) => updateProject(project.id, {
+              eraLabelMode: e.target.checked ? 'auto' : 'always',
+            })}
+          />
+        </label>
+      )}
+      {style === 'custom' && (
+        <>
+          <label className="field">
+            <span>Era label</span>
+            <input
+              key={`era-${project.eraLabel ?? ''}`}
+              defaultValue={project.eraLabel ?? ''}
+              placeholder="AD, CE, ABY…"
+              onBlur={(e) => updateProject(project.id, {
+                eraLabel: e.target.value.trim() || undefined,
+              })}
+            />
+          </label>
+          <label className="field">
+            <span>Before-era label</span>
+            <input
+              key={`era-before-${project.eraBeforeLabel ?? ''}`}
+              defaultValue={project.eraBeforeLabel ?? ''}
+              placeholder="BC, BCE, BBY…"
+              onBlur={(e) => updateProject(project.id, {
+                eraBeforeLabel: e.target.value.trim() || undefined,
+              })}
+            />
+          </label>
+        </>
+      )}
+    </>
   )
 }
 

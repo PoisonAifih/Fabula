@@ -2,13 +2,22 @@ import type { Project } from '../db/schema'
 
 export type TimeMode = 'year' | 'ago'
 
-type CalendarProject = Pick<Project, 'presentTime' | 'calendarYear' | 'eraLabel' | 'eraBeforeLabel'>
+type CalendarProject = Pick<
+  Project,
+  'presentTime' | 'calendarYear' | 'eraLabel' | 'eraBeforeLabel' | 'eraLabelMode'
+>
+
+export type EraParts = { year: number; before: boolean }
 
 function fmtNum(n: number) {
   if (!Number.isFinite(n)) return '0'
   if (Number.isInteger(n)) return String(n)
   const t = Math.round(n * 10) / 10
   return Number.isInteger(t) ? String(t) : t.toFixed(1)
+}
+
+function eraMode(project: CalendarProject): 'always' | 'auto' {
+  return project.eraLabelMode ?? 'always'
 }
 
 /** storyTime → calendar year when calendarYear is set; otherwise identity. */
@@ -29,14 +38,42 @@ export function fromDisplayYear(
   return year - project.calendarYear
 }
 
+/**
+ * Split a storyTime into a positive era year + before/after flag.
+ * No year 0: display 0 → 1 BCE, -43 → 44 BCE, 1 → 1 CE (ISO / historical).
+ */
+export function toEraParts(
+  storyTime: number,
+  project: Pick<Project, 'calendarYear' | 'eraBeforeLabel'>,
+): EraParts {
+  const display = toDisplayYear(storyTime, project)
+  if (project.eraBeforeLabel && display <= 0) {
+    return { year: 1 - display, before: true }
+  }
+  return { year: display, before: false }
+}
+
+/** Inverse of toEraParts. */
+export function fromEraParts(
+  parts: EraParts,
+  project: Pick<Project, 'calendarYear' | 'eraBeforeLabel'>,
+): number {
+  const year = parts.year
+  if (!Number.isFinite(year) || year <= 0) return fromDisplayYear(0, project)
+  if (parts.before && project.eraBeforeLabel) {
+    return fromDisplayYear(1 - year, project)
+  }
+  return fromDisplayYear(year, project)
+}
+
 function formatCalendarYear(display: number, project: CalendarProject): string {
   if (project.eraBeforeLabel && display <= 0) {
-    const n = 1 - display
-    const body = fmtNum(n)
-    return `${body} ${project.eraBeforeLabel}`
+    return `${fmtNum(1 - display)} ${project.eraBeforeLabel}`
   }
   const body = fmtNum(display)
-  return project.eraLabel ? `${body} ${project.eraLabel}` : body
+  if (!project.eraLabel) return body
+  if (eraMode(project) === 'auto' && display >= 1000) return body
+  return `${body} ${project.eraLabel}`
 }
 
 function formatYearBody(t: number, project: CalendarProject): string {
@@ -60,9 +97,18 @@ function formatYearRangeBodies(start: number, end: number, project: CalendarProj
   }
   if (!aBC && !bBC) {
     const body = `${fmtNum(a)} – ${fmtNum(b)}`
-    return project.eraLabel ? `${body} ${project.eraLabel}` : body
+    if (!project.eraLabel) return body
+    if (eraMode(project) === 'auto' && a >= 1000 && b >= 1000) return body
+    return `${body} ${project.eraLabel}`
   }
-  return `${formatCalendarYear(a, project)} – ${formatCalendarYear(b, project)}`
+  // Crossing eras: always show both labels.
+  const left = aBC
+    ? `${fmtNum(1 - a)} ${before}`
+    : (project.eraLabel ? `${fmtNum(a)} ${project.eraLabel}` : fmtNum(a))
+  const right = bBC
+    ? `${fmtNum(1 - b)} ${before}`
+    : (project.eraLabel ? `${fmtNum(b)} ${project.eraLabel}` : fmtNum(b))
+  return `${left} – ${right}`
 }
 
 function agoPart(t: number, project: CalendarProject): string {
@@ -89,8 +135,7 @@ function formatAgoRange(start: number, end: number, project: CalendarProject): s
     return `now – in ${fmtNum(-d2)} ${unit}`
   }
   if (d1 > 0 && d2 > 0) {
-    const unit = 'years'
-    return `${fmtNum(d1)} – ${fmtNum(d2)} ${unit} ago`
+    return `${fmtNum(d1)} – ${fmtNum(d2)} years ago`
   }
   if (d1 < 0 && d2 < 0) {
     return `in ${fmtNum(-d1)} – ${fmtNum(-d2)} years`

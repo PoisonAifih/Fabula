@@ -12,7 +12,8 @@ import { checkSiblingOrder, isPlaceholder } from '../../lib/checks'
 import { fileToPortraitDataUrl, monogram } from '../../lib/portrait'
 import { ordinalLabel, relatedSiblingGroup, sortSiblings } from '../../lib/siblings'
 import { hasParentPath } from '../trees/layout'
-import { formatStoryRange, fromDisplayYear, toDisplayYear } from '../../lib/time'
+import YearInput from '../../components/YearInput'
+import { formatStoryRange } from '../../lib/time'
 import './characters.css'
 
 type BondKind =
@@ -359,17 +360,13 @@ function Dossier({ character: c, project, characters, onDeleted }: {
                 ? 'Birth (calendar year)'
                 : `Birth (years from “${anchor}”)`}
             </span>
-            <input
-              key={`birth-${c.id}-${project.calendarYear ?? 's'}`}
-              type="number"
-              defaultValue={c.birthTime == null ? '' : toDisplayYear(c.birthTime, project)}
-              onBlur={(e) => {
-                const v = e.target.value.trim()
-                const n = Number(v)
-                updateCharacter(c.id, {
-                  birthTime: v === '' || !Number.isFinite(n) ? undefined : fromDisplayYear(n, project),
-                })
-              }}
+            <YearInput
+              key={`birth-${c.id}-${project.calendarYear ?? 's'}-${project.eraBeforeLabel ?? ''}`}
+              value={c.birthTime}
+              project={project}
+              mode="year"
+              allowEmpty
+              onChange={(v) => updateCharacter(c.id, { birthTime: v })}
             />
           </label>
           <label className="field">
@@ -378,17 +375,13 @@ function Dossier({ character: c, project, characters, onDeleted }: {
                 ? 'Death (calendar year)'
                 : `Death (years from “${anchor}”)`}
             </span>
-            <input
-              key={`death-${c.id}-${project.calendarYear ?? 's'}`}
-              type="number"
-              defaultValue={c.deathTime == null ? '' : toDisplayYear(c.deathTime, project)}
-              onBlur={(e) => {
-                const v = e.target.value.trim()
-                const n = Number(v)
-                updateCharacter(c.id, {
-                  deathTime: v === '' || !Number.isFinite(n) ? undefined : fromDisplayYear(n, project),
-                })
-              }}
+            <YearInput
+              key={`death-${c.id}-${project.calendarYear ?? 's'}-${project.eraBeforeLabel ?? ''}`}
+              value={c.deathTime}
+              project={project}
+              mode="year"
+              allowEmpty
+              onChange={(v) => updateCharacter(c.id, { deathTime: v })}
             />
           </label>
           <label className="field">

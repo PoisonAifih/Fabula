@@ -10,9 +10,9 @@ import {
 import type { Character, ID, Project, StoryEvent, Timeline } from '../../db/schema'
 import { checkEvent, isPlaceholder } from '../../lib/checks'
 import { monogram } from '../../lib/portrait'
+import YearInput from '../../components/YearInput'
 import {
-  formatStoryRange, formatStoryTime, fromDisplayYear, parseStoryTime, toDisplayYear,
-  type TimeMode,
+  formatStoryRange, formatStoryTime, fromDisplayYear, toDisplayYear, type TimeMode,
 } from '../../lib/time'
 import {
   CARD_H, CARD_PAD_X, LANE_GUTTER, TRACK_INSET, computeTimeExtent,
@@ -704,47 +704,27 @@ function EventEditor({
   const [title, setTitle] = useState(event?.title ?? 'Untitled')
   const [timelineId, setTimelineId] = useState(event?.timelineId ?? draft?.timelineId ?? timelines[0]?.id ?? '')
   const [inputMode, setInputMode] = useState<TimeMode>(display)
-  const displayOf = (st: number, mode: TimeMode) =>
-    mode === 'year' ? toDisplayYear(st, project) : project.presentTime - st
-
-  const [timeInput, setTimeInput] = useState(() => {
-    const st = event?.storyTime ?? draft?.storyTime ?? 0
-    return displayOf(st, inputMode)
-  })
-  const [endInput, setEndInput] = useState(() => {
-    if (event?.endTime == null) return ''
-    return String(displayOf(event.endTime, inputMode))
-  })
+  const [storyTime, setStoryTime] = useState(event?.storyTime ?? draft?.storyTime ?? 0)
+  const [endTime, setEndTime] = useState<number | undefined>(event?.endTime)
   const [approximate, setApproximate] = useState(event?.approximate ?? false)
   const [notes, setNotes] = useState(event?.notes ?? '')
   const [characterIds, setCharacterIds] = useState<ID[]>(event?.characterIds ?? [])
   const [charQuery, setCharQuery] = useState('')
   const [saving, setSaving] = useState(false)
 
-  const storyTime = parseStoryTime(Number(timeInput) || 0, inputMode, project)
-  const endRaw = endInput.trim()
-  const endParsed = endRaw === '' ? undefined : parseStoryTime(Number(endRaw) || 0, inputMode, project)
-  const rangeError = endParsed != null && endParsed <= storyTime
+  const rangeError = endTime != null && endTime <= storyTime
     ? 'Until must be after From'
     : null
-  const endTime = rangeError ? undefined : endParsed
-  const preview = formatStoryRange(storyTime, endTime, project, display, approximate)
-  const duration = endTime != null
-    ? Math.round((endTime - storyTime) * 10) / 10
+  const savedEnd = rangeError ? undefined : endTime
+  const preview = formatStoryRange(storyTime, savedEnd, project, display, approximate)
+  const duration = savedEnd != null
+    ? Math.round((savedEnd - storyTime) * 10) / 10
     : null
   const warnings = checkEvent(
-    { storyTime, endTime, approximate, characterIds },
+    { storyTime, endTime: savedEnd, approximate, characterIds },
     byId,
     project,
   )
-
-  const switchInputMode = (mode: TimeMode) => {
-    const st = parseStoryTime(Number(timeInput) || 0, inputMode, project)
-    const et = endRaw === '' ? undefined : parseStoryTime(Number(endRaw) || 0, inputMode, project)
-    setInputMode(mode)
-    setTimeInput(displayOf(st, mode))
-    setEndInput(et == null ? '' : String(displayOf(et, mode)))
-  }
 
   const persist = async (patch?: Partial<StoryEvent>) => {
     if (!timelineId || rangeError) return
@@ -755,7 +735,7 @@ function EventEditor({
           title: title.trim() || 'Untitled',
           timelineId,
           storyTime,
-          endTime,
+          endTime: savedEnd,
           approximate,
           notes,
           characterIds,
@@ -767,7 +747,7 @@ function EventEditor({
           timelineId,
           title: title.trim() || 'Untitled',
           storyTime,
-          endTime,
+          endTime: savedEnd,
           approximate,
           notes,
           characterIds,
@@ -821,28 +801,39 @@ function EventEditor({
 
         <div className="tl-time-row">
           <div className="tl-seg">
-            <button type="button" className={inputMode === 'year' ? 'on' : ''} onClick={() => switchInputMode('year')}>Year</button>
-            <button type="button" className={inputMode === 'ago' ? 'on' : ''} onClick={() => switchInputMode('ago')}>Years ago</button>
+            <button type="button" className={inputMode === 'year' ? 'on' : ''} onClick={() => setInputMode('year')}>Year</button>
+            <button type="button" className={inputMode === 'ago' ? 'on' : ''} onClick={() => setInputMode('ago')}>Years ago</button>
           </div>
           <label className="field">
             <span>{inputMode === 'year' ? 'From' : 'From (years ago)'}</span>
-            <input
-              type="number"
-              step="any"
-              value={timeInput}
-              onChange={(e) => setTimeInput(Number(e.target.value))}
-              onBlur={() => { if (event) persist() }}
+            <YearInput
+              value={storyTime}
+              project={project}
+              mode={inputMode}
+              onChange={(v) => setStoryTime(v ?? 0)}
+              onCommit={(v) => {
+                if (!event) return
+                const st = v ?? 0
+                setStoryTime(st)
+                const end = endTime != null && endTime > st ? endTime : undefined
+                void updateEvent(event.id, { storyTime: st, endTime: end })
+              }}
             />
           </label>
           <label className="field">
             <span>{inputMode === 'year' ? 'Until' : 'Until (years ago)'}</span>
-            <input
-              type="number"
-              step="any"
-              value={endInput}
-              placeholder="optional"
-              onChange={(e) => setEndInput(e.target.value)}
-              onBlur={() => { if (event) persist() }}
+            <YearInput
+              value={endTime}
+              project={project}
+              mode={inputMode}
+              allowEmpty
+              onChange={setEndTime}
+              onCommit={(v) => {
+                if (!event) return
+                setEndTime(v)
+                if (v != null && v <= storyTime) return
+                void updateEvent(event.id, { endTime: v })
+              }}
             />
           </label>
           <label className="tl-approx">
