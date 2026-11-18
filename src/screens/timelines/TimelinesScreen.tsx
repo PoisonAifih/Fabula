@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { listCharacters } from '../../db/characters'
@@ -56,6 +56,24 @@ function ticks(min: number, max: number) {
   return out
 }
 
+function timeExtent(events: StoryEvent[], project: Project) {
+  if (events.length === 0) {
+    const now = project.presentTime
+    return { min: now - 5, max: now + 5 }
+  }
+  const times = events.map((e) => e.storyTime)
+  times.push(project.presentTime, 0)
+  const rawMin = Math.min(...times)
+  const rawMax = Math.max(...times)
+  const min = rawMin - PAD_YEARS
+  const max = rawMax === rawMin ? rawMax + PAD_YEARS * 2 : rawMax + PAD_YEARS
+  return { min, max }
+}
+
+function clampPx(n: number) {
+  return Math.min(PX_MAX, Math.max(PX_MIN, n))
+}
+
 export default function TimelinesScreen({ project }: { project: Project }) {
   const { entityId: eventId } = useParams()
   const navigate = useNavigate()
@@ -68,6 +86,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
   const [hidden, setHidden] = useState<Set<ID>>(new Set())
   const [draft, setDraft] = useState<{ timelineId: ID; storyTime: number } | null>(null)
   const [pxPerYear, setPxPerYear] = useState(24)
+  const [fitKey, setFitKey] = useState(0)
 
   const selected = eventId ? events.find((e) => e.id === eventId) : null
   if (eventId && events.length > 0 && !selected && !draft) {
@@ -105,8 +124,8 @@ export default function TimelinesScreen({ project }: { project: Project }) {
 
   return (
     <div className={`timelines ${selected || draft ? 'has-editor' : ''}`}>
-      <aside className="tl-rail">
-        <div className="tl-rail-head">
+      <div className="tl-top">
+        <div className="tl-top-row">
           <h2 className="section-label"><em>⧗</em> Timelines</h2>
           <button
             type="button"
@@ -117,27 +136,36 @@ export default function TimelinesScreen({ project }: { project: Project }) {
           >
             + New timeline
           </button>
-        </div>
-
-        <div className="tl-toggles">
-          <span className="tl-toggle-label">Display as</span>
-          <div className="tl-seg">
-            <button type="button" className={display === 'year' ? 'on' : ''} onClick={() => setMode('year')}>Year</button>
-            <button type="button" className={display === 'ago' ? 'on' : ''} onClick={() => setMode('ago')}>Years ago</button>
+          <div className="tl-top-group">
+            <span className="tl-toggle-label">Display as</span>
+            <div className="tl-seg">
+              <button type="button" className={display === 'year' ? 'on' : ''} onClick={() => setMode('year')}>Year</button>
+              <button type="button" className={display === 'ago' ? 'on' : ''} onClick={() => setMode('ago')}>Years ago</button>
+            </div>
           </div>
-          <span className="tl-toggle-label">View</span>
-          <div className="tl-seg">
-            <button type="button" className={view === 'strip' ? 'on' : ''} onClick={() => setView('strip')}>Strip</button>
-            <button type="button" className={view === 'binder' ? 'on' : ''} onClick={() => setView('binder')}>Binder</button>
+          <div className="tl-top-group">
+            <span className="tl-toggle-label">View</span>
+            <div className="tl-seg">
+              <button type="button" className={view === 'strip' ? 'on' : ''} onClick={() => setView('strip')}>Strip</button>
+              <button type="button" className={view === 'binder' ? 'on' : ''} onClick={() => setView('binder')}>Binder</button>
+            </div>
           </div>
+          {view === 'strip' && timelines.length > 0 && (
+            <div className="tl-top-group">
+              <button type="button" className="btn" onClick={() => setPxPerYear((p) => clampPx(p * 1.25))}>Zoom in</button>
+              <button type="button" className="btn" onClick={() => setPxPerYear((p) => clampPx(p / 1.25))}>Zoom out</button>
+              <button type="button" className="btn" onClick={() => setFitKey((k) => k + 1)}>Fit</button>
+              <span className="hint">Ctrl + scroll to zoom</span>
+            </div>
+          )}
         </div>
 
         {timelines.length === 0 ? (
           <p className="hand empty-hint">No timelines inked yet.</p>
         ) : (
-          <ul className="tl-list">
+          <ul className="tl-chips">
             {timelines.map((t) => (
-              <li key={t.id} className="tl-item">
+              <li key={t.id} className={`tl-chip-item ${hidden.has(t.id) ? 'is-hidden' : ''}`}>
                 <label className="tl-vis" title="Visible">
                   <input
                     type="checkbox"
@@ -162,6 +190,8 @@ export default function TimelinesScreen({ project }: { project: Project }) {
                     else e.target.value = t.name
                   }}
                 />
+                <button type="button" className="btn tl-icon" title="Move left" onClick={() => moveTimeline(t.id, -1)}>←</button>
+                <button type="button" className="btn tl-icon" title="Move right" onClick={() => moveTimeline(t.id, 1)}>→</button>
                 <input
                   type="color"
                   className="tl-color"
@@ -169,8 +199,6 @@ export default function TimelinesScreen({ project }: { project: Project }) {
                   title="Color"
                   onChange={(e) => updateTimeline(t.id, { color: e.target.value })}
                 />
-                <button type="button" className="btn tl-icon" title="Move up" onClick={() => moveTimeline(t.id, -1)}>↑</button>
-                <button type="button" className="btn tl-icon" title="Move down" onClick={() => moveTimeline(t.id, 1)}>↓</button>
                 <button
                   type="button"
                   className="btn tl-icon danger-ghost"
@@ -186,66 +214,70 @@ export default function TimelinesScreen({ project }: { project: Project }) {
             ))}
           </ul>
         )}
-      </aside>
+      </div>
 
-      <div className="tl-main">
-        {timelines.length === 0 ? (
-          <div className="coming">
-            <h2>Timelines</h2>
-            <p className="hand">Ink a timeline to begin the chronicle.</p>
-          </div>
-        ) : view === 'strip' ? (
-          <StripView
+      <div className="tl-body">
+        <div className="tl-main">
+          {timelines.length === 0 ? (
+            <div className="coming">
+              <h2>Timelines</h2>
+              <p className="hand">Ink a timeline to begin the chronicle.</p>
+            </div>
+          ) : view === 'strip' ? (
+            <StripView
+              project={project}
+              timelines={visible}
+              events={visibleEvents}
+              charactersById={byId}
+              display={display}
+              pxPerYear={pxPerYear}
+              setPxPerYear={setPxPerYear}
+              fitKey={fitKey}
+              selectedId={eventId}
+              onSelect={openEvent}
+              onLaneClick={(timelineId, storyTime) => {
+                setDraft({ timelineId, storyTime })
+                navigate(`/p/${project.id}/timelines`)
+              }}
+            />
+          ) : (
+            <BinderView
+              project={project}
+              events={visibleEvents}
+              timelinesById={tlById}
+              charactersById={byId}
+              display={display}
+              selectedId={eventId}
+              onSelect={openEvent}
+            />
+          )}
+        </div>
+
+        {(selected || draft) && (
+          <EventEditor
+            key={selected?.id ?? `draft-${draft?.timelineId}-${draft?.storyTime}`}
             project={project}
-            timelines={visible}
-            events={visibleEvents}
-            charactersById={byId}
+            event={selected ?? null}
+            draft={draft}
+            timelines={timelines}
+            characters={characters}
             display={display}
-            pxPerYear={pxPerYear}
-            setPxPerYear={setPxPerYear}
-            selectedId={eventId}
-            onSelect={openEvent}
-            onLaneClick={(timelineId, storyTime) => {
-              setDraft({ timelineId, storyTime })
-              navigate(`/p/${project.id}/timelines`)
+            onClose={closeEditor}
+            onCreated={(id) => {
+              setDraft(null)
+              navigate(`/p/${project.id}/timelines/${id}`)
             }}
-          />
-        ) : (
-          <BinderView
-            project={project}
-            events={visibleEvents}
-            timelinesById={tlById}
-            charactersById={byId}
-            display={display}
-            selectedId={eventId}
-            onSelect={openEvent}
+            onDeleted={closeEditor}
           />
         )}
       </div>
-
-      {(selected || draft) && (
-        <EventEditor
-          key={selected?.id ?? `draft-${draft?.timelineId}-${draft?.storyTime}`}
-          project={project}
-          event={selected ?? null}
-          draft={draft}
-          timelines={timelines}
-          characters={characters}
-          display={display}
-          onClose={closeEditor}
-          onCreated={(id) => {
-            setDraft(null)
-            navigate(`/p/${project.id}/timelines/${id}`)
-          }}
-          onDeleted={closeEditor}
-        />
-      )}
     </div>
   )
 }
 
 function StripView({
-  project, timelines, events, charactersById, display, pxPerYear, setPxPerYear, selectedId, onSelect, onLaneClick,
+  project, timelines, events, charactersById, display, pxPerYear, setPxPerYear, fitKey,
+  selectedId, onSelect, onLaneClick,
 }: {
   project: Project
   timelines: Timeline[]
@@ -254,23 +286,31 @@ function StripView({
   display: TimeMode
   pxPerYear: number
   setPxPerYear: (n: number | ((p: number) => number)) => void
+  fitKey: number
   selectedId?: string
   onSelect: (id: ID) => void
   onLaneClick: (timelineId: ID, storyTime: number) => void
 }) {
   const scroller = useRef<HTMLDivElement>(null)
-  const times = events.map((e) => e.storyTime)
-  times.push(project.presentTime, 0)
-  const rawMin = Math.min(...times)
-  const rawMax = Math.max(...times)
-  const min = rawMin - PAD_YEARS
-  const max = rawMax === rawMin ? rawMax + PAD_YEARS * 2 : rawMax + PAD_YEARS
+  const autoFitDone = useRef(false)
+  const { min, max } = timeExtent(events, project)
   const span = Math.max(max - min, 1)
   const width = Math.max(span * pxPerYear, 320)
   const axisTicks = project.calendarYear != null
     ? ticks(toDisplayYear(min, project), toDisplayYear(max, project))
       .map((d) => fromDisplayYear(d, project))
     : ticks(min, max)
+
+  const fitToWidth = useCallback(() => {
+    const el = scroller.current
+    if (!el) return false
+    if (el.clientWidth < 40) return false
+    const avail = Math.max(el.clientWidth - 24, 160)
+    setPxPerYear(clampPx(avail / span))
+    return true
+  }, [setPxPerYear, span])
+  const fitRef = useRef(fitToWidth)
+  fitRef.current = fitToWidth
 
   useEffect(() => {
     const el = scroller.current
@@ -279,21 +319,29 @@ function StripView({
       if (!e.ctrlKey) return
       e.preventDefault()
       const delta = e.deltaY > 0 ? 0.9 : 1.1
-      setPxPerYear((p) => Math.min(PX_MAX, Math.max(PX_MIN, p * delta)))
+      setPxPerYear((p) => clampPx(p * delta))
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
   }, [setPxPerYear])
 
+  useEffect(() => {
+    if (autoFitDone.current) return
+    const t = window.setTimeout(() => {
+      if (fitRef.current()) autoFitDone.current = true
+    }, 80)
+    return () => window.clearTimeout(t)
+  }, [span, events.length])
+
+  useEffect(() => {
+    if (fitKey === 0) return
+    fitRef.current()
+  }, [fitKey])
+
   const xOf = (t: number) => ((t - min) / span) * width
 
   return (
     <div className="strip">
-      <div className="strip-toolbar">
-        <button type="button" className="btn" onClick={() => setPxPerYear((p) => Math.min(PX_MAX, p * 1.25))}>Zoom in</button>
-        <button type="button" className="btn" onClick={() => setPxPerYear((p) => Math.max(PX_MIN, p / 1.25))}>Zoom out</button>
-        <span className="hint">Ctrl + scroll to zoom</span>
-      </div>
       <div className="strip-scroll" ref={scroller}>
         <div className="strip-canvas" style={{ width }}>
           <div className="strip-axis" style={{ width }}>
@@ -317,50 +365,54 @@ function StripView({
 
           {timelines.length === 0 ? (
             <p className="hand empty-hint">All timelines are hidden.</p>
-          ) : timelines.map((tl) => {
-            const laneEvents = events.filter((e) => e.timelineId === tl.id)
-            return (
-              <div
-                key={tl.id}
-                className="strip-lane"
-                style={{ ['--lane-color' as string]: tl.color, width }}
-              >
-                <span className="strip-lane-label">{tl.name}</span>
-                <div
-                  className="strip-lane-track"
-                  onClick={(e) => {
-                    if ((e.target as HTMLElement).closest('.strip-event')) return
-                    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
-                    const x = e.clientX - rect.left
-                    const storyTime = min + (x / width) * span
-                    onLaneClick(tl.id, Math.round(storyTime * 10) / 10)
-                  }}
-                >
-                  {laneEvents.map((ev) => {
-                    const warns = checkEvent(ev, charactersById, project)
-                    return (
-                      <button
-                        key={ev.id}
-                        type="button"
-                        className={`strip-event ${ev.id === selectedId ? 'on' : ''}`}
-                        style={{ left: xOf(ev.storyTime) }}
-                        title={ev.title}
-                        onClick={() => onSelect(ev.id)}
-                      >
-                        <span className="strip-event-card">
-                          <strong>{ev.title}</strong>
-                          <em>{formatStoryTime(ev.storyTime, project, display, ev.approximate)}</em>
-                        </span>
-                        {warns.length > 0 && (
-                          <span className="wax-seal" title={warns.join('\n')}>{warns.length}</span>
-                        )}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-            )
-          })}
+          ) : (
+            <div className="strip-lanes">
+              {timelines.map((tl) => {
+                const laneEvents = events.filter((e) => e.timelineId === tl.id)
+                return (
+                  <div
+                    key={tl.id}
+                    className="strip-lane"
+                    style={{ ['--lane-color' as string]: tl.color, width }}
+                  >
+                    <span className="strip-lane-label">{tl.name}</span>
+                    <div
+                      className="strip-lane-track"
+                      onClick={(e) => {
+                        if ((e.target as HTMLElement).closest('.strip-event')) return
+                        const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
+                        const x = e.clientX - rect.left
+                        const storyTime = min + (x / width) * span
+                        onLaneClick(tl.id, Math.round(storyTime * 10) / 10)
+                      }}
+                    >
+                      {laneEvents.map((ev) => {
+                        const warns = checkEvent(ev, charactersById, project)
+                        return (
+                          <button
+                            key={ev.id}
+                            type="button"
+                            className={`strip-event ${ev.id === selectedId ? 'on' : ''}`}
+                            style={{ left: xOf(ev.storyTime) }}
+                            title={ev.title}
+                            onClick={() => onSelect(ev.id)}
+                          >
+                            <span className="strip-event-card">
+                              <strong>{ev.title}</strong>
+                              <em>{formatStoryTime(ev.storyTime, project, display, ev.approximate)}</em>
+                            </span>
+                            {warns.length > 0 && (
+                              <span className="wax-seal" title={warns.join('\n')}>{warns.length}</span>
+                            )}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -595,7 +647,7 @@ function EventEditor({
 
         <div className="tl-chars">
           <span className="field"><span>Linked characters</span></span>
-          <div className="tl-chips">
+          <div className="tl-char-chips">
             {characterIds.map((id) => {
               const c = byId.get(id)
               if (!c) return null

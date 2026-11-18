@@ -165,6 +165,11 @@
   border-radius: 0;
   box-shadow: none;
 }
+.workspace.page:has(.timelines) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 .workspace.page .section-label { color: var(--accent); border-color: var(--paper-muted); }
 .workspace.page .section-label em { color: var(--paper-muted); }
 
