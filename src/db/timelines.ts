@@ -69,6 +69,10 @@ export async function createEvent(input: {
   title?: string
   storyTime: number
   endTime?: number
+  startMonth?: number
+  startDay?: number
+  endMonth?: number
+  endDay?: number
   approximate?: boolean
   notes?: string
   characterIds?: ID[]
@@ -82,6 +86,10 @@ export async function createEvent(input: {
     title: (input.title ?? 'Untitled').trim() || 'Untitled',
     storyTime: input.storyTime,
     endTime: input.endTime,
+    startMonth: input.startMonth,
+    startDay: input.startDay,
+    endMonth: input.endMonth,
+    endDay: input.endDay,
     approximate: input.approximate ?? false,
     notes: input.notes ?? '',
     characterIds: input.characterIds ?? [],

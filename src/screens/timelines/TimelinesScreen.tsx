@@ -12,7 +12,8 @@ import { checkEvent, isPlaceholder } from '../../lib/checks'
 import { monogram } from '../../lib/portrait'
 import YearInput from '../../components/YearInput'
 import {
-  formatStoryRange, formatStoryTime, fromDisplayYear, toDisplayYear, type TimeMode,
+  MONTH_NAMES_SHORT, datePartsToStoryTime, daysInMonth, formatStoryRange, formatStoryTime,
+  fromDisplayYear, storyTimeYear, stripRangeEnd, toDisplayYear, type TimeMode,
 } from '../../lib/time'
 import {
   BLOCK_MIN_W, CARD_H, CARD_PAD_X, LANE_GUTTER, TRACK_INSET, computeTimeExtent,
@@ -64,6 +65,36 @@ function ticks(min: number, max: number, widthPx = 880) {
     const t = start + i * step
     if (t > max + 1e-9) break
     out.push(Math.round(t * 1000) / 1000)
+  }
+  return out
+}
+
+type AxisTick = { t: number; label: string; kind: 'year' | 'month' | 'day' }
+
+function monthStoryTicks(
+  min: number,
+  max: number,
+  project: Project,
+  pxPerYear: number,
+): AxisTick[] {
+  const out: AxisTick[] = []
+  const y0 = storyTimeYear(min) - 1
+  const y1 = storyTimeYear(max) + 1
+  const showDays = pxPerYear / 365 >= 40
+  for (let y = y0; y <= y1; y++) {
+    const displayY = toDisplayYear(y, project)
+    for (let m = 1; m <= 12; m++) {
+      const t = datePartsToStoryTime(displayY, m, 1, project)
+      if (t < min - 1e-9 || t > max + 1e-9) continue
+      out.push({ t, label: MONTH_NAMES_SHORT[m - 1], kind: 'month' })
+      if (!showDays) continue
+      const dim = daysInMonth(displayY, m)
+      for (let d = 2; d <= dim; d++) {
+        const dt = datePartsToStoryTime(displayY, m, d, project)
+        if (dt < min - 1e-9 || dt > max + 1e-9) continue
+        out.push({ t: dt, label: String(d), kind: 'day' })
+      }
+    }
   }
   return out
 }
@@ -159,7 +190,10 @@ export default function TimelinesScreen({ project }: { project: Project }) {
   }
 
   const eventTimes = (list: StoryEvent[]) =>
-    list.flatMap((e) => (e.endTime != null ? [e.storyTime, e.endTime] : [e.storyTime]))
+    list.flatMap((e) => {
+      if (e.endTime == null) return [e.storyTime]
+      return [e.storyTime, stripRangeEnd(e.endTime, { month: e.endMonth, day: e.endDay })]
+    })
 
   const draftStoryTime = () => {
     const extent = computeTimeExtent(
@@ -379,7 +413,10 @@ function StripView({
   const pendingScroll = useRef<number | null>(null)
   const [viewW, setViewW] = useState(880)
   const times = useMemo(
-    () => events.flatMap((e) => (e.endTime != null ? [e.storyTime, e.endTime] : [e.storyTime])),
+    () => events.flatMap((e) => {
+      if (e.endTime == null) return [e.storyTime]
+      return [e.storyTime, stripRangeEnd(e.endTime, { month: e.endMonth, day: e.endDay })]
+    }),
     [events],
   )
   const extent = useMemo(
@@ -392,10 +429,18 @@ function StripView({
   const trackWidth = plotWidth + TRACK_INSET * 2
   const contentWidth = trackWidth + CARD_PAD_X
   const canvasWidth = LANE_GUTTER + contentWidth
-  const axisTicks = project.calendarYear != null
-    ? ticks(toDisplayYear(min, project), toDisplayYear(max, project), viewW)
-      .map((d) => fromDisplayYear(d, project))
-    : ticks(min, max, viewW)
+  const axisTicks: AxisTick[] = (() => {
+    if (pxPerYear >= 400) return monthStoryTicks(min, max, project, pxPerYear)
+    const years = project.calendarYear != null
+      ? ticks(toDisplayYear(min, project), toDisplayYear(max, project), viewW)
+        .map((d) => fromDisplayYear(d, project))
+      : ticks(min, max, viewW)
+    return years.map((t) => ({
+      t,
+      label: formatStoryTime(t, project, display),
+      kind: 'year' as const,
+    }))
+  })()
 
   const measureFitPx = useCallback(() => {
     const el = scroller.current
@@ -547,10 +592,14 @@ function StripView({
           <div className="strip-axis-row">
             <div className="strip-gutter-spacer" aria-hidden />
             <div className="strip-axis" style={{ width: trackWidth }}>
-              {axisTicks.map((t) => (
-                <span key={t} className="strip-tick" style={{ left: xOf(t) }}>
+              {axisTicks.map((tick) => (
+                <span
+                  key={`${tick.kind}-${tick.t}`}
+                  className={`strip-tick is-${tick.kind}`}
+                  style={{ left: xOf(tick.t) }}
+                >
                   <i />
-                  {formatStoryTime(t, project, display)}
+                  {tick.label}
                 </span>
               ))}
               {extent.includesAnchor && (
@@ -578,7 +627,9 @@ function StripView({
                 const laneEvents = events.filter((e) => e.timelineId === tl.id)
                 const occ = laneEvents.map((e) => {
                   const x0 = xOf(e.storyTime)
-                  const x1 = e.endTime != null ? xOf(e.endTime) : undefined
+                  const x1 = e.endTime != null
+                    ? xOf(stripRangeEnd(e.endTime, { month: e.endMonth, day: e.endDay }))
+                    : undefined
                   return eventOccupancy(x0, x1, e.title)
                 })
                 const packed = packLaneRows(occ)
@@ -611,10 +662,15 @@ function StripView({
                         const slot = occ[i]
                         const x0 = xOf(ev.storyTime)
                         const isBlock = slot.kind === 'block'
-                        const x1 = isBlock && ev.endTime != null ? xOf(ev.endTime) : x0
+                        const x1 = isBlock && ev.endTime != null
+                          ? xOf(stripRangeEnd(ev.endTime, { month: ev.endMonth, day: ev.endDay }))
+                          : x0
                         const barW = isBlock ? Math.max(x1 - x0, BLOCK_MIN_W) : 0
+                        const startParts = { month: ev.startMonth, day: ev.startDay }
+                        const endParts = { month: ev.endMonth, day: ev.endDay }
                         const rangeText = formatStoryRange(
                           ev.storyTime, ev.endTime, project, display, ev.approximate,
+                          startParts, endParts,
                         )
                         const tip = `${ev.title} · ${rangeText}`
                         const top = 8 + row * CARD_H
@@ -748,7 +804,11 @@ function BinderView({
                 <strong>{ev.title}</strong>
                 <em className="polaroid-when">
                   <span className={`polaroid-kind ${ev.endTime != null ? 'is-block' : 'is-marker'}`} aria-hidden />
-                  {formatStoryRange(ev.storyTime, ev.endTime, project, display, ev.approximate)}
+                  {formatStoryRange(
+                    ev.storyTime, ev.endTime, project, display, ev.approximate,
+                    { month: ev.startMonth, day: ev.startDay },
+                    { month: ev.endMonth, day: ev.endDay },
+                  )}
                 </em>
                 <span className="polaroid-monos">
                   {ev.characterIds.slice(0, 4).map((id) => {
@@ -794,12 +854,18 @@ function EventEditor({
   const [endTime, setEndTime] = useState<number | undefined>(
     event?.endTime ?? (initialShape === 'block' ? startT + 1 : undefined),
   )
+  const [startMonth, setStartMonth] = useState<number | undefined>(event?.startMonth)
+  const [startDay, setStartDay] = useState<number | undefined>(event?.startDay)
+  const [endMonth, setEndMonth] = useState<number | undefined>(event?.endMonth)
+  const [endDay, setEndDay] = useState<number | undefined>(event?.endDay)
   const [approximate, setApproximate] = useState(event?.approximate ?? false)
   const [notes, setNotes] = useState(event?.notes ?? '')
   const [characterIds, setCharacterIds] = useState<ID[]>(event?.characterIds ?? [])
   const [charQuery, setCharQuery] = useState('')
   const [saving, setSaving] = useState(false)
 
+  const startParts = { month: startMonth, day: startDay }
+  const endParts = { month: endMonth, day: endDay }
   const rangeError = shape === 'block'
     ? (endTime == null
       ? 'Until is required'
@@ -808,7 +874,10 @@ function EventEditor({
         : null)
     : null
   const savedEnd = shape === 'marker' || rangeError ? undefined : endTime
-  const preview = formatStoryRange(storyTime, savedEnd, project, display, approximate)
+  const preview = formatStoryRange(
+    storyTime, savedEnd, project, display, approximate, startParts,
+    shape === 'block' ? endParts : undefined,
+  )
   const duration = savedEnd != null
     ? Math.round((savedEnd - storyTime) * 10) / 10
     : null
@@ -818,29 +887,56 @@ function EventEditor({
     project,
   )
 
+  const clearEndPrecision = () => {
+    setEndMonth(undefined)
+    setEndDay(undefined)
+  }
+
   const setShapeMode = (next: 'marker' | 'block') => {
     if (next === shape) return
     setShape(next)
     if (next === 'marker') {
       setEndTime(undefined)
-      if (event) void updateEvent(event.id, { endTime: undefined })
+      clearEndPrecision()
+      if (event) {
+        void updateEvent(event.id, {
+          endTime: undefined, endMonth: undefined, endDay: undefined,
+        })
+      }
       return
     }
-    const until = storyTime + 1
+    const until = storyTimeYear(storyTime) + 1
     setEndTime(until)
-    if (event) void updateEvent(event.id, { endTime: until })
+    clearEndPrecision()
+    if (event) {
+      void updateEvent(event.id, {
+        endTime: until, endMonth: undefined, endDay: undefined,
+      })
+    }
   }
 
   const persist = async (patch?: Partial<StoryEvent>) => {
     if (!timelineId || rangeError) return
     setSaving(true)
     try {
+      const startPrec = {
+        startMonth: startMonth,
+        startDay: startMonth != null ? startDay : undefined,
+      }
+      const endPrec = shape === 'block' && savedEnd != null
+        ? {
+          endMonth: endMonth,
+          endDay: endMonth != null ? endDay : undefined,
+        }
+        : { endMonth: undefined, endDay: undefined }
       if (event) {
         await updateEvent(event.id, {
           title: title.trim() || 'Untitled',
           timelineId,
           storyTime,
           endTime: savedEnd,
+          ...startPrec,
+          ...endPrec,
           approximate,
           notes,
           characterIds,
@@ -853,6 +949,10 @@ function EventEditor({
           title: title.trim() || 'Untitled',
           storyTime,
           endTime: savedEnd,
+          startMonth: startPrec.startMonth,
+          startDay: startPrec.startDay,
+          endMonth: endPrec.endMonth,
+          endDay: endPrec.endDay,
           approximate,
           notes,
           characterIds,
@@ -925,12 +1025,30 @@ function EventEditor({
                   value={storyTime}
                   project={project}
                   mode={inputMode}
+                  showPrecision={inputMode === 'year'}
+                  month={startMonth}
+                  day={startDay}
                   onChange={(v) => setStoryTime(v ?? 0)}
-                  onCommit={(v) => {
+                  onPrecisionChange={(p) => {
+                    setStartMonth(p.month)
+                    setStartDay(p.day)
+                  }}
+                  onCommit={(v, parts) => {
                     if (!event) return
                     const st = v ?? 0
                     setStoryTime(st)
-                    void updateEvent(event.id, { storyTime: st, endTime: undefined })
+                    const sm = parts?.month
+                    const sd = parts?.month != null ? parts.day : undefined
+                    setStartMonth(sm)
+                    setStartDay(sd)
+                    void updateEvent(event.id, {
+                      storyTime: st,
+                      startMonth: sm,
+                      startDay: sd,
+                      endTime: undefined,
+                      endMonth: undefined,
+                      endDay: undefined,
+                    })
                   }}
                 />
               </label>
@@ -942,14 +1060,30 @@ function EventEditor({
                     value={storyTime}
                     project={project}
                     mode={inputMode}
+                    showPrecision={inputMode === 'year'}
+                    month={startMonth}
+                    day={startDay}
                     onChange={(v) => setStoryTime(v ?? 0)}
-                    onCommit={(v) => {
+                    onPrecisionChange={(p) => {
+                      setStartMonth(p.month)
+                      setStartDay(p.day)
+                    }}
+                    onCommit={(v, parts) => {
                       if (!event) return
                       const st = v ?? 0
                       setStoryTime(st)
-                      const end = endTime != null && endTime > st ? endTime : st + 1
+                      const sm = parts?.month
+                      const sd = parts?.month != null ? parts.day : undefined
+                      setStartMonth(sm)
+                      setStartDay(sd)
+                      const end = endTime != null && endTime > st ? endTime : storyTimeYear(st) + 1
                       setEndTime(end)
-                      void updateEvent(event.id, { storyTime: st, endTime: end })
+                      void updateEvent(event.id, {
+                        storyTime: st,
+                        startMonth: sm,
+                        startDay: sd,
+                        endTime: end,
+                      })
                     }}
                   />
                 </label>
@@ -959,12 +1093,27 @@ function EventEditor({
                     value={endTime}
                     project={project}
                     mode={inputMode}
+                    showPrecision={inputMode === 'year'}
+                    month={endMonth}
+                    day={endDay}
                     onChange={(v) => setEndTime(v)}
-                    onCommit={(v) => {
+                    onPrecisionChange={(p) => {
+                      setEndMonth(p.month)
+                      setEndDay(p.day)
+                    }}
+                    onCommit={(v, parts) => {
                       if (!event) return
                       setEndTime(v)
+                      const em = parts?.month
+                      const ed = parts?.month != null ? parts.day : undefined
+                      setEndMonth(em)
+                      setEndDay(ed)
                       if (v == null || v <= storyTime) return
-                      void updateEvent(event.id, { endTime: v })
+                      void updateEvent(event.id, {
+                        endTime: v,
+                        endMonth: em,
+                        endDay: ed,
+                      })
                     }}
                   />
                 </label>

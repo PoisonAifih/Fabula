@@ -47,6 +47,12 @@ export interface StoryEvent extends Scoped {
   storyTime: number
   /** End on the same scale. Undefined = a single point in time. Must be > storyTime. */
   endTime?: number
+  /** Optional calendar precision for the start (1–12). Day requires month. */
+  startMonth?: number
+  startDay?: number
+  /** Optional calendar precision for the end (1–12). Day requires month. */
+  endMonth?: number
+  endDay?: number
   approximate: boolean
   notes: string
   characterIds: ID[]

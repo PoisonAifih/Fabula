@@ -515,7 +515,11 @@ function AppearsIn({ character, project }: { character: Character; project: Proj
             <Link to={`/p/${project.id}/timelines/${ev.id}`} className="appears-link">
               <span className="appears-title">{ev.title}</span>
               <span className="appears-meta">
-                {formatStoryRange(ev.storyTime, ev.endTime, project, 'year', ev.approximate)}{age}
+                {formatStoryRange(
+                  ev.storyTime, ev.endTime, project, 'year', ev.approximate,
+                  { month: ev.startMonth, day: ev.startDay },
+                  { month: ev.endMonth, day: ev.endDay },
+                )}{age}
               </span>
             </Link>
           </li>

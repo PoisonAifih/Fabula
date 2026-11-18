@@ -209,6 +209,13 @@
   display: block; width: 1px; height: 8px; margin: 0 auto 2px;
   background: var(--paper-muted);
 }
+.strip-tick.is-month { font-size: 0.68rem; }
+.strip-tick.is-month i { height: 6px; }
+.strip-tick.is-day {
+  font-size: 0.6rem;
+  color: color-mix(in srgb, var(--paper-muted) 75%, transparent);
+}
+.strip-tick.is-day i { height: 4px; }
 .strip-marker {
   position: absolute; top: 0; bottom: -4px; width: 0;
   border-left: 1px dashed color-mix(in srgb, var(--accent) 70%, transparent);
