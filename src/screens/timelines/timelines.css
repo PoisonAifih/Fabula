@@ -422,4 +422,5 @@
   .strip-gutter-spacer,
   .strip-lane-gutter { width: 96px; }
   .strip-lane-gutter span { font-size: 0.72rem; }
-  .binder-grid { grid-template-columns: re
+  .binder-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 16px; }
+}
