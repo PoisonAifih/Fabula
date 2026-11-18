@@ -20,7 +20,7 @@ import {
 } from '../../lib/time'
 import {
   BLOCK_H, BLOCK_MIN_W, CARD_H, CARD_PAD_X, LANE_GUTTER, TRACK_INSET, computeTimeExtent,
-  eventOccupancy, laneHeight, packLaneRowsNested,
+  eventOccupancy, laneHeight, packLaneAtRefZoom,
 } from './extent'
 
 const ROW_DRAG_DEAD = 4
@@ -635,6 +635,37 @@ function StripView({
   const trackWidth = plotWidth + TRACK_INSET * 2
   const contentWidth = trackWidth + CARD_PAD_X
   const canvasWidth = LANE_GUTTER + contentWidth
+  const widthBucket = Math.max(100, Math.floor(viewW / 100) * 100)
+  const refFitPx = useMemo(() => {
+    const chrome = 24 + CARD_PAD_X + LANE_GUTTER + TRACK_INSET * 2
+    const avail = Math.max(widthBucket - chrome, 160)
+    return Math.round((avail / span) * 1e6) / 1e6
+  }, [widthBucket, span])
+
+  const laneLayouts = useMemo(() => {
+    const out = new Map<string, { rows: number; rowOf: number[] }>()
+    for (const tl of timelines) {
+      const laneEv = events.filter((e) => e.timelineId === tl.id)
+      const idToIndex = new Map(laneEv.map((e, i) => [e.id, i]))
+      out.set(tl.id, packLaneAtRefZoom(
+        laneEv.map((e) => ({
+          storyTime: e.storyTime,
+          endTime: e.endTime != null
+            ? stripRangeEnd(e.endTime, { month: e.endMonth, day: e.endDay })
+            : null,
+          title: e.title,
+          parentIndex: e.parentId != null && idToIndex.has(e.parentId)
+            ? idToIndex.get(e.parentId)!
+            : null,
+          preferredRow: e.row != null && e.row >= 0 ? e.row : undefined,
+          createdAt: e.createdAt,
+        })),
+        refFitPx,
+        min,
+      ))
+    }
+    return out
+  }, [timelines, events, refFitPx, min, focusParent?.id])
 
   const viewWindow = useMemo(() => {
     const plotLeft = LANE_GUTTER + TRACK_INSET
@@ -1024,22 +1055,14 @@ function StripView({
               {timelines.map((tl) => {
                 const laneEvents = events.filter((e) => e.timelineId === tl.id)
                 const idToIndex = new Map(laneEvents.map((e, i) => [e.id, i]))
+                const packed = laneLayouts.get(tl.id) ?? { rows: 1, rowOf: laneEvents.map(() => 0) }
                 const occ = laneEvents.map((e) => {
                   const x0 = xOf(e.storyTime)
                   const x1 = e.endTime != null
                     ? xOf(stripRangeEnd(e.endTime, { month: e.endMonth, day: e.endDay }))
                     : undefined
-                  const slot = eventOccupancy(x0, x1, e.title)
-                  const parentIndex = e.parentId != null && idToIndex.has(e.parentId)
-                    ? idToIndex.get(e.parentId)!
-                    : null
-                  return {
-                    ...slot,
-                    parentIndex,
-                    preferredRow: e.row != null && e.row >= 0 ? e.row : undefined,
-                  }
+                  return eventOccupancy(x0, x1, e.title)
                 })
-                const packed = packLaneRowsNested(occ)
                 const dragExtra = drag?.active && drag.targetTimelineId === tl.id
                   ? Math.max(0, drag.currentRow + 1 - packed.rows)
                   : 0

@@ -156,15 +156,20 @@ function intervalsOverlap(
   return aL < bR + gap - 1e-9 && bL < aR + gap - 1e-9
 }
 
+export type NestedPackItem = {
+  left: number
+  right: number
+  parentIndex: number | null
+  preferredRow?: number
+  storyTime?: number
+  endTime?: number | null
+  createdAt?: number
+}
+
 /** Pack DFS: parent then children; first free row ≥ parent+1 with real interval fit.
  *  Manual `preferredRow` placed first; autos fill around them. Gaps allowed. */
 export function packLaneRowsNested(
-  items: {
-    left: number
-    right: number
-    parentIndex: number | null
-    preferredRow?: number
-  }[],
+  items: NestedPackItem[],
 ): { rows: number; rowOf: number[] } {
   const n = items.length
   const rowOf = new Array<number>(n).fill(0)
@@ -184,8 +189,18 @@ export function packLaneRowsNested(
     }
   }
 
+  const tie = (a: number, b: number) => {
+    const A = items[a]
+    const B = items[b]
+    const st = (A.storyTime ?? 0) - (B.storyTime ?? 0)
+    if (Math.abs(st) > 1e-12) return st
+    const aEnd = A.endTime ?? A.storyTime ?? 0
+    const bEnd = B.endTime ?? B.storyTime ?? 0
+    if (Math.abs(aEnd - bEnd) > 1e-12) return aEnd - bEnd
+    return (A.createdAt ?? 0) - (B.createdAt ?? 0) || a - b
+  }
   const byLeft = (a: number, b: number) =>
-    items[a].left - items[b].left || a - b
+    items[a].left - items[b].left || tie(a, b)
   roots.sort(byLeft)
   for (const list of kids.values()) list.sort(byLeft)
 
@@ -265,6 +280,39 @@ export function packLaneRowsNested(
   let maxRow = 0
   for (let i = 0; i < n; i++) maxRow = Math.max(maxRow, rowOf[i])
   return { rows: Math.max(maxRow + 1, 1), rowOf }
+}
+
+/** Row layout at a reference zoom (fit px/year). Independent of the live zoom. */
+export function packLaneAtRefZoom(
+  events: {
+    storyTime: number
+    endTime?: number | null
+    title: string
+    parentIndex: number | null
+    preferredRow?: number
+    createdAt?: number
+  }[],
+  refPxPerYear: number,
+  extentMin: number,
+): { rows: number; rowOf: number[] } {
+  const px = Math.max(refPxPerYear, 1e-9)
+  const items: NestedPackItem[] = events.map((e) => {
+    const x0 = (e.storyTime - extentMin) * px
+    const x1 = e.endTime != null && e.endTime > e.storyTime
+      ? (e.endTime - extentMin) * px
+      : undefined
+    const slot = eventOccupancy(x0, x1, e.title)
+    return {
+      left: slot.left,
+      right: slot.right,
+      parentIndex: e.parentIndex,
+      preferredRow: e.preferredRow,
+      storyTime: e.storyTime,
+      endTime: e.endTime ?? null,
+      createdAt: e.createdAt,
+    }
+  })
+  return packLaneRowsNested(items)
 }
 
 export function laneHeight(rows: number) {
