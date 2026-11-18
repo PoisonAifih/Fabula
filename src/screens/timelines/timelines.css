@@ -123,23 +123,43 @@
     var(--paper);
   max-width: 100%;
 }
+.strip-offrange {
+  display: flex; flex-wrap: wrap; gap: 6px; flex-shrink: 0;
+  padding: 0 2px 4px;
+}
+.strip-pill {
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--paper));
+  color: var(--paper-ink);
+  font-family: var(--font-display); font-size: 0.72rem; font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.strip-pill:hover {
+  background: color-mix(in srgb, var(--accent) 22%, var(--paper));
+}
 .strip-canvas {
   display: flex;
   flex-direction: column;
   gap: 0;
   padding: 8px 12px 12px;
   min-width: 100%;
-  min-height: 100%;
   box-sizing: border-box;
+  overflow: visible;
 }
 .strip-axis {
-  position: relative; height: 36px; margin-bottom: 4px; flex-shrink: 0;
+  position: relative; height: 40px; margin-bottom: 4px; flex-shrink: 0;
   border-bottom: 1px solid color-mix(in srgb, var(--paper-muted) 50%, transparent);
+  overflow: visible;
+  z-index: 3;
 }
 .strip-tick {
   position: absolute; top: 0; transform: translateX(-50%);
   font-family: var(--font-display); font-size: 0.68rem; color: var(--paper-muted);
   white-space: nowrap; pointer-events: none;
+  z-index: 3;
 }
 .strip-tick i {
   display: block; width: 1px; height: 8px; margin: 0 auto 2px;
@@ -149,27 +169,26 @@
   position: absolute; top: 0; bottom: -4px; width: 0;
   border-left: 1px dashed color-mix(in srgb, var(--accent) 70%, transparent);
   transform: translateX(-50%); pointer-events: none;
+  z-index: 2;
 }
 .strip-marker b {
   position: absolute; top: -2px; left: 4px;
   font-family: var(--font-display); font-size: 0.68rem;
   color: var(--accent); font-weight: 700; letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 .strip-marker.anchor { border-left-color: var(--gold-dim); }
 .strip-marker.anchor b { color: var(--gold); }
 .strip-marker.now { border-left-style: solid; }
 
 .strip-lanes {
-  flex: 1;
   display: flex;
   flex-direction: column;
-  min-height: 0;
+  flex-shrink: 0;
 }
 .strip-lane {
   position: relative;
-  flex: 1 1 0;
-  min-height: 72px;
-  max-height: 220px;
+  flex: 0 0 auto;
   border-bottom: 1px solid color-mix(in srgb, var(--paper-muted) 28%, transparent);
 }
 .strip-lane-label {
@@ -187,7 +206,7 @@
   cursor: crosshair;
 }
 .strip-event {
-  position: absolute; top: 8px; transform: translateX(-50%);
+  position: absolute; transform: translateX(-50%);
   border: none; background: transparent; padding: 0; cursor: pointer; z-index: 1;
 }
 .strip-event-card {

@@ -12,13 +12,15 @@ import { monogram } from '../../lib/portrait'
 import {
   formatStoryTime, fromDisplayYear, parseStoryTime, toDisplayYear, type TimeMode,
 } from '../../lib/time'
+import {
+  CARD_H, CARD_MAX_W, CARD_PAD_X, computeTimeExtent, laneHeight, packLaneRows,
+} from './extent'
 import './timelines.css'
 
 const DISPLAY_KEY = 'fabula.timeDisplay'
 const PAGE_SIZE = 6
 const PX_MIN = 4
 const PX_MAX = 80
-const PAD_YEARS = 2
 
 function loadDisplayMode(): TimeMode {
   try {
@@ -56,22 +58,19 @@ function ticks(min: number, max: number) {
   return out
 }
 
-function timeExtent(events: StoryEvent[], project: Project) {
-  if (events.length === 0) {
-    const now = project.presentTime
-    return { min: now - 5, max: now + 5 }
-  }
-  const times = events.map((e) => e.storyTime)
-  times.push(project.presentTime, 0)
-  const rawMin = Math.min(...times)
-  const rawMax = Math.max(...times)
-  const min = rawMin - PAD_YEARS
-  const max = rawMax === rawMin ? rawMax + PAD_YEARS * 2 : rawMax + PAD_YEARS
-  return { min, max }
-}
-
 function clampPx(n: number) {
   return Math.min(PX_MAX, Math.max(PX_MIN, n))
+}
+
+function markerDeltaLabel(marker: number, rangeMin: number, rangeMax: number) {
+  if (marker < rangeMin) {
+    const d = rangeMin - marker
+    const unit = Math.abs(d - 1) < 1e-9 ? 'year' : 'years'
+    return `${Math.round(d * 10) / 10} ${unit} earlier`
+  }
+  const d = marker - rangeMax
+  const unit = Math.abs(d - 1) < 1e-9 ? 'year' : 'years'
+  return `${Math.round(d * 10) / 10} ${unit} later`
 }
 
 export default function TimelinesScreen({ project }: { project: Project }) {
@@ -87,6 +86,14 @@ export default function TimelinesScreen({ project }: { project: Project }) {
   const [draft, setDraft] = useState<{ timelineId: ID; storyTime: number } | null>(null)
   const [pxPerYear, setPxPerYear] = useState(24)
   const [fitKey, setFitKey] = useState(0)
+  const [forceNow, setForceNow] = useState(false)
+  const [forceAnchor, setForceAnchor] = useState(false)
+
+  const requestFit = () => {
+    setForceNow(false)
+    setForceAnchor(false)
+    setFitKey((k) => k + 1)
+  }
 
   const selected = eventId ? events.find((e) => e.id === eventId) : null
   if (eventId && events.length > 0 && !selected && !draft) {
@@ -154,7 +161,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
             <div className="tl-top-group">
               <button type="button" className="btn" onClick={() => setPxPerYear((p) => clampPx(p * 1.25))}>Zoom in</button>
               <button type="button" className="btn" onClick={() => setPxPerYear((p) => clampPx(p / 1.25))}>Zoom out</button>
-              <button type="button" className="btn" onClick={() => setFitKey((k) => k + 1)}>Fit</button>
+              <button type="button" className="btn" onClick={requestFit}>Fit</button>
               <span className="hint">Ctrl + scroll to zoom</span>
             </div>
           )}
@@ -233,6 +240,10 @@ export default function TimelinesScreen({ project }: { project: Project }) {
               pxPerYear={pxPerYear}
               setPxPerYear={setPxPerYear}
               fitKey={fitKey}
+              forceNow={forceNow}
+              forceAnchor={forceAnchor}
+              onForceNow={() => setForceNow(true)}
+              onForceAnchor={() => setForceAnchor(true)}
               selectedId={eventId}
               onSelect={openEvent}
               onLaneClick={(timelineId, storyTime) => {
@@ -277,7 +288,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
 
 function StripView({
   project, timelines, events, charactersById, display, pxPerYear, setPxPerYear, fitKey,
-  selectedId, onSelect, onLaneClick,
+  forceNow, forceAnchor, onForceNow, onForceAnchor, selectedId, onSelect, onLaneClick,
 }: {
   project: Project
   timelines: Timeline[]
@@ -287,15 +298,25 @@ function StripView({
   pxPerYear: number
   setPxPerYear: (n: number | ((p: number) => number)) => void
   fitKey: number
+  forceNow: boolean
+  forceAnchor: boolean
+  onForceNow: () => void
+  onForceAnchor: () => void
   selectedId?: string
   onSelect: (id: ID) => void
   onLaneClick: (timelineId: ID, storyTime: number) => void
 }) {
   const scroller = useRef<HTMLDivElement>(null)
   const autoFitDone = useRef(false)
-  const { min, max } = timeExtent(events, project)
+  const times = useMemo(() => events.map((e) => e.storyTime), [events])
+  const extent = useMemo(
+    () => computeTimeExtent(times, project.presentTime, { forceNow, forceAnchor, anchor: 0 }),
+    [times, project.presentTime, forceNow, forceAnchor],
+  )
+  const { min, max } = extent
   const span = Math.max(max - min, 1)
-  const width = Math.max(span * pxPerYear, 320)
+  const trackWidth = Math.max(span * pxPerYear, 320)
+  const width = trackWidth + CARD_PAD_X
   const axisTicks = project.calendarYear != null
     ? ticks(toDisplayYear(min, project), toDisplayYear(max, project))
       .map((d) => fromDisplayYear(d, project))
@@ -305,7 +326,7 @@ function StripView({
     const el = scroller.current
     if (!el) return false
     if (el.clientWidth < 40) return false
-    const avail = Math.max(el.clientWidth - 24, 160)
+    const avail = Math.max(el.clientWidth - 24 - CARD_PAD_X, 160)
     setPxPerYear(clampPx(avail / span))
     return true
   }, [setPxPerYear, span])
@@ -335,32 +356,70 @@ function StripView({
 
   useEffect(() => {
     if (fitKey === 0) return
+    autoFitDone.current = true
     fitRef.current()
   }, [fitKey])
 
-  const xOf = (t: number) => ((t - min) / span) * width
+  const xOf = (t: number) => ((t - min) / span) * trackWidth
+
+  const nowLabel = formatStoryTime(project.presentTime, project, 'year')
+  const anchorLabel = formatStoryTime(0, project, 'year')
+  const showNowPill = !extent.includesNow
+  const showAnchorPill = !extent.includesAnchor
+  const nowLeft = project.presentTime < min
+  const anchorLeft = 0 < min
 
   return (
     <div className="strip">
+      {(showNowPill || showAnchorPill) && (
+        <div className="strip-offrange">
+          {showNowPill && (
+            <button
+              type="button"
+              className={`strip-pill ${nowLeft ? 'left' : 'right'}`}
+              onClick={onForceNow}
+              title="Show Now on the strip"
+            >
+              {nowLeft ? '←' : '→'} Now · {nowLabel}
+              {' '}({markerDeltaLabel(project.presentTime, min, max)})
+            </button>
+          )}
+          {showAnchorPill && (
+            <button
+              type="button"
+              className={`strip-pill ${anchorLeft ? 'left' : 'right'}`}
+              onClick={onForceAnchor}
+              title="Show anchor on the strip"
+            >
+              {anchorLeft ? '←' : '→'} {project.anchorLabel || 'Anchor'} · {anchorLabel}
+              {' '}({markerDeltaLabel(0, min, max)})
+            </button>
+          )}
+        </div>
+      )}
       <div className="strip-scroll" ref={scroller}>
         <div className="strip-canvas" style={{ width }}>
-          <div className="strip-axis" style={{ width }}>
+          <div className="strip-axis" style={{ width: trackWidth }}>
             {axisTicks.map((t) => (
               <span key={t} className="strip-tick" style={{ left: xOf(t) }}>
                 <i />
                 {formatStoryTime(t, project, display)}
               </span>
             ))}
-            <span className="strip-marker anchor" style={{ left: xOf(0) }} title={project.anchorLabel || 'Anchor'}>
-              <b>{project.calendarYear != null ? formatStoryTime(0, project, 'year') : '0'}</b>
-            </span>
-            <span
-              className="strip-marker now"
-              style={{ left: xOf(project.presentTime) }}
-              title={project.calendarYear != null ? formatStoryTime(project.presentTime, project, 'year') : 'Now'}
-            >
-              <b>{project.calendarYear != null ? formatStoryTime(project.presentTime, project, 'year') : 'Now'}</b>
-            </span>
+            {extent.includesAnchor && (
+              <span className="strip-marker anchor" style={{ left: xOf(0) }} title={project.anchorLabel || 'Anchor'}>
+                <b>{anchorLabel}</b>
+              </span>
+            )}
+            {extent.includesNow && (
+              <span
+                className="strip-marker now"
+                style={{ left: xOf(project.presentTime) }}
+                title="Now"
+              >
+                <b>{project.calendarYear != null ? nowLabel : 'Now'}</b>
+              </span>
+            )}
           </div>
 
           {timelines.length === 0 ? (
@@ -369,11 +428,19 @@ function StripView({
             <div className="strip-lanes">
               {timelines.map((tl) => {
                 const laneEvents = events.filter((e) => e.timelineId === tl.id)
+                const xs = laneEvents.map((e) => xOf(e.storyTime))
+                const packed = packLaneRows(xs, CARD_MAX_W)
+                const height = laneHeight(packed.rows)
                 return (
                   <div
                     key={tl.id}
                     className="strip-lane"
-                    style={{ ['--lane-color' as string]: tl.color, width }}
+                    style={{
+                      ['--lane-color' as string]: tl.color,
+                      width,
+                      height,
+                      minHeight: height,
+                    }}
                   >
                     <span className="strip-lane-label">{tl.name}</span>
                     <div
@@ -382,18 +449,22 @@ function StripView({
                         if ((e.target as HTMLElement).closest('.strip-event')) return
                         const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
                         const x = e.clientX - rect.left
-                        const storyTime = min + (x / width) * span
+                        const storyTime = min + (x / trackWidth) * span
                         onLaneClick(tl.id, Math.round(storyTime * 10) / 10)
                       }}
                     >
-                      {laneEvents.map((ev) => {
+                      {laneEvents.map((ev, i) => {
                         const warns = checkEvent(ev, charactersById, project)
+                        const row = packed.rowOf[i] ?? 0
                         return (
                           <button
                             key={ev.id}
                             type="button"
                             className={`strip-event ${ev.id === selectedId ? 'on' : ''}`}
-                            style={{ left: xOf(ev.storyTime) }}
+                            style={{
+                              left: xOf(ev.storyTime),
+                              top: 8 + row * CARD_H,
+                            }}
                             title={ev.title}
                             onClick={() => onSelect(ev.id)}
                           >
