@@ -46,6 +46,20 @@ export function checkEvent(
   return warnings
 }
 
+/** Soft warning when a nested event falls outside its parent block's period. */
+export function checkChildInParent(
+  child: Pick<StoryEvent, 'storyTime' | 'endTime'>,
+  parent: Pick<StoryEvent, 'title' | 'storyTime' | 'endTime'> | null | undefined,
+): string[] {
+  if (!parent || parent.endTime == null || !(parent.endTime > parent.storyTime)) return []
+  const cStart = child.storyTime
+  const cEnd = child.endTime != null && child.endTime > cStart ? child.endTime : cStart
+  if (cStart < parent.storyTime - 1e-9 || cEnd > parent.endTime + 1e-9) {
+    return [`outside ${parent.title}'s period`]
+  }
+  return []
+}
+
 /** Manual child numbers that disagree with birth years. */
 export function checkSiblingOrder(
   siblings: Pick<Character, 'name' | 'birthOrder' | 'birthTime' | 'placeholder'>[],

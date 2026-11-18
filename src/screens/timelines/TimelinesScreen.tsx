@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { listCharacters } from '../../db/characters'
 import { db } from '../../db/db'
 import {
-  createEvent, createTimeline, deleteEvent, deleteTimeline,
-  listEvents, listTimelines, updateEvent, updateTimeline,
+  createEvent, createTimeline, deleteEventKeepChildren, deleteEventSubtree, deleteTimeline,
+  descendantIdsOf, directChildrenOf, isBlockEvent, listEvents, listTimelines,
+  topLevelEvents, updateEvent, updateTimeline, wouldCreateCycle,
 } from '../../db/timelines'
 import type { Character, ID, Project, StoryEvent, Timeline } from '../../db/schema'
-import { checkEvent, isPlaceholder } from '../../lib/checks'
+import { checkChildInParent, checkEvent, isPlaceholder } from '../../lib/checks'
 import { monogram } from '../../lib/portrait'
 import YearInput from '../../components/YearInput'
 import {
@@ -120,7 +121,9 @@ function markerDeltaLabel(marker: number, rangeMin: number, rangeMax: number) {
 
 export default function TimelinesScreen({ project }: { project: Project }) {
   const { entityId: eventId } = useParams()
+  const [searchParams] = useSearchParams()
   const navigate = useNavigate()
+  const focusId = searchParams.get('in') || undefined
   const timelines = useLiveQuery(() => listTimelines(project.id), [project.id], [])
   const events = useLiveQuery(() => listEvents(project.id), [project.id], [])
   const characters = useLiveQuery(() => listCharacters(project.id), [project.id], [])
@@ -133,7 +136,12 @@ export default function TimelinesScreen({ project }: { project: Project }) {
   const [display, setDisplay] = useState<TimeMode>(loadDisplayMode)
   const [view, setView] = useState<'strip' | 'binder'>('strip')
   const [hidden, setHidden] = useState<Set<ID>>(new Set())
-  const [draft, setDraft] = useState<{ timelineId: ID; storyTime: number; shape: 'marker' | 'block' } | null>(null)
+  const [draft, setDraft] = useState<{
+    timelineId: ID
+    storyTime: number
+    shape: 'marker' | 'block'
+    parentId?: ID
+  } | null>(null)
   const [pxPerYear, setPxPerYear] = useState(24)
   const [fitKey, setFitKey] = useState(0)
   const [forceNow, setForceNow] = useState(false)
@@ -141,15 +149,78 @@ export default function TimelinesScreen({ project }: { project: Project }) {
   const stripCtl = useRef<{ zoom: (factor: number) => void } | null>(null)
 
   const byId = useMemo(() => new Map(characters.map((c) => [c.id, c])), [characters])
+  const evById = useMemo(() => new Map(events.map((e) => [e.id, e])), [events])
   const tlById = useMemo(() => new Map(timelines.map((t) => [t.id, t])), [timelines])
+  const focusBlock = focusId ? evById.get(focusId) : undefined
+  const focusValid = !!(focusBlock && isBlockEvent(focusBlock))
+
   const visible = timelines.filter((t) => !hidden.has(t.id))
-  const visibleEvents = events.filter((e) => !hidden.has(e.timelineId))
+  const laneEvents = useMemo(() => {
+    if (focusValid && focusBlock) return directChildrenOf(focusBlock.id, events)
+    return topLevelEvents(events).filter((e) => !hidden.has(e.timelineId))
+  }, [events, focusValid, focusBlock, hidden])
+
+  const crumbs = useMemo(() => {
+    if (!focusValid || !focusBlock) return [] as StoryEvent[]
+    const chain: StoryEvent[] = []
+    let cur: StoryEvent | undefined = focusBlock
+    const seen = new Set<ID>()
+    while (cur && !seen.has(cur.id)) {
+      seen.add(cur.id)
+      chain.unshift(cur)
+      cur = cur.parentId ? evById.get(cur.parentId) : undefined
+    }
+    return chain
+  }, [focusValid, focusBlock, evById])
 
   const requestFit = () => {
     setForceNow(false)
     setForceAnchor(false)
     setFitKey((k) => k + 1)
   }
+
+  const timelinesPath = (event?: ID | null) => {
+    const base = event
+      ? `/p/${project.id}/timelines/${event}`
+      : `/p/${project.id}/timelines`
+    const q = focusValid && focusId ? `?in=${focusId}` : ''
+    return `${base}${q}`
+  }
+
+  const enterBlock = (id: ID) => {
+    setDraft(null)
+    navigate(`/p/${project.id}/timelines?in=${id}`)
+  }
+
+  const exitFocus = useCallback(() => {
+    if (!focusValid || !focusBlock) return
+    const up = focusBlock.parentId
+    setDraft(null)
+    if (up && evById.get(up) && isBlockEvent(evById.get(up)!)) {
+      navigate(`/p/${project.id}/timelines?in=${up}`)
+    } else {
+      navigate(`/p/${project.id}/timelines`)
+    }
+  }, [focusValid, focusBlock, evById, navigate, project.id])
+
+  useEffect(() => {
+    if (!focusId) return
+    if (focusValid) return
+    navigate(`/p/${project.id}/timelines`, { replace: true })
+  }, [focusId, focusValid, navigate, project.id])
+
+  useEffect(() => {
+    if (!focusValid) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      const t = e.target as HTMLElement | null
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return
+      e.preventDefault()
+      exitFocus()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [focusValid, exitFocus])
 
   const routedReady = routed !== undefined && routed.id === (eventId ?? null)
   const routedEvent = routedReady ? routed.ev : undefined
@@ -162,7 +233,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
   }, [draft, selected])
 
   if (routedReady && eventId && routed.ev === null && !draft) {
-    return <Navigate to={`/p/${project.id}/timelines`} replace />
+    return <Navigate to={timelinesPath()} replace />
   }
 
   const setMode = (mode: TimeMode) => {
@@ -172,12 +243,12 @@ export default function TimelinesScreen({ project }: { project: Project }) {
 
   const openEvent = (id: ID) => {
     setDraft(null)
-    navigate(`/p/${project.id}/timelines/${id}`)
+    navigate(timelinesPath(id))
   }
 
   const closeEditor = () => {
     setDraft(null)
-    navigate(`/p/${project.id}/timelines`)
+    navigate(timelinesPath())
   }
 
   const moveTimeline = async (id: ID, dir: -1 | 1) => {
@@ -196,8 +267,13 @@ export default function TimelinesScreen({ project }: { project: Project }) {
     })
 
   const draftStoryTime = () => {
+    if (focusValid && focusBlock) {
+      const now = project.presentTime
+      if (now >= focusBlock.storyTime && now <= (focusBlock.endTime ?? focusBlock.storyTime)) return now
+      return focusBlock.storyTime
+    }
     const extent = computeTimeExtent(
-      eventTimes(visibleEvents),
+      eventTimes(laneEvents),
       project.presentTime,
       { forceNow, forceAnchor, anchor: 0 },
     )
@@ -207,6 +283,16 @@ export default function TimelinesScreen({ project }: { project: Project }) {
   }
 
   const startDraft = async (shape: 'marker' | 'block' = 'marker', timelineId?: ID) => {
+    if (focusValid && focusBlock) {
+      setDraft({
+        timelineId: focusBlock.timelineId,
+        storyTime: draftStoryTime(),
+        shape,
+        parentId: focusBlock.id,
+      })
+      navigate(timelinesPath())
+      return
+    }
     let tid = timelineId
     if (!tid) {
       if (timelines.length === 0) {
@@ -218,23 +304,40 @@ export default function TimelinesScreen({ project }: { project: Project }) {
     }
     if (!tid) return
     setDraft({ timelineId: tid, storyTime: draftStoryTime(), shape })
-    navigate(`/p/${project.id}/timelines`)
+    navigate(timelinesPath())
   }
+
+  const focusLane: Timeline | null = focusValid && focusBlock
+    ? {
+      ...(tlById.get(focusBlock.timelineId) ?? {
+        id: focusBlock.timelineId,
+        projectId: project.id,
+        name: focusBlock.title,
+        color: '#9e3b2a',
+        order: 0,
+        createdAt: 0,
+        updatedAt: 0,
+      }),
+      name: focusBlock.title,
+    }
+    : null
 
   return (
     <div className={`timelines ${selected || draft ? 'has-editor' : ''}`}>
       <div className="tl-top">
         <div className="tl-top-row">
           <h2 className="section-label"><em>⧗</em> Timelines</h2>
-          <button
-            type="button"
-            className="btn"
-            onClick={async () => {
-              await createTimeline(project.id, `Timeline ${timelines.length + 1}`)
-            }}
-          >
-            + New timeline
-          </button>
+          {!focusValid && (
+            <button
+              type="button"
+              className="btn"
+              onClick={async () => {
+                await createTimeline(project.id, `Timeline ${timelines.length + 1}`)
+              }}
+            >
+              + New timeline
+            </button>
+          )}
           <div className="tl-split">
             <button type="button" className="btn primary" onClick={() => startDraft('marker')}>+ Marker</button>
             <button type="button" className="btn primary" onClick={() => startDraft('block')}>+ Block</button>
@@ -263,7 +366,37 @@ export default function TimelinesScreen({ project }: { project: Project }) {
           )}
         </div>
 
-        {timelines.length === 0 ? (
+        {focusValid ? (
+          <nav className="tl-crumbs" aria-label="Nested timeline">
+            <button type="button" className="tl-crumb" onClick={() => navigate(`/p/${project.id}/timelines`)}>
+              All timelines
+            </button>
+            {crumbs.map((c, i) => {
+              const last = i === crumbs.length - 1
+              const label = `${c.title} (${formatStoryRange(
+                c.storyTime, c.endTime, project, display, c.approximate,
+                { month: c.startMonth, day: c.startDay },
+                { month: c.endMonth, day: c.endDay },
+              )})`
+              return (
+                <span key={c.id} className="tl-crumb-wrap">
+                  <span className="tl-crumb-sep" aria-hidden>›</span>
+                  {last ? (
+                    <span className="tl-crumb on">{label}</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="tl-crumb"
+                      onClick={() => enterBlock(c.id)}
+                    >
+                      {label}
+                    </button>
+                  )}
+                </span>
+              )
+            })}
+          </nav>
+        ) : timelines.length === 0 ? (
           <p className="hand empty-hint">No timelines inked yet.</p>
         ) : (
           <ul className="tl-chips">
@@ -329,7 +462,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
 
       <div className="tl-body">
         <div className="tl-main">
-          {timelines.length === 0 ? (
+          {timelines.length === 0 && !focusValid ? (
             <div className="coming">
               <h2>Timelines</h2>
               <p className="hand">Add a timeline, or press + Marker / + Block to start one.</p>
@@ -337,8 +470,10 @@ export default function TimelinesScreen({ project }: { project: Project }) {
           ) : view === 'strip' ? (
             <StripView
               project={project}
-              timelines={visible}
-              events={visibleEvents}
+              timelines={focusLane ? [focusLane] : visible}
+              events={laneEvents}
+              allEvents={events}
+              focusParent={focusValid ? focusBlock : undefined}
               charactersById={byId}
               display={display}
               pxPerYear={pxPerYear}
@@ -352,11 +487,12 @@ export default function TimelinesScreen({ project }: { project: Project }) {
               selectedId={eventId}
               onSelect={openEvent}
               onDeselect={closeEditor}
+              onEnterBlock={enterBlock}
             />
           ) : (
             <BinderView
               project={project}
-              events={visibleEvents}
+              events={laneEvents}
               timelinesById={tlById}
               charactersById={byId}
               display={display}
@@ -368,18 +504,19 @@ export default function TimelinesScreen({ project }: { project: Project }) {
 
         {(selected || draft) && (
           <EventEditor
-            key={eventId ?? `draft-${draft?.timelineId}-${draft?.storyTime}-${draft?.shape}`}
+            key={eventId ?? `draft-${draft?.timelineId}-${draft?.storyTime}-${draft?.shape}-${draft?.parentId ?? ''}`}
             project={project}
             event={selected ?? null}
             draft={selected ? null : draft}
             timelines={timelines}
+            events={events}
             characters={characters}
             display={display}
+            focusId={focusValid ? focusId : undefined}
             onClose={closeEditor}
-            onCreated={(id) => {
-              navigate(`/p/${project.id}/timelines/${id}`)
-            }}
+            onCreated={(id) => { navigate(timelinesPath(id)) }}
             onDeleted={closeEditor}
+            onEnterBlock={enterBlock}
           />
         )}
       </div>
@@ -388,12 +525,14 @@ export default function TimelinesScreen({ project }: { project: Project }) {
 }
 
 function StripView({
-  project, timelines, events, charactersById, display, pxPerYear, setPxPerYear, fitKey,
-  ctlRef, forceNow, forceAnchor, onForceNow, onForceAnchor, selectedId, onSelect, onDeselect,
+  project, timelines, events, allEvents, focusParent, charactersById, display, pxPerYear, setPxPerYear, fitKey,
+  ctlRef, forceNow, forceAnchor, onForceNow, onForceAnchor, selectedId, onSelect, onDeselect, onEnterBlock,
 }: {
   project: Project
   timelines: Timeline[]
   events: StoryEvent[]
+  allEvents: StoryEvent[]
+  focusParent?: StoryEvent
   charactersById: Map<ID, Character>
   display: TimeMode
   pxPerYear: number
@@ -407,21 +546,32 @@ function StripView({
   selectedId?: string
   onSelect: (id: ID) => void
   onDeselect: () => void
+  onEnterBlock: (id: ID) => void
 }) {
   const scroller = useRef<HTMLDivElement>(null)
   const userZoomed = useRef(false)
   const pendingScroll = useRef<number | null>(null)
   const [viewW, setViewW] = useState(880)
-  const times = useMemo(
-    () => events.flatMap((e) => {
+  const times = useMemo(() => {
+    const fromKids = events.flatMap((e) => {
       if (e.endTime == null) return [e.storyTime]
       return [e.storyTime, stripRangeEnd(e.endTime, { month: e.endMonth, day: e.endDay })]
-    }),
-    [events],
-  )
+    })
+    if (!focusParent) return fromKids
+    const pEnd = stripRangeEnd(focusParent.endTime ?? focusParent.storyTime, {
+      month: focusParent.endMonth, day: focusParent.endDay,
+    })
+    return [...fromKids, focusParent.storyTime, pEnd]
+  }, [events, focusParent])
   const extent = useMemo(
-    () => computeTimeExtent(times, project.presentTime, { forceNow, forceAnchor, anchor: 0 }),
-    [times, project.presentTime, forceNow, forceAnchor],
+    () => computeTimeExtent(
+      times,
+      project.presentTime,
+      focusParent
+        ? { forceNow: false, forceAnchor: false, anchor: 0 }
+        : { forceNow, forceAnchor, anchor: 0 },
+    ),
+    [times, project.presentTime, forceNow, forceAnchor, focusParent],
   )
   const { min, max } = extent
   const span = Math.max(max - min, 1)
@@ -656,8 +806,27 @@ function StripView({
                         onDeselect()
                       }}
                     >
+                      {focusParent && (
+                        <div
+                          className="strip-parent-band"
+                          style={{
+                            left: xOf(focusParent.storyTime),
+                            width: Math.max(
+                              BLOCK_MIN_W,
+                              xOf(stripRangeEnd(
+                                focusParent.endTime ?? focusParent.storyTime,
+                                { month: focusParent.endMonth, day: focusParent.endDay },
+                              )) - xOf(focusParent.storyTime),
+                            ),
+                          }}
+                          aria-hidden
+                        />
+                      )}
                       {laneEvents.map((ev, i) => {
-                        const warns = checkEvent(ev, charactersById, project)
+                        const warns = [
+                          ...checkEvent(ev, charactersById, project),
+                          ...checkChildInParent(ev, focusParent),
+                        ]
                         const row = packed.rowOf[i] ?? 0
                         const slot = occ[i]
                         const x0 = xOf(ev.storyTime)
@@ -674,6 +843,8 @@ function StripView({
                         )
                         const tip = `${ev.title} · ${rangeText}`
                         const top = 8 + row * CARD_H
+                        const nested = descendantIdsOf(ev.id, allEvents).size
+                        const kids = isBlock ? directChildrenOf(ev.id, allEvents) : []
                         if (!isBlock) {
                           return (
                             <div
@@ -712,6 +883,10 @@ function StripView({
                               title={tip}
                               style={{ width: barW }}
                               onClick={() => onSelect(ev.id)}
+                              onDoubleClick={(e) => {
+                                e.preventDefault()
+                                onEnterBlock(ev.id)
+                              }}
                             >
                               <span className="strip-block-fill">
                                 {!slot.titleOutside && (
@@ -720,11 +895,42 @@ function StripView({
                                     {barW >= 72 && <em>{rangeText}</em>}
                                   </span>
                                 )}
+                                {kids.length > 0 && (
+                                  <span className="strip-child-ticks" aria-hidden>
+                                    {kids.map((k) => {
+                                      const rel = (k.storyTime - ev.storyTime)
+                                        / Math.max((ev.endTime ?? ev.storyTime) - ev.storyTime, 1e-9)
+                                      const pct = Math.min(100, Math.max(0, rel * 100))
+                                      return <i key={k.id} style={{ left: `${pct}%` }} />
+                                    })}
+                                  </span>
+                                )}
                               </span>
                               {slot.titleOutside && (
                                 <span className="strip-block-out">
                                   <strong>{ev.title}</strong>
                                   <em>{rangeText}</em>
+                                </span>
+                              )}
+                              {nested > 0 && (
+                                <span
+                                  className="strip-nest-badge"
+                                  title="Open as timeline"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    onEnterBlock(ev.id)
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                      e.stopPropagation()
+                                      e.preventDefault()
+                                      onEnterBlock(ev.id)
+                                    }
+                                  }}
+                                  role="button"
+                                  tabIndex={0}
+                                >
+                                  ▸ {nested}
                                 </span>
                               )}
                               {warns.length > 0 && (
@@ -829,21 +1035,27 @@ function BinderView({
 }
 
 function EventEditor({
-  project, event, draft, timelines, characters, display, onClose, onCreated, onDeleted,
+  project, event, draft, timelines, events, characters, display, focusId,
+  onClose, onCreated, onDeleted, onEnterBlock,
 }: {
   project: Project
   event: StoryEvent | null
-  draft: { timelineId: ID; storyTime: number; shape: 'marker' | 'block' } | null
+  draft: { timelineId: ID; storyTime: number; shape: 'marker' | 'block'; parentId?: ID } | null
   timelines: Timeline[]
+  events: StoryEvent[]
   characters: Character[]
   display: TimeMode
+  focusId?: ID
   onClose: () => void
   onCreated: (id: ID) => void
   onDeleted: () => void
+  onEnterBlock: (id: ID) => void
 }) {
   const byId = useMemo(() => new Map(characters.map((c) => [c.id, c])), [characters])
+  const evById = useMemo(() => new Map(events.map((e) => [e.id, e])), [events])
   const [title, setTitle] = useState(event?.title ?? 'Untitled')
   const [timelineId, setTimelineId] = useState(event?.timelineId ?? draft?.timelineId ?? timelines[0]?.id ?? '')
+  const [parentId, setParentId] = useState<ID | undefined>(event?.parentId ?? draft?.parentId)
   const [inputMode, setInputMode] = useState<TimeMode>(display)
   const initialShape: 'marker' | 'block' = event
     ? (event.endTime != null ? 'block' : 'marker')
@@ -881,11 +1093,22 @@ function EventEditor({
   const duration = savedEnd != null
     ? Math.round((savedEnd - storyTime) * 10) / 10
     : null
-  const warnings = checkEvent(
-    { storyTime, endTime: savedEnd, approximate, characterIds },
-    byId,
-    project,
-  )
+  const nestedCount = event ? descendantIdsOf(event.id, events).size : 0
+  const parentEvent = parentId ? evById.get(parentId) : undefined
+  const parentOptions = events.filter((e) => {
+    if (!isBlockEvent(e)) return false
+    if (e.timelineId !== timelineId) return false
+    if (event && (e.id === event.id || wouldCreateCycle(event.id, e.id, events))) return false
+    return true
+  })
+  const warnings = [
+    ...checkEvent(
+      { storyTime, endTime: savedEnd, approximate, characterIds },
+      byId,
+      project,
+    ),
+    ...checkChildInParent({ storyTime, endTime: savedEnd }, parentEvent),
+  ]
 
   const clearEndPrecision = () => {
     setEndMonth(undefined)
@@ -935,6 +1158,7 @@ function EventEditor({
           timelineId,
           storyTime,
           endTime: savedEnd,
+          parentId,
           ...startPrec,
           ...endPrec,
           approximate,
@@ -953,6 +1177,7 @@ function EventEditor({
           startDay: startPrec.startDay,
           endMonth: endPrec.endMonth,
           endDay: endPrec.endDay,
+          parentId: parentId ?? focusId,
           approximate,
           notes,
           characterIds,
@@ -996,13 +1221,59 @@ function EventEditor({
           <select
             value={timelineId}
             onChange={(e) => {
-              setTimelineId(e.target.value)
-              if (event) updateEvent(event.id, { timelineId: e.target.value })
+              const next = e.target.value
+              setTimelineId(next)
+              if (parentId) {
+                const p = evById.get(parentId)
+                if (p && p.timelineId !== next) setParentId(undefined)
+              }
+              if (event) {
+                void updateEvent(event.id, {
+                  timelineId: next,
+                  ...(parentId && evById.get(parentId)?.timelineId !== next
+                    ? { parentId: undefined }
+                    : {}),
+                })
+              }
             }}
           >
             {timelines.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         </label>
+
+        <label className="field">
+          <span>Part of</span>
+          <select
+            value={parentId ?? ''}
+            onChange={(e) => {
+              const v = e.target.value || undefined
+              setParentId(v)
+              if (v) {
+                const p = evById.get(v)
+                if (p) setTimelineId(p.timelineId)
+              }
+              if (event) {
+                void updateEvent(event.id, { parentId: v }).catch(() => {
+                  setParentId(event.parentId)
+                })
+              }
+            }}
+          >
+            <option value="">None (top level)</option>
+            {parentOptions.map((b) => (
+              <option key={b.id} value={b.id}>{b.title}</option>
+            ))}
+          </select>
+        </label>
+
+        {event && shape === 'block' && (
+          <div className="tl-nest-actions">
+            <p className="tl-contains">Contains {nestedCount} event{nestedCount === 1 ? '' : 's'}</p>
+            <button type="button" className="btn" onClick={() => onEnterBlock(event.id)}>
+              Open as timeline
+            </button>
+          </div>
+        )}
 
         <div className="tl-time-block">
           <div className="tl-seg tl-shape-seg">
@@ -1214,7 +1485,16 @@ function EventEditor({
               className="btn danger-ghost"
               onClick={async () => {
                 if (!confirm(`Delete event "${event.title}"?`)) return
-                await deleteEvent(event.id)
+                const n = descendantIdsOf(event.id, events).size
+                if (n > 0) {
+                  const delAll = confirm(
+                    `Delete the ${n} event${n === 1 ? '' : 's'} inside too?\n\nOK = Delete all\nCancel = Keep them (move up a level)`,
+                  )
+                  if (delAll) await deleteEventSubtree(event.id)
+                  else await deleteEventKeepChildren(event.id)
+                } else {
+                  await deleteEventKeepChildren(event.id)
+                }
                 onDeleted()
               }}
             >

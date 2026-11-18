@@ -6,7 +6,7 @@ import {
   listCharacters, listRelations, listRelationsFor, removeRelation, updateCharacter,
 } from '../../db/characters'
 import { db } from '../../db/db'
-import { listEventsForCharacter } from '../../db/timelines'
+import { eventAncestorPath, listEvents, listEventsForCharacter } from '../../db/timelines'
 import { listTimetableEntriesForCharacter } from '../../db/timetables'
 import type { Character, ID, Project, Relation, RelationType } from '../../db/schema'
 import { checkSiblingOrder, isPlaceholder } from '../../lib/checks'
@@ -507,6 +507,15 @@ function Dossier({ character: c, project, characters, onDeleted }: {
 
 function AppearsIn({ character, project }: { character: Character; project: Project }) {
   const events = useLiveQuery(() => listEventsForCharacter(character.id), [character.id], [])
+  const byId = useMemo(() => new Map(events.map((e) => [e.id, e])), [events])
+  // Need full project events for ancestor titles outside this character's set.
+  const allEvents = useLiveQuery(() => listEvents(project.id), [project.id], [])
+  const allById = useMemo(() => {
+    const m = new Map(byId)
+    for (const e of allEvents) m.set(e.id, e)
+    return m
+  }, [byId, allEvents])
+
   if (events.length === 0) {
     return <p className="hand empty-hint">No chronicle entries yet.</p>
   }
@@ -516,10 +525,11 @@ function AppearsIn({ character, project }: { character: Character; project: Proj
         const age = character.birthTime != null
           ? ` · age ${fmtYears(ev.storyTime - character.birthTime)}`
           : ''
+        const path = eventAncestorPath(ev, allById).join(' › ')
         return (
           <li key={ev.id}>
             <Link to={`/p/${project.id}/timelines/${ev.id}`} className="appears-link">
-              <span className="appears-title">{ev.title}</span>
+              <span className="appears-title">{path}</span>
               <span className="appears-meta">
                 {formatStoryRange(
                   ev.storyTime, ev.endTime, project, 'year', ev.approximate,

@@ -53,6 +53,8 @@ export interface StoryEvent extends Scoped {
   /** Optional calendar precision for the end (1–12). Day requires month. */
   endMonth?: number
   endDay?: number
+  /** Block this event lives inside. Undefined = top level. Only blocks can be parents. */
+  parentId?: ID
   approximate: boolean
   notes: string
   characterIds: ID[]
