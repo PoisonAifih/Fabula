@@ -1,5 +1,6 @@
 import {
   useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -594,7 +595,7 @@ function StripView({
   const pendingScroll = useRef<number | null>(null)
   const [viewW, setViewW] = useState(880)
   const [scrollLeft, setScrollLeft] = useState(0)
-  const [drag, setDrag] = useState<{
+  type RowDrag = {
     id: ID
     startClientY: number
     originRow: number
@@ -603,9 +604,12 @@ function StripView({
     targetTimelineId: ID
     canChangeLane: boolean
     active: boolean
-  } | null>(null)
-  const dragRef = useRef(drag)
-  dragRef.current = drag
+    armed: boolean
+    pointerId: number
+    el: HTMLElement
+  }
+  const [drag, setDrag] = useState<RowDrag | null>(null)
+  const sessionRef = useRef<RowDrag | null>(null)
   const touchTimer = useRef<number | null>(null)
   const suppressClick = useRef(false)
   const times = useMemo(() => {
@@ -799,18 +803,20 @@ function StripView({
   }, [fitKey])
 
   useEffect(() => {
-    if (!drag) return
+    if (!drag?.active) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
-      if (touchTimer.current != null) {
-        window.clearTimeout(touchTimer.current)
-        touchTimer.current = null
+      clearTouchTimer()
+      const s = sessionRef.current
+      if (s?.active) {
+        try { s.el.releasePointerCapture(s.pointerId) } catch { /* ignore */ }
       }
+      sessionRef.current = null
       setDrag(null)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [drag])
+  }, [drag?.active])
 
   const clearTouchTimer = () => {
     if (touchTimer.current != null) {
@@ -845,7 +851,7 @@ function StripView({
     return Math.max(0, Math.round(y / CARD_H))
   }
 
-  const commitDrag = async (state: NonNullable<typeof drag>) => {
+  const commitDrag = async (state: RowDrag) => {
     const ev = allEvents.find((e) => e.id === state.id)
     if (!ev) return
     const patch: Partial<StoryEvent> = { row: state.currentRow }
@@ -865,6 +871,17 @@ function StripView({
     }
   }
 
+  const activateDrag = (state: RowDrag) => {
+    if (state.active) return state
+    clearTouchTimer()
+    suppressClick.current = true
+    try { state.el.setPointerCapture(state.pointerId) } catch { /* ignore */ }
+    const next = { ...state, active: true }
+    sessionRef.current = next
+    setDrag(next)
+    return next
+  }
+
   const onEventPointerDown = (
     e: ReactPointerEvent,
     ev: StoryEvent,
@@ -873,68 +890,96 @@ function StripView({
     if (e.button !== 0) return
     const target = e.target as HTMLElement
     if (target.closest('.strip-nest-badge') || target.closest('.wax-seal')) return
-    const canChangeLane = !ev.parentId
-    const start: typeof drag = {
+    suppressClick.current = false
+    clearTouchTimer()
+    const start: RowDrag = {
       id: ev.id,
       startClientY: e.clientY,
       originRow,
       currentRow: originRow,
       timelineId: ev.timelineId,
       targetTimelineId: ev.timelineId,
-      canChangeLane,
+      canChangeLane: !ev.parentId,
       active: false,
+      armed: e.pointerType !== 'touch',
+      pointerId: e.pointerId,
+      el: e.currentTarget as HTMLElement,
     }
-    setDrag(start)
-    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+    sessionRef.current = start
 
     if (e.pointerType === 'touch') {
-      clearTouchTimer()
       touchTimer.current = window.setTimeout(() => {
         touchTimer.current = null
-        setDrag((d) => (d && d.id === ev.id ? { ...d, active: true } : d))
+        const s = sessionRef.current
+        if (s && s.id === ev.id) s.armed = true
       }, ROW_TOUCH_MS)
     }
   }
 
   const onEventPointerMove = (e: ReactPointerEvent) => {
-    const state = dragRef.current
+    const state = sessionRef.current
     if (!state || state.id !== (e.currentTarget as HTMLElement).dataset.eventId) return
     const dy = e.clientY - state.startClientY
-    let next = { ...state }
+    let next = state
     if (!next.active) {
-      if (e.pointerType === 'touch') return
+      if (!next.armed) return
       if (Math.abs(dy) < ROW_DRAG_DEAD) return
-      clearTouchTimer()
-      next = { ...next, active: true }
-      suppressClick.current = true
+      next = activateDrag(next)
     }
     const hit = laneAtPoint(e.clientY)
     if (hit) {
-      next.currentRow = rowAtPoint(e.clientY, hit.el)
-      if (next.canChangeLane) next.targetTimelineId = hit.id
+      next = {
+        ...next,
+        currentRow: rowAtPoint(e.clientY, hit.el),
+        targetTimelineId: next.canChangeLane ? hit.id : next.targetTimelineId,
+      }
     } else {
-      next.currentRow = Math.max(0, next.originRow + Math.round(dy / CARD_H))
+      next = {
+        ...next,
+        currentRow: Math.max(0, next.originRow + Math.round(dy / CARD_H)),
+      }
     }
+    sessionRef.current = next
     setDrag(next)
   }
 
-  const onEventPointerUp = (e: ReactPointerEvent, ev: StoryEvent) => {
+  const onEventPointerUp = (_e: ReactPointerEvent, ev: StoryEvent) => {
     clearTouchTimer()
-    const state = dragRef.current
+    const state = sessionRef.current
     if (!state || state.id !== ev.id) {
+      sessionRef.current = null
       setDrag(null)
       return
     }
-    try {
-      ;(e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId)
-    } catch { /* ignore */ }
     if (state.active) {
       suppressClick.current = true
+      try { state.el.releasePointerCapture(state.pointerId) } catch { /* ignore */ }
+      sessionRef.current = null
       void commitDrag(state).finally(() => setDrag(null))
       return
     }
+    sessionRef.current = null
     setDrag(null)
-    if (e.pointerType === 'touch') onSelect(ev.id)
+  }
+
+  const onEventPointerCancel = () => {
+    clearTouchTimer()
+    const s = sessionRef.current
+    if (s?.active) {
+      try { s.el.releasePointerCapture(s.pointerId) } catch { /* ignore */ }
+    }
+    sessionRef.current = null
+    setDrag(null)
+  }
+
+  const onEventClick = (e: ReactMouseEvent, id: ID) => {
+    if (suppressClick.current) {
+      suppressClick.current = false
+      e.preventDefault()
+      e.stopPropagation()
+      return
+    }
+    onSelect(id)
   }
 
   const xOf = (t: number) => TRACK_INSET + ((t - min) / span) * plotWidth
@@ -1181,10 +1226,7 @@ function StripView({
                           onPointerDown: (e: ReactPointerEvent) => onEventPointerDown(e, ev, packedRow),
                           onPointerMove: onEventPointerMove,
                           onPointerUp: (e: ReactPointerEvent) => onEventPointerUp(e, ev),
-                          onPointerCancel: () => {
-                            clearTouchTimer()
-                            setDrag(null)
-                          },
+                          onPointerCancel: onEventPointerCancel,
                         }
                         if (!isBlock) {
                           return (
@@ -1198,14 +1240,7 @@ function StripView({
                                 type="button"
                                 className="strip-pin"
                                 title={tip}
-                                onClick={(e) => {
-                                  if (suppressClick.current) {
-                                    suppressClick.current = false
-                                    e.preventDefault()
-                                    return
-                                  }
-                                  onSelect(ev.id)
-                                }}
+                                onClick={(e) => onEventClick(e, ev.id)}
                               >
                                 <span className="strip-pin-stem" aria-hidden />
                                 <span className="strip-pin-head" aria-hidden />
@@ -1232,14 +1267,7 @@ function StripView({
                               className="strip-block"
                               title={tip}
                               style={{ width: barW }}
-                              onClick={(e) => {
-                                if (suppressClick.current) {
-                                  suppressClick.current = false
-                                  e.preventDefault()
-                                  return
-                                }
-                                onSelect(ev.id)
-                              }}
+                              onClick={(e) => onEventClick(e, ev.id)}
                               onDoubleClick={(e) => {
                                 e.preventDefault()
                                 if (suppressClick.current) return
@@ -1290,10 +1318,16 @@ function StripView({
                               )}
                             </button>
                             {slot.titleOutside && (
-                              <span className="strip-block-out" style={{ left: barW + 6 }}>
+                              <button
+                                type="button"
+                                className="strip-block-out"
+                                title={tip}
+                                style={{ left: barW + 6 }}
+                                onClick={(e) => onEventClick(e, ev.id)}
+                              >
                                 <strong>{ev.title}</strong>
                                 <em>{rangeText}</em>
-                              </span>
+                              </button>
                             )}
                           </div>
                         )

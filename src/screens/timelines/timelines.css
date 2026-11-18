@@ -509,8 +509,14 @@
   display: grid;
   gap: 1px;
   text-align: left;
-  pointer-events: none;
+  pointer-events: auto;
   z-index: 2;
+  border: none;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  cursor: grab;
+  font: inherit;
 }
 .strip-event-wrap.is-nested .strip-pin-label strong,
 .strip-event-wrap.is-nested .strip-block-inner strong,
