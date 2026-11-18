@@ -15,8 +15,8 @@ import {
   formatStoryRange, formatStoryTime, fromDisplayYear, toDisplayYear, type TimeMode,
 } from '../../lib/time'
 import {
-  CARD_H, CARD_PAD_X, LANE_GUTTER, TRACK_INSET, computeTimeExtent,
-  estimateCardWidth, eventOccupancy, laneHeight, packLaneRows,
+  BLOCK_MIN_W, CARD_H, CARD_PAD_X, LANE_GUTTER, TRACK_INSET, computeTimeExtent,
+  eventOccupancy, laneHeight, packLaneRows,
 } from './extent'
 import './timelines.css'
 
@@ -102,7 +102,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
   const [display, setDisplay] = useState<TimeMode>(loadDisplayMode)
   const [view, setView] = useState<'strip' | 'binder'>('strip')
   const [hidden, setHidden] = useState<Set<ID>>(new Set())
-  const [draft, setDraft] = useState<{ timelineId: ID; storyTime: number } | null>(null)
+  const [draft, setDraft] = useState<{ timelineId: ID; storyTime: number; shape: 'marker' | 'block' } | null>(null)
   const [pxPerYear, setPxPerYear] = useState(24)
   const [fitKey, setFitKey] = useState(0)
   const [forceNow, setForceNow] = useState(false)
@@ -172,7 +172,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
     return Math.round(((extent.min + extent.max) / 2) * 10) / 10
   }
 
-  const startDraft = async (timelineId?: ID) => {
+  const startDraft = async (shape: 'marker' | 'block' = 'marker', timelineId?: ID) => {
     let tid = timelineId
     if (!tid) {
       if (timelines.length === 0) {
@@ -183,7 +183,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
       }
     }
     if (!tid) return
-    setDraft({ timelineId: tid, storyTime: draftStoryTime() })
+    setDraft({ timelineId: tid, storyTime: draftStoryTime(), shape })
     navigate(`/p/${project.id}/timelines`)
   }
 
@@ -201,13 +201,10 @@ export default function TimelinesScreen({ project }: { project: Project }) {
           >
             + New timeline
           </button>
-          <button
-            type="button"
-            className="btn primary"
-            onClick={() => startDraft()}
-          >
-            + Add event
-          </button>
+          <div className="tl-split">
+            <button type="button" className="btn primary" onClick={() => startDraft('marker')}>+ Marker</button>
+            <button type="button" className="btn primary" onClick={() => startDraft('block')}>+ Block</button>
+          </div>
           <div className="tl-top-group">
             <span className="tl-toggle-label">Display as</span>
             <div className="tl-seg">
@@ -267,8 +264,8 @@ export default function TimelinesScreen({ project }: { project: Project }) {
                 <button
                   type="button"
                   className="btn tl-icon"
-                  title="Add event on this timeline"
-                  onClick={() => startDraft(t.id)}
+                  title="Add marker on this timeline"
+                  onClick={() => startDraft('marker', t.id)}
                 >
                   +
                 </button>
@@ -301,7 +298,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
           {timelines.length === 0 ? (
             <div className="coming">
               <h2>Timelines</h2>
-              <p className="hand">Add a timeline, or press + Add event to start one.</p>
+              <p className="hand">Add a timeline, or press + Marker / + Block to start one.</p>
             </div>
           ) : view === 'strip' ? (
             <StripView
@@ -337,7 +334,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
 
         {(selected || draft) && (
           <EventEditor
-            key={eventId ?? `draft-${draft?.timelineId}-${draft?.storyTime}`}
+            key={eventId ?? `draft-${draft?.timelineId}-${draft?.storyTime}-${draft?.shape}`}
             project={project}
             event={selected ?? null}
             draft={selected ? null : draft}
@@ -579,13 +576,12 @@ function StripView({
             <div className="strip-lanes">
               {timelines.map((tl) => {
                 const laneEvents = events.filter((e) => e.timelineId === tl.id)
-                const packed = packLaneRows(
-                  laneEvents.map((e) => {
-                    const x0 = xOf(e.storyTime)
-                    const x1 = e.endTime != null ? xOf(e.endTime) : undefined
-                    return eventOccupancy(x0, x1, estimateCardWidth(e.title))
-                  }),
-                )
+                const occ = laneEvents.map((e) => {
+                  const x0 = xOf(e.storyTime)
+                  const x1 = e.endTime != null ? xOf(e.endTime) : undefined
+                  return eventOccupancy(x0, x1, e.title)
+                })
+                const packed = packLaneRows(occ)
                 const height = laneHeight(packed.rows)
                 return (
                   <div
@@ -612,41 +608,69 @@ function StripView({
                       {laneEvents.map((ev, i) => {
                         const warns = checkEvent(ev, charactersById, project)
                         const row = packed.rowOf[i] ?? 0
+                        const slot = occ[i]
                         const x0 = xOf(ev.storyTime)
-                        const hasRange = ev.endTime != null && ev.endTime > ev.storyTime
-                        const x1 = hasRange ? xOf(ev.endTime!) : x0
-                        const barW = Math.max(0, x1 - x0)
+                        const isBlock = slot.kind === 'block'
+                        const x1 = isBlock && ev.endTime != null ? xOf(ev.endTime) : x0
+                        const barW = isBlock ? Math.max(x1 - x0, BLOCK_MIN_W) : 0
                         const rangeText = formatStoryRange(
                           ev.storyTime, ev.endTime, project, display, ev.approximate,
                         )
+                        const tip = `${ev.title} · ${rangeText}`
                         const top = 8 + row * CARD_H
+                        if (!isBlock) {
+                          return (
+                            <div
+                              key={ev.id}
+                              className={`strip-event-wrap is-marker ${ev.id === selectedId ? 'on' : ''}`}
+                              style={{ left: x0, top }}
+                            >
+                              <button
+                                type="button"
+                                className="strip-pin"
+                                title={tip}
+                                onClick={() => onSelect(ev.id)}
+                              >
+                                <span className="strip-pin-stem" aria-hidden />
+                                <span className="strip-pin-head" aria-hidden />
+                                <span className="strip-pin-label">
+                                  <strong>{ev.title}</strong>
+                                  <em>{rangeText}</em>
+                                </span>
+                                {warns.length > 0 && (
+                                  <span className="wax-seal" title={warns.join('\n')}>{warns.length}</span>
+                                )}
+                              </button>
+                            </div>
+                          )
+                        }
                         return (
                           <div
                             key={ev.id}
-                            className={`strip-event-wrap ${hasRange ? 'is-range' : 'is-point'} ${ev.id === selectedId ? 'on' : ''}`}
-                            style={{
-                              left: hasRange ? x0 : x0,
-                              top,
-                              transform: hasRange ? undefined : 'translateX(-50%)',
-                            }}
+                            className={`strip-event-wrap is-block ${slot.titleOutside ? 'title-out' : ''} ${ev.id === selectedId ? 'on' : ''}`}
+                            style={{ left: x0, top, width: barW }}
                           >
-                            {hasRange && (
-                              <div
-                                className="strip-event-bar"
-                                style={{ width: Math.max(barW, 4) }}
-                                title={rangeText}
-                              />
-                            )}
                             <button
                               type="button"
-                              className="strip-event"
-                              title={rangeText}
+                              className="strip-block"
+                              title={tip}
+                              style={{ width: barW }}
                               onClick={() => onSelect(ev.id)}
                             >
-                              <span className="strip-event-card">
-                                <strong>{ev.title}</strong>
-                                <em>{rangeText}</em>
+                              <span className="strip-block-fill">
+                                {!slot.titleOutside && (
+                                  <span className="strip-block-inner">
+                                    <strong>{ev.title}</strong>
+                                    {barW >= 72 && <em>{rangeText}</em>}
+                                  </span>
+                                )}
                               </span>
+                              {slot.titleOutside && (
+                                <span className="strip-block-out">
+                                  <strong>{ev.title}</strong>
+                                  <em>{rangeText}</em>
+                                </span>
+                              )}
                               {warns.length > 0 && (
                                 <span className="wax-seal" title={warns.join('\n')}>{warns.length}</span>
                               )}
@@ -722,7 +746,10 @@ function BinderView({
               <span className="polaroid-tab" style={{ background: tl?.color ?? 'var(--accent)' }} title={tl?.name} />
               <span className="polaroid-body">
                 <strong>{ev.title}</strong>
-                <em>{formatStoryRange(ev.storyTime, ev.endTime, project, display, ev.approximate)}</em>
+                <em className="polaroid-when">
+                  <span className={`polaroid-kind ${ev.endTime != null ? 'is-block' : 'is-marker'}`} aria-hidden />
+                  {formatStoryRange(ev.storyTime, ev.endTime, project, display, ev.approximate)}
+                </em>
                 <span className="polaroid-monos">
                   {ev.characterIds.slice(0, 4).map((id) => {
                     const c = charactersById.get(id)
@@ -746,7 +773,7 @@ function EventEditor({
 }: {
   project: Project
   event: StoryEvent | null
-  draft: { timelineId: ID; storyTime: number } | null
+  draft: { timelineId: ID; storyTime: number; shape: 'marker' | 'block' } | null
   timelines: Timeline[]
   characters: Character[]
   display: TimeMode
@@ -758,18 +785,29 @@ function EventEditor({
   const [title, setTitle] = useState(event?.title ?? 'Untitled')
   const [timelineId, setTimelineId] = useState(event?.timelineId ?? draft?.timelineId ?? timelines[0]?.id ?? '')
   const [inputMode, setInputMode] = useState<TimeMode>(display)
-  const [storyTime, setStoryTime] = useState(event?.storyTime ?? draft?.storyTime ?? 0)
-  const [endTime, setEndTime] = useState<number | undefined>(event?.endTime)
+  const initialShape: 'marker' | 'block' = event
+    ? (event.endTime != null ? 'block' : 'marker')
+    : (draft?.shape ?? 'marker')
+  const [shape, setShape] = useState<'marker' | 'block'>(initialShape)
+  const startT = event?.storyTime ?? draft?.storyTime ?? 0
+  const [storyTime, setStoryTime] = useState(startT)
+  const [endTime, setEndTime] = useState<number | undefined>(
+    event?.endTime ?? (initialShape === 'block' ? startT + 1 : undefined),
+  )
   const [approximate, setApproximate] = useState(event?.approximate ?? false)
   const [notes, setNotes] = useState(event?.notes ?? '')
   const [characterIds, setCharacterIds] = useState<ID[]>(event?.characterIds ?? [])
   const [charQuery, setCharQuery] = useState('')
   const [saving, setSaving] = useState(false)
 
-  const rangeError = endTime != null && endTime <= storyTime
-    ? 'Until must be after From'
+  const rangeError = shape === 'block'
+    ? (endTime == null
+      ? 'Until is required'
+      : endTime <= storyTime
+        ? 'Until must be after From'
+        : null)
     : null
-  const savedEnd = rangeError ? undefined : endTime
+  const savedEnd = shape === 'marker' || rangeError ? undefined : endTime
   const preview = formatStoryRange(storyTime, savedEnd, project, display, approximate)
   const duration = savedEnd != null
     ? Math.round((savedEnd - storyTime) * 10) / 10
@@ -779,6 +817,19 @@ function EventEditor({
     byId,
     project,
   )
+
+  const setShapeMode = (next: 'marker' | 'block') => {
+    if (next === shape) return
+    setShape(next)
+    if (next === 'marker') {
+      setEndTime(undefined)
+      if (event) void updateEvent(event.id, { endTime: undefined })
+      return
+    }
+    const until = storyTime + 1
+    setEndTime(until)
+    if (event) void updateEvent(event.id, { endTime: until })
+  }
 
   const persist = async (patch?: Partial<StoryEvent>) => {
     if (!timelineId || rangeError) return
@@ -853,60 +904,90 @@ function EventEditor({
           </select>
         </label>
 
-        <div className="tl-time-row">
-          <div className="tl-seg">
-            <button type="button" className={inputMode === 'year' ? 'on' : ''} onClick={() => setInputMode('year')}>Year</button>
-            <button type="button" className={inputMode === 'ago' ? 'on' : ''} onClick={() => setInputMode('ago')}>Years ago</button>
+        <div className="tl-time-block">
+          <div className="tl-seg tl-shape-seg">
+            <button type="button" className={shape === 'marker' ? 'on' : ''} onClick={() => setShapeMode('marker')}>
+              Marker · one year
+            </button>
+            <button type="button" className={shape === 'block' ? 'on' : ''} onClick={() => setShapeMode('block')}>
+              Block · start → end
+            </button>
           </div>
-          <label className="field">
-            <span>{inputMode === 'year' ? 'From' : 'From (years ago)'}</span>
-            <YearInput
-              value={storyTime}
-              project={project}
-              mode={inputMode}
-              onChange={(v) => setStoryTime(v ?? 0)}
-              onCommit={(v) => {
-                if (!event) return
-                const st = v ?? 0
-                setStoryTime(st)
-                const end = endTime != null && endTime > st ? endTime : undefined
-                void updateEvent(event.id, { storyTime: st, endTime: end })
-              }}
-            />
-          </label>
-          <label className="field">
-            <span>{inputMode === 'year' ? 'Until' : 'Until (years ago)'}</span>
-            <YearInput
-              value={endTime}
-              project={project}
-              mode={inputMode}
-              allowEmpty
-              onChange={setEndTime}
-              onCommit={(v) => {
-                if (!event) return
-                setEndTime(v)
-                if (v != null && v <= storyTime) return
-                void updateEvent(event.id, { endTime: v })
-              }}
-            />
-          </label>
-          <label className="tl-approx">
-            <input
-              type="checkbox"
-              checked={approximate}
-              onChange={(e) => {
-                setApproximate(e.target.checked)
-                if (event) updateEvent(event.id, { approximate: e.target.checked })
-              }}
-            />
-            Approximate
-          </label>
+          <div className="tl-time-row">
+            <div className="tl-seg">
+              <button type="button" className={inputMode === 'year' ? 'on' : ''} onClick={() => setInputMode('year')}>Year</button>
+              <button type="button" className={inputMode === 'ago' ? 'on' : ''} onClick={() => setInputMode('ago')}>Years ago</button>
+            </div>
+            {shape === 'marker' ? (
+              <label className="field">
+                <span>{inputMode === 'year' ? 'Year' : 'Years ago'}</span>
+                <YearInput
+                  value={storyTime}
+                  project={project}
+                  mode={inputMode}
+                  onChange={(v) => setStoryTime(v ?? 0)}
+                  onCommit={(v) => {
+                    if (!event) return
+                    const st = v ?? 0
+                    setStoryTime(st)
+                    void updateEvent(event.id, { storyTime: st, endTime: undefined })
+                  }}
+                />
+              </label>
+            ) : (
+              <>
+                <label className="field">
+                  <span>{inputMode === 'year' ? 'From' : 'From (years ago)'}</span>
+                  <YearInput
+                    value={storyTime}
+                    project={project}
+                    mode={inputMode}
+                    onChange={(v) => setStoryTime(v ?? 0)}
+                    onCommit={(v) => {
+                      if (!event) return
+                      const st = v ?? 0
+                      setStoryTime(st)
+                      const end = endTime != null && endTime > st ? endTime : st + 1
+                      setEndTime(end)
+                      void updateEvent(event.id, { storyTime: st, endTime: end })
+                    }}
+                  />
+                </label>
+                <label className="field">
+                  <span>{inputMode === 'year' ? 'Until' : 'Until (years ago)'}</span>
+                  <YearInput
+                    value={endTime}
+                    project={project}
+                    mode={inputMode}
+                    onChange={(v) => setEndTime(v)}
+                    onCommit={(v) => {
+                      if (!event) return
+                      setEndTime(v)
+                      if (v == null || v <= storyTime) return
+                      void updateEvent(event.id, { endTime: v })
+                    }}
+                  />
+                </label>
+              </>
+            )}
+            <label className="tl-approx">
+              <input
+                type="checkbox"
+                checked={approximate}
+                onChange={(e) => {
+                  setApproximate(e.target.checked)
+                  if (event) updateEvent(event.id, { approximate: e.target.checked })
+                }}
+              />
+              Approximate
+            </label>
+          </div>
+          {rangeError && <p className="tl-range-error" role="alert">{rangeError}</p>}
+          {shape === 'block' && duration != null && !rangeError && (
+            <p className="tl-duration">{duration === 1 ? '1 year' : `${duration} years`}</p>
+          )}
+          <p className="tl-preview">{preview}</p>
         </div>
-        {rangeError && <p className="tl-range-error" role="alert">{rangeError}</p>}
-        {duration != null && !rangeError && (
-          <p className="tl-duration">{duration === 1 ? '1 year' : `${duration} years`}</p>
-        )}
-        <p className="tl-preview">{preview}</p>
 
         <label className="field">
           <span>Notes</span>

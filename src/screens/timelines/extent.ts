@@ -1,6 +1,10 @@
-export const CARD_MAX_W = 160
-export const CARD_PAD_X = CARD_MAX_W + 16
-export const CARD_H = 52
+export const LABEL_MAX_W = 140
+export const CARD_MAX_W = LABEL_MAX_W
+export const CARD_PAD_X = LABEL_MAX_W + 24
+export const CARD_H = 44
+export const BLOCK_H = 40
+export const BLOCK_MIN_W = 6
+export const MARKER_HIT = 6
 export const LANE_PAD_Y = 16
 export const LANE_MIN_H = 90
 export const LANE_GUTTER = 120
@@ -75,22 +79,39 @@ export function computeTimeExtent(
   }
 }
 
-export function estimateCardWidth(title: string) {
-  const approx = 24 + title.length * 7.2
-  return Math.min(CARD_MAX_W, Math.max(64, approx))
+export function estimateLabelWidth(title: string) {
+  const approx = 8 + title.length * 7.2
+  return Math.min(LABEL_MAX_W, Math.max(40, approx))
 }
 
-/** Occupied [left, right] interval for packing (bars + cards). */
+export function estimateCardWidth(title: string) {
+  return estimateLabelWidth(title)
+}
+
+/** Occupied [left, right] for packing: marker pin+label or block bar (+ outside label). */
 export function eventOccupancy(
   xStart: number,
   xEnd: number | undefined,
-  cardWidth: number,
-): { left: number; right: number } {
+  title: string,
+): { left: number; right: number; kind: 'marker' | 'block'; titleOutside: boolean } {
+  const labelW = estimateLabelWidth(title)
   if (xEnd == null || xEnd <= xStart) {
-    const half = cardWidth / 2
-    return { left: xStart - half, right: xStart + half }
+    return {
+      left: xStart - MARKER_HIT,
+      right: xStart + labelW,
+      kind: 'marker',
+      titleOutside: true,
+    }
   }
-  return { left: xStart, right: Math.max(xEnd, xStart + cardWidth) }
+  const xRight = Math.max(xEnd, xStart + BLOCK_MIN_W)
+  const barW = xRight - xStart
+  const titleOutside = barW < labelW
+  return {
+    left: xStart,
+    right: titleOutside ? Math.max(xRight, xStart + labelW) : xRight,
+    kind: 'block',
+    titleOutside,
+  }
 }
 
 /** Greedy row packing for non-overlapping intervals. */
