@@ -1,7 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type {
   ArchivistAlert, Board, Chapter, Character, CoverColor, Entity, FamilyTree,
-  ID, Project, Reference, Relation, StoryEvent, Timeline,
+  ID, Project, Reference, Relation, StoryEvent, Timeline, Timetable,
 } from './schema'
 
 export const db = new Dexie('fabula') as Dexie & {
@@ -11,6 +11,7 @@ export const db = new Dexie('fabula') as Dexie & {
   characters: EntityTable<Character, 'id'>
   relations: EntityTable<Relation, 'id'>
   trees: EntityTable<FamilyTree, 'id'>
+  timetables: EntityTable<Timetable, 'id'>
   entities: EntityTable<Entity, 'id'>
   boards: EntityTable<Board, 'id'>
   references: EntityTable<Reference, 'id'>
@@ -27,6 +28,21 @@ db.version(1).stores({
   characters: `${scoped}, name`,
   relations: `${scoped}, fromId, toId`,
   trees: scoped,
+  entities: `${scoped}, kind`,
+  boards: scoped,
+  references: scoped,
+  chapters: `${scoped}, order`,
+  alerts: `${scoped}, status`,
+})
+
+db.version(2).stores({
+  projects: 'id, updatedAt',
+  timelines: scoped,
+  events: `${scoped}, timelineId, storyTime`,
+  characters: `${scoped}, name`,
+  relations: `${scoped}, fromId, toId`,
+  trees: scoped,
+  timetables: scoped,
   entities: `${scoped}, kind`,
   boards: scoped,
   references: scoped,
@@ -85,10 +101,13 @@ export async function projectCounts(projectId: ID) {
     .toArray()
   const characters = liveChars.filter((c) => !c.placeholder).length
   const placeholders = liveChars.filter((c) => !!c.placeholder).length
-  const [timelines, events, trees, boards, references, chapters, alerts] = await Promise.all([
-    count(db.timelines), count(db.events), count(db.trees),
+  const [timelines, events, trees, timetables, boards, references, chapters, alerts] = await Promise.all([
+    count(db.timelines), count(db.events), count(db.trees), count(db.timetables),
     count(db.boards), count(db.references), count(db.chapters),
     db.alerts.where('projectId').equals(projectId).filter((a) => a.status === 'open' && !a.deletedAt).count(),
   ])
-  return { timelines, events, characters, placeholders, trees, boards, references, chapters, alerts }
+  return {
+    timelines, events, characters, placeholders, trees, timetables,
+    boards, references, chapters, alerts,
+  }
 }

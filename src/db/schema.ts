@@ -95,6 +95,35 @@ export interface FamilyTree extends Scoped {
   rootIds: ID[]
 }
 
+export type TimetableSlot = {
+  id: ID
+  label: string
+  start?: string
+  end?: string
+}
+
+export type TimetableCell = {
+  id: ID
+  day: number
+  slotId: ID
+  /** Consecutive slots this entry covers (default 1). */
+  span?: number
+  title: string
+  note?: string
+  color?: string
+  characterIds: ID[]
+  locationIds: ID[]
+}
+
+export interface Timetable extends Scoped {
+  name: string
+  days: string[]
+  slots: TimetableSlot[]
+  cells: TimetableCell[]
+  /** Optional link to a timeline event/block this schedule belongs to. */
+  eventId?: ID
+}
+
 export type EntityKind = 'character' | 'event' | 'location' | 'faction' | 'item' | 'note' | 'reference'
 
 /** Generic world entity for things without a dedicated table (locations, factions, items, notes). */

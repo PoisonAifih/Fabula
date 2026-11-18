@@ -6,6 +6,7 @@ import YearInput from '../components/YearInput'
 import CharactersScreen from './characters/CharactersScreen'
 import TreesScreen from './trees/TreesScreen'
 import TimelinesScreen from './timelines/TimelinesScreen'
+import TimetablesScreen from './timetables/TimetablesScreen'
 import { useTheme } from '../theme/useTheme'
 import './ProjectShell.css'
 
@@ -14,6 +15,7 @@ const TABS = [
   { id: 'characters', label: 'Characters', glyph: '☉', phase: 1 },
   { id: 'trees', label: 'Family Trees', glyph: '⚘', phase: 1 },
   { id: 'timelines', label: 'Timelines', glyph: '⧗', phase: 2 },
+  { id: 'timetables', label: 'Timetables', glyph: '▦', phase: 2 },
   { id: 'map', label: 'Universe Map', glyph: '✧', phase: 3 },
   { id: 'references', label: 'References', glyph: '✉', phase: 4 },
   { id: 'manuscript', label: 'Manuscript', glyph: '✎', phase: 4 },
@@ -47,7 +49,7 @@ export default function ProjectShell() {
               key={t.id}
               to={`/p/${projectId}/${t.id}`}
               className={() => `bookmark ${current.id === t.id ? 'on' : ''}`}
-              end={t.id !== 'characters' && t.id !== 'trees' && t.id !== 'timelines'}
+              end={t.id !== 'characters' && t.id !== 'trees' && t.id !== 'timelines' && t.id !== 'timetables'}
             >
               <span className="bookmark-glyph" aria-hidden>{t.glyph}</span>
               <span className="bookmark-label">{t.label}</span>
@@ -69,6 +71,8 @@ export default function ProjectShell() {
           <TreesScreen project={project} />
         ) : current.id === 'timelines' ? (
           <TimelinesScreen project={project} />
+        ) : current.id === 'timetables' ? (
+          <TimetablesScreen project={project} />
         ) : (
           <ComingSoon label={current.label} phase={current.phase} />
         )}
@@ -83,6 +87,7 @@ function Overview({ project }: { project: Project }) {
     ['Family trees', counts?.trees],
     ['Timelines', counts?.timelines],
     ['Events', counts?.events],
+    ['Timetables', counts?.timetables],
     ['Map boards', counts?.boards],
     ['References', counts?.references],
     ['Chapters', counts?.chapters],

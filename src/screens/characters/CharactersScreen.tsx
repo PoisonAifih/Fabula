@@ -7,6 +7,7 @@ import {
 } from '../../db/characters'
 import { db } from '../../db/db'
 import { listEventsForCharacter } from '../../db/timelines'
+import { listTimetableEntriesForCharacter } from '../../db/timetables'
 import type { Character, ID, Project, Relation, RelationType } from '../../db/schema'
 import { checkSiblingOrder, isPlaceholder } from '../../lib/checks'
 import { fileToPortraitDataUrl, monogram } from '../../lib/portrait'
@@ -495,6 +496,11 @@ function Dossier({ character: c, project, characters, onDeleted }: {
         <h2 className="section-label"><em>06</em> Appears in</h2>
         <AppearsIn character={c} project={project} />
       </section>
+
+      <section>
+        <h2 className="section-label"><em>07</em> Timetable</h2>
+        <TimetableHits character={c} project={project} />
+      </section>
     </div>
   )
 }
@@ -525,6 +531,31 @@ function AppearsIn({ character, project }: { character: Character; project: Proj
           </li>
         )
       })}
+    </ul>
+  )
+}
+
+function TimetableHits({ character, project }: { character: Character; project: Project }) {
+  const hits = useLiveQuery(
+    () => listTimetableEntriesForCharacter(project.id, character.id),
+    [project.id, character.id],
+    [],
+  )
+  if (hits.length === 0) {
+    return <p className="hand empty-hint">Not on any timetable yet.</p>
+  }
+  return (
+    <ul className="appears-list">
+      {hits.map((h) => (
+        <li key={`${h.timetableId}-${h.cellId}`}>
+          <Link to={`/p/${project.id}/timetables/${h.timetableId}`} className="appears-link">
+            <span className="appears-title">{h.title}</span>
+            <span className="appears-meta">
+              {h.timetableName} · {h.day} · {h.slotLabel}
+            </span>
+          </Link>
+        </li>
+      ))}
     </ul>
   )
 }

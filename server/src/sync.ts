@@ -8,6 +8,7 @@ export const SYNC_TABLES = [
   'characters',
   'relations',
   'trees',
+  'timetables',
   'entities',
   'boards',
   'references',
