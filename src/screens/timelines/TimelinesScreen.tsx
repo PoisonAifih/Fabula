@@ -130,35 +130,50 @@ export default function TimelinesScreen({ project }: { project: Project }) {
     setFitKey((k) => k + 1)
   }
 
-  const timelinesPath = (event?: ID | null) => {
+  const focusKey = focusValid && focusId ? focusId : 'root'
+
+  const timelinesPath = (event?: ID | null, inId: ID | null | undefined = focusValid ? focusId : undefined) => {
     const base = event
       ? `/p/${project.id}/timelines/${event}`
       : `/p/${project.id}/timelines`
-    const q = focusValid && focusId ? `?in=${focusId}` : ''
+    const q = inId ? `?in=${inId}` : ''
     return `${base}${q}`
   }
 
-  const enterBlock = (id: ID) => {
+  const goToFocus = useCallback((inId: ID | undefined) => {
     setDraft(null)
-    navigate(`/p/${project.id}/timelines?in=${id}`)
+    setForceNow(false)
+    setForceAnchor(false)
+    setPxPerYear(24)
+    setFitKey((k) => k + 1)
+    if (inId) navigate(`/p/${project.id}/timelines?in=${inId}`)
+    else navigate(`/p/${project.id}/timelines`)
+  }, [navigate, project.id])
+
+  const enterBlock = (id: ID) => {
+    goToFocus(id)
   }
 
   const exitFocus = useCallback(() => {
     if (!focusValid || !focusBlock) return
     const up = focusBlock.parentId
-    setDraft(null)
-    if (up && evById.get(up) && isBlockEvent(evById.get(up)!)) {
-      navigate(`/p/${project.id}/timelines?in=${up}`)
-    } else {
-      navigate(`/p/${project.id}/timelines`)
-    }
-  }, [focusValid, focusBlock, evById, navigate, project.id])
+    if (up && evById.get(up) && isBlockEvent(evById.get(up)!)) goToFocus(up)
+    else goToFocus(undefined)
+  }, [focusValid, focusBlock, evById, goToFocus])
 
   useEffect(() => {
     if (!focusId) return
     if (focusValid) return
     navigate(`/p/${project.id}/timelines`, { replace: true })
   }, [focusId, focusValid, navigate, project.id])
+
+  // Browser Back / any focus-level change: drop deep zoom so the remounted strip can fit.
+  useEffect(() => {
+    setDraft(null)
+    setForceNow(false)
+    setForceAnchor(false)
+    setPxPerYear(24)
+  }, [focusKey])
 
   useEffect(() => {
     if (!focusValid) return
@@ -319,7 +334,10 @@ export default function TimelinesScreen({ project }: { project: Project }) {
 
         {focusValid ? (
           <nav className="tl-crumbs" aria-label="Nested timeline">
-            <button type="button" className="tl-crumb" onClick={() => navigate(`/p/${project.id}/timelines`)}>
+            <button type="button" className="btn tl-back" onClick={exitFocus}>
+              ← Back
+            </button>
+            <button type="button" className="tl-crumb" onClick={() => goToFocus(undefined)}>
               All timelines
             </button>
             {crumbs.map((c, i) => {
@@ -338,7 +356,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
                     <button
                       type="button"
                       className="tl-crumb"
-                      onClick={() => enterBlock(c.id)}
+                      onClick={() => goToFocus(c.id)}
                     >
                       {label}
                     </button>
@@ -420,6 +438,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
             </div>
           ) : view === 'strip' ? (
             <StripView
+              key={focusKey}
               project={project}
               timelines={focusLane ? [focusLane] : visible}
               events={laneEvents}
@@ -602,10 +621,6 @@ function StripView({
   }, [ctlRef, zoomAt])
 
   useEffect(() => {
-    userZoomed.current = false
-  }, [focusParent?.id])
-
-  useEffect(() => {
     const el = scroller.current
     if (!el) return
     const sync = () => {
@@ -635,11 +650,23 @@ function StripView({
     return () => el.removeEventListener('wheel', onWheel)
   }, [zoomAt])
 
+  // Remount + focus change: always fit once layout is ready.
   useEffect(() => {
-    if (userZoomed.current) return
-    const t = window.setTimeout(() => { fitRef.current() }, 80)
-    return () => window.clearTimeout(t)
-  }, [min, max, project.calendarYear, project.presentTime, focusParent?.id])
+    userZoomed.current = false
+    let cancelled = false
+    const run = () => {
+      if (cancelled) return
+      if (fitRef.current()) return
+      window.requestAnimationFrame(run)
+    }
+    const t = window.setTimeout(() => {
+      window.requestAnimationFrame(run)
+    }, 0)
+    return () => {
+      cancelled = true
+      window.clearTimeout(t)
+    }
+  }, [min, max, focusParent?.id])
 
   useEffect(() => {
     if (fitKey === 0) return
