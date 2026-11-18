@@ -9,12 +9,14 @@ type TimeProject = Pick<Project, 'presentTime' | 'calendarYear' | 'eraLabel' | '
 
 /** Continuity warnings for a story event vs linked characters. */
 export function checkEvent(
-  event: Pick<StoryEvent, 'storyTime' | 'approximate' | 'characterIds'>,
+  event: Pick<StoryEvent, 'storyTime' | 'endTime' | 'approximate' | 'characterIds'>,
   charactersById: Map<ID, Character>,
   project: TimeProject = { presentTime: 0 },
 ): string[] {
   const tol = event.approximate ? 1 : 0
   const warnings: string[] = []
+  const start = event.storyTime
+  const end = event.endTime != null && event.endTime > start ? event.endTime : undefined
 
   for (const id of event.characterIds) {
     const c = charactersById.get(id)
@@ -22,15 +24,22 @@ export function checkEvent(
     // Skip placeholders unless they have the relevant years set.
     if (isPlaceholder(c) && c.birthTime == null && c.deathTime == null) continue
 
-    if (c.birthTime != null && c.birthTime - tol > event.storyTime) {
+    if (c.birthTime != null && c.birthTime - tol > start) {
       warnings.push(
         `${c.name} isn't born yet (born ${formatStoryTime(c.birthTime, project, 'year')})`,
       )
     }
-    if (c.deathTime != null && c.deathTime + tol < event.storyTime) {
+    if (c.deathTime != null && c.deathTime + tol < start) {
       warnings.push(
         `${c.name} has already died (died ${formatStoryTime(c.deathTime, project, 'year')})`,
       )
+    } else if (
+      end != null
+      && c.deathTime != null
+      && c.deathTime >= start - tol
+      && c.deathTime <= end + tol
+    ) {
+      warnings.push(`${c.name} dies during this period`)
     }
   }
 

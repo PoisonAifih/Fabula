@@ -12,7 +12,7 @@ import { checkSiblingOrder, isPlaceholder } from '../../lib/checks'
 import { fileToPortraitDataUrl, monogram } from '../../lib/portrait'
 import { ordinalLabel, relatedSiblingGroup, sortSiblings } from '../../lib/siblings'
 import { hasParentPath } from '../trees/layout'
-import { formatStoryTime, fromDisplayYear, toDisplayYear } from '../../lib/time'
+import { formatStoryRange, fromDisplayYear, toDisplayYear } from '../../lib/time'
 import './characters.css'
 
 type BondKind =
@@ -524,7 +524,7 @@ function AppearsIn({ character, project }: { character: Character; project: Proj
             <Link to={`/p/${project.id}/timelines/${ev.id}`} className="appears-link">
               <span className="appears-title">{ev.title}</span>
               <span className="appears-meta">
-                {formatStoryTime(ev.storyTime, project, 'year', ev.approximate)}{age}
+                {formatStoryRange(ev.storyTime, ev.endTime, project, 'year', ev.approximate)}{age}
               </span>
             </Link>
           </li>

@@ -68,6 +68,7 @@ export async function createEvent(input: {
   timelineId: ID
   title?: string
   storyTime: number
+  endTime?: number
   approximate?: boolean
   notes?: string
   characterIds?: ID[]
@@ -80,6 +81,7 @@ export async function createEvent(input: {
     timelineId: input.timelineId,
     title: (input.title ?? 'Untitled').trim() || 'Untitled',
     storyTime: input.storyTime,
+    endTime: input.endTime,
     approximate: input.approximate ?? false,
     notes: input.notes ?? '',
     characterIds: input.characterIds ?? [],
@@ -91,11 +93,24 @@ export async function createEvent(input: {
   return event
 }
 
-export function updateEvent(
+export async function updateEvent(
   id: ID,
   changes: Partial<Omit<StoryEvent, 'id' | 'projectId' | 'createdAt'>>,
 ) {
-  return db.events.update(id, { ...changes, updatedAt: now() })
+  const t = now()
+  const unset: (keyof StoryEvent)[] = []
+  const patch: Partial<StoryEvent> = { updatedAt: t }
+  for (const key of Object.keys(changes) as (keyof typeof changes)[]) {
+    const v = changes[key]
+    if (v === undefined) unset.push(key as keyof StoryEvent)
+    else (patch as Record<string, unknown>)[key as string] = v
+  }
+  await db.events.update(id, patch)
+  if (unset.length) {
+    await db.events.where('id').equals(id).modify((row) => {
+      for (const k of unset) delete (row as unknown as Record<string, unknown>)[k]
+    })
+  }
 }
 
 export function deleteEvent(id: ID) {

@@ -80,20 +80,30 @@ export function estimateCardWidth(title: string) {
   return Math.min(CARD_MAX_W, Math.max(64, approx))
 }
 
-/** Greedy row packing for overlapping cards (centered on x, variable widths). */
+/** Occupied [left, right] interval for packing (bars + cards). */
+export function eventOccupancy(
+  xStart: number,
+  xEnd: number | undefined,
+  cardWidth: number,
+): { left: number; right: number } {
+  if (xEnd == null || xEnd <= xStart) {
+    const half = cardWidth / 2
+    return { left: xStart - half, right: xStart + half }
+  }
+  return { left: xStart, right: Math.max(xEnd, xStart + cardWidth) }
+}
+
+/** Greedy row packing for non-overlapping intervals. */
 export function packLaneRows(
-  items: { x: number; width: number }[],
+  items: { left: number; right: number }[],
 ): { rows: number; rowOf: number[] } {
   const rowEnds: number[] = []
   const rowOf = new Array<number>(items.length)
   const order = items
     .map((it, i) => ({ ...it, i }))
-    .sort((a, b) => a.x - b.x || a.i - b.i)
+    .sort((a, b) => a.left - b.left || a.i - b.i)
 
-  for (const { x, width, i } of order) {
-    const half = width / 2
-    const left = x - half
-    const right = x + half
+  for (const { left, right, i } of order) {
     let row = 0
     while (row < rowEnds.length && left < rowEnds[row] - 1e-9) row++
     if (row === rowEnds.length) rowEnds.push(right)

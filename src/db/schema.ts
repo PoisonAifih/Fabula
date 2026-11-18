@@ -41,8 +41,10 @@ export interface Timeline extends Scoped {
 export interface StoryEvent extends Scoped {
   timelineId: ID
   title: string
-  /** Years relative to the project anchor (can be fractional / negative). */
+  /** Years relative to the project anchor (can be fractional / negative). Start of the event. */
   storyTime: number
+  /** End on the same scale. Undefined = a single point in time. Must be > storyTime. */
+  endTime?: number
   approximate: boolean
   notes: string
   characterIds: ID[]

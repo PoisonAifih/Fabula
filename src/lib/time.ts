@@ -39,6 +39,65 @@ function formatCalendarYear(display: number, project: CalendarProject): string {
   return project.eraLabel ? `${body} ${project.eraLabel}` : body
 }
 
+function formatYearBody(t: number, project: CalendarProject): string {
+  if (project.calendarYear != null && Number.isFinite(project.calendarYear)) {
+    return formatCalendarYear(toDisplayYear(t, project), project)
+  }
+  return `Year ${fmtNum(t)}`
+}
+
+function formatYearRangeBodies(start: number, end: number, project: CalendarProject): string {
+  if (project.calendarYear == null || !Number.isFinite(project.calendarYear)) {
+    return `Year ${fmtNum(start)} – Year ${fmtNum(end)}`
+  }
+  const a = toDisplayYear(start, project)
+  const b = toDisplayYear(end, project)
+  const before = project.eraBeforeLabel
+  const aBC = !!(before && a <= 0)
+  const bBC = !!(before && b <= 0)
+  if (aBC && bBC) {
+    return `${fmtNum(1 - a)} – ${fmtNum(1 - b)} ${before}`
+  }
+  if (!aBC && !bBC) {
+    const body = `${fmtNum(a)} – ${fmtNum(b)}`
+    return project.eraLabel ? `${body} ${project.eraLabel}` : body
+  }
+  return `${formatCalendarYear(a, project)} – ${formatCalendarYear(b, project)}`
+}
+
+function agoPart(t: number, project: CalendarProject): string {
+  const delta = project.presentTime - t
+  if (Math.abs(delta) < 1e-9) return 'now'
+  const unit = Math.abs(delta) === 1 ? 'year' : 'years'
+  if (delta > 0) return `${fmtNum(delta)} ${unit} ago`
+  return `in ${fmtNum(-delta)} ${unit}`
+}
+
+function formatAgoRange(start: number, end: number, project: CalendarProject): string {
+  const d1 = project.presentTime - start
+  const d2 = project.presentTime - end
+  const z1 = Math.abs(d1) < 1e-9
+  const z2 = Math.abs(d2) < 1e-9
+
+  if (z1 && z2) return 'now'
+  if (z2 && d1 > 0) {
+    const unit = d1 === 1 ? 'year' : 'years'
+    return `${fmtNum(d1)} ${unit} ago – now`
+  }
+  if (z1 && d2 < 0) {
+    const unit = -d2 === 1 ? 'year' : 'years'
+    return `now – in ${fmtNum(-d2)} ${unit}`
+  }
+  if (d1 > 0 && d2 > 0) {
+    const unit = 'years'
+    return `${fmtNum(d1)} – ${fmtNum(d2)} ${unit} ago`
+  }
+  if (d1 < 0 && d2 < 0) {
+    return `in ${fmtNum(-d1)} – ${fmtNum(-d2)} years`
+  }
+  return `${agoPart(start, project)} – ${agoPart(end, project)}`
+}
+
 /** Format a storyTime for display. */
 export function formatStoryTime(
   t: number,
@@ -47,18 +106,24 @@ export function formatStoryTime(
   approximate = false,
 ): string {
   const prefix = approximate ? '~ ' : ''
-  if (mode === 'year') {
-    if (project.calendarYear != null && Number.isFinite(project.calendarYear)) {
-      return `${prefix}${formatCalendarYear(toDisplayYear(t, project), project)}`
-    }
-    return `${prefix}Year ${fmtNum(t)}`
-  }
+  if (mode === 'year') return `${prefix}${formatYearBody(t, project)}`
+  return `${prefix}${agoPart(t, project)}`
+}
 
-  const delta = project.presentTime - t
-  if (Math.abs(delta) < 1e-9) return `${prefix}now`
-  const unit = Math.abs(delta) === 1 ? 'year' : 'years'
-  if (delta > 0) return `${prefix}${fmtNum(delta)} ${unit} ago`
-  return `${prefix}in ${fmtNum(-delta)} ${unit}`
+/** Format a start–end range; falls back to a single time when end is missing. */
+export function formatStoryRange(
+  start: number,
+  end: number | undefined | null,
+  project: CalendarProject,
+  mode: TimeMode,
+  approximate = false,
+): string {
+  if (end == null || !Number.isFinite(end) || Math.abs(end - start) < 1e-9) {
+    return formatStoryTime(start, project, mode, approximate)
+  }
+  const prefix = approximate ? '~ ' : ''
+  if (mode === 'year') return `${prefix}${formatYearRangeBodies(start, end, project)}`
+  return `${prefix}${formatAgoRange(start, end, project)}`
 }
 
 /**
