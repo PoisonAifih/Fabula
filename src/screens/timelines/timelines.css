@@ -369,8 +369,10 @@
   position: absolute;
   z-index: 1;
   min-height: 40px;
+  overflow: visible;
 }
 .strip-event-wrap.is-marker { min-height: 44px; }
+.strip-event-wrap.title-out { z-index: 2; }
 .strip-pin {
   position: relative;
   display: flex;
@@ -446,6 +448,7 @@
   cursor: pointer;
   background: transparent;
   color: var(--paper-ink);
+  overflow: visible;
 }
 .strip-block-fill {
   display: block;
@@ -472,12 +475,50 @@
   position: absolute;
   left: 100%;
   top: 0;
-  margin-left: 6px;
   max-width: 140px;
   display: grid;
   gap: 1px;
   text-align: left;
   pointer-events: none;
+  z-index: 2;
+}
+.strip-event-wrap.is-nested .strip-pin-label strong,
+.strip-event-wrap.is-nested .strip-block-inner strong,
+.strip-event-wrap.is-nested .strip-block-out strong {
+  font-size: 0.74rem;
+}
+.strip-event-wrap.is-nested .strip-pin-label em,
+.strip-event-wrap.is-nested .strip-block-inner em,
+.strip-event-wrap.is-nested .strip-block-out em {
+  font-size: 0.63rem;
+}
+.strip-event-wrap.nest-d1 .strip-block-fill {
+  background: color-mix(in srgb, var(--lane-color, var(--accent)) 22%, transparent);
+}
+.strip-event-wrap.nest-d2 .strip-block-fill {
+  background: color-mix(in srgb, var(--lane-color, var(--accent)) 16%, transparent);
+}
+.strip-event-wrap.nest-d3 .strip-block-fill,
+.strip-event-wrap.nest-d4 .strip-block-fill {
+  background: color-mix(in srgb, var(--lane-color, var(--accent)) 12%, transparent);
+}
+.strip-event-wrap.is-out-of-parent .strip-block-fill {
+  border-left-style: dashed;
+  border-right-style: dashed;
+  outline: 1px dashed color-mix(in srgb, var(--lane-color, var(--accent)) 55%, transparent);
+  outline-offset: 1px;
+}
+.strip-event-wrap.is-out-of-parent .strip-pin-head {
+  outline: 1px dashed color-mix(in srgb, var(--lane-color, var(--accent)) 55%, transparent);
+  outline-offset: 2px;
+}
+.strip-nest-link {
+  position: absolute;
+  width: 1px;
+  margin-left: 0;
+  background: color-mix(in srgb, var(--lane-color, var(--accent)) 45%, transparent);
+  pointer-events: none;
+  z-index: 0;
 }
 .strip-event-wrap.on .strip-block-fill,
 .strip-block:focus-visible .strip-block-fill {

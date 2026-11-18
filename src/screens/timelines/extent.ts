@@ -148,6 +148,48 @@ export function packLaneRows(
   return { rows: Math.max(rowEnds.length, 1), rowOf }
 }
 
+/** Pack parents before children; each child sits on a row below its parent. */
+export function packLaneRowsNested(
+  items: { left: number; right: number; parentIndex: number | null }[],
+): { rows: number; rowOf: number[] } {
+  const n = items.length
+  const rowOf = new Array<number>(n).fill(0)
+  const placed = new Array<boolean>(n).fill(false)
+  const rowEnds: number[] = []
+  let left = n
+
+  while (left > 0) {
+    const ready: number[] = []
+    for (let i = 0; i < n; i++) {
+      if (placed[i]) continue
+      const p = items[i].parentIndex
+      if (p != null && p >= 0 && p < n && !placed[p]) continue
+      ready.push(i)
+    }
+    if (ready.length === 0) {
+      for (let i = 0; i < n; i++) if (!placed[i]) ready.push(i)
+    }
+    ready.sort((a, b) => items[a].left - items[b].left || a - b)
+    for (const i of ready) {
+      const { left: L, right: R, parentIndex } = items[i]
+      let minRow = 0
+      if (parentIndex != null && parentIndex >= 0 && parentIndex < n && placed[parentIndex]) {
+        minRow = rowOf[parentIndex] + 1
+      }
+      let row = minRow
+      while (row < rowEnds.length && L < rowEnds[row] - 1e-9) row++
+      while (rowEnds.length < row) rowEnds.push(Number.NEGATIVE_INFINITY)
+      if (row === rowEnds.length) rowEnds.push(R)
+      else rowEnds[row] = Math.max(rowEnds[row], R)
+      rowOf[i] = row
+      placed[i] = true
+      left--
+    }
+  }
+
+  return { rows: Math.max(rowEnds.length, 1), rowOf }
+}
+
 export function laneHeight(rows: number) {
   return Math.max(LANE_MIN_H, rows * CARD_H + LANE_PAD_Y)
 }

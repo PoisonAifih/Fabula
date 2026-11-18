@@ -16,13 +16,14 @@ import {
   formatStoryRange, formatStoryTime, storyTimeYear, stripRangeEnd, type TimeMode,
 } from '../../lib/time'
 import {
-  BLOCK_MIN_W, CARD_H, CARD_PAD_X, LANE_GUTTER, TRACK_INSET, computeTimeExtent,
-  eventOccupancy, laneHeight, packLaneRows,
+  BLOCK_H, BLOCK_MIN_W, CARD_H, CARD_PAD_X, LANE_GUTTER, TRACK_INSET, computeTimeExtent,
+  eventOccupancy, laneHeight, packLaneRows, packLaneRowsNested,
 } from './extent'
 import { buildRuler, stickyContextLabel } from './ruler'
 import './timelines.css'
 
 const DISPLAY_KEY = 'fabula.timeDisplay'
+const NESTED_KEY = 'fabula.showNested'
 const PAGE_SIZE = 6
 const PX_FLOOR_CAP = 4
 const PX_MAX = 365 * 120
@@ -39,6 +40,38 @@ function loadDisplayMode(): TimeMode {
 
 function saveDisplayMode(mode: TimeMode) {
   try { localStorage.setItem(DISPLAY_KEY, mode) } catch { /* ignore */ }
+}
+
+function loadShowNested(): boolean {
+  try {
+    const v = localStorage.getItem(NESTED_KEY)
+    if (v === '0' || v === 'false') return false
+    if (v === '1' || v === 'true') return true
+  } catch { /* ignore */ }
+  return true
+}
+
+function saveShowNested(on: boolean) {
+  try { localStorage.setItem(NESTED_KEY, on ? '1' : '0') } catch { /* ignore */ }
+}
+
+function nestDepthOf(
+  ev: StoryEvent,
+  byId: Map<ID, StoryEvent>,
+  stopAt?: ID,
+): number {
+  let d = 0
+  let cur = ev.parentId
+  const seen = new Set<ID>()
+  while (cur && !seen.has(cur)) {
+    if (stopAt && cur === stopAt) break
+    seen.add(cur)
+    const p = byId.get(cur)
+    if (!p) break
+    d++
+    cur = p.parentId
+  }
+  return d
 }
 
 function stableRot(id: string) {
@@ -85,6 +118,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
   }, [eventId])
 
   const [display, setDisplay] = useState<TimeMode>(loadDisplayMode)
+  const [showNested, setShowNested] = useState(loadShowNested)
   const [view, setView] = useState<'strip' | 'binder'>('strip')
   const [hidden, setHidden] = useState<Set<ID>>(new Set())
   const [draft, setDraft] = useState<{
@@ -107,9 +141,15 @@ export default function TimelinesScreen({ project }: { project: Project }) {
 
   const visible = timelines.filter((t) => !hidden.has(t.id))
   const laneEvents = useMemo(() => {
-    if (focusValid && focusBlock) return directChildrenOf(focusBlock.id, events)
+    if (focusValid && focusBlock) {
+      if (!showNested) return directChildrenOf(focusBlock.id, events)
+      const ids = descendantIdsOf(focusBlock.id, events)
+      return events.filter((e) => ids.has(e.id))
+    }
+    const pool = events.filter((e) => !hidden.has(e.timelineId))
+    if (showNested) return pool
     return topLevelEvents(events).filter((e) => !hidden.has(e.timelineId))
-  }, [events, focusValid, focusBlock, hidden])
+  }, [events, focusValid, focusBlock, hidden, showNested])
 
   const crumbs = useMemo(() => {
     if (!focusValid || !focusBlock) return [] as StoryEvent[]
@@ -205,6 +245,11 @@ export default function TimelinesScreen({ project }: { project: Project }) {
   const setMode = (mode: TimeMode) => {
     setDisplay(mode)
     saveDisplayMode(mode)
+  }
+
+  const setNested = (on: boolean) => {
+    setShowNested(on)
+    saveShowNested(on)
   }
 
   const openEvent = (id: ID) => {
@@ -320,6 +365,11 @@ export default function TimelinesScreen({ project }: { project: Project }) {
             <div className="tl-seg">
               <button type="button" className={view === 'strip' ? 'on' : ''} onClick={() => setView('strip')}>Strip</button>
               <button type="button" className={view === 'binder' ? 'on' : ''} onClick={() => setView('binder')}>Binder</button>
+            </div>
+            <span className="tl-toggle-label">Nested</span>
+            <div className="tl-seg">
+              <button type="button" className={showNested ? 'on' : ''} onClick={() => setNested(true)}>Show</button>
+              <button type="button" className={!showNested ? 'on' : ''} onClick={() => setNested(false)}>Hide</button>
             </div>
           </div>
           {view === 'strip' && timelines.length > 0 && (
@@ -444,6 +494,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
               events={laneEvents}
               allEvents={events}
               focusParent={focusValid ? focusBlock : undefined}
+              showNested={showNested}
               charactersById={byId}
               display={display}
               pxPerYear={pxPerYear}
@@ -495,7 +546,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
 }
 
 function StripView({
-  project, timelines, events, allEvents, focusParent, charactersById, display, pxPerYear, setPxPerYear, fitKey,
+  project, timelines, events, allEvents, focusParent, showNested, charactersById, display, pxPerYear, setPxPerYear, fitKey,
   ctlRef, forceNow, forceAnchor, onForceNow, onForceAnchor, selectedId, onSelect, onDeselect, onEnterBlock,
 }: {
   project: Project
@@ -503,6 +554,7 @@ function StripView({
   events: StoryEvent[]
   allEvents: StoryEvent[]
   focusParent?: StoryEvent
+  showNested: boolean
   charactersById: Map<ID, Character>
   display: TimeMode
   pxPerYear: number
@@ -791,15 +843,21 @@ function StripView({
             <div className="strip-lanes">
               {timelines.map((tl) => {
                 const laneEvents = events.filter((e) => e.timelineId === tl.id)
+                const idToIndex = new Map(laneEvents.map((e, i) => [e.id, i]))
                 const occ = laneEvents.map((e) => {
                   const x0 = xOf(e.storyTime)
                   const x1 = e.endTime != null
                     ? xOf(stripRangeEnd(e.endTime, { month: e.endMonth, day: e.endDay }))
                     : undefined
-                  return eventOccupancy(x0, x1, e.title)
+                  const slot = eventOccupancy(x0, x1, e.title)
+                  const parentIndex = e.parentId != null && idToIndex.has(e.parentId)
+                    ? idToIndex.get(e.parentId)!
+                    : null
+                  return { ...slot, parentIndex }
                 })
-                const packed = packLaneRows(occ)
+                const packed = showNested ? packLaneRowsNested(occ) : packLaneRows(occ)
                 const height = laneHeight(packed.rows)
+                const allById = new Map(allEvents.map((e) => [e.id, e]))
                 return (
                   <div
                     key={tl.id}
@@ -846,10 +904,33 @@ function StripView({
                           aria-hidden
                         />
                       )}
+                      {showNested && laneEvents.map((ev, i) => {
+                        if (!ev.parentId) return null
+                        const pi = idToIndex.get(ev.parentId)
+                        if (pi == null) return null
+                        const parentRow = packed.rowOf[pi] ?? 0
+                        const childRow = packed.rowOf[i] ?? 0
+                        if (childRow <= parentRow) return null
+                        const x0 = xOf(ev.storyTime)
+                        const top = 8 + parentRow * CARD_H + BLOCK_H - 4
+                        const bot = 8 + childRow * CARD_H
+                        const h = Math.max(bot - top, 0)
+                        if (h < 2) return null
+                        return (
+                          <span
+                            key={`link-${ev.id}`}
+                            className="strip-nest-link"
+                            style={{ left: x0, top, height: h }}
+                            aria-hidden
+                          />
+                        )
+                      })}
                       {laneEvents.map((ev, i) => {
+                        const parentEv = ev.parentId ? allById.get(ev.parentId) : undefined
+                        const outWarns = checkChildInParent(ev, parentEv ?? focusParent)
                         const warns = [
                           ...checkEvent(ev, charactersById, project),
-                          ...checkChildInParent(ev, focusParent),
+                          ...outWarns,
                         ]
                         const row = packed.rowOf[i] ?? 0
                         const slot = occ[i]
@@ -869,11 +950,14 @@ function StripView({
                         const top = 8 + row * CARD_H
                         const nested = descendantIdsOf(ev.id, allEvents).size
                         const kids = isBlock ? directChildrenOf(ev.id, allEvents) : []
+                        const depth = nestDepthOf(ev, allById, focusParent?.id)
+                        const nestCls = depth > 0 ? `is-nested nest-d${Math.min(depth, 4)}` : ''
+                        const outCls = outWarns.length > 0 ? 'is-out-of-parent' : ''
                         if (!isBlock) {
                           return (
                             <div
                               key={ev.id}
-                              className={`strip-event-wrap is-marker ${ev.id === selectedId ? 'on' : ''}`}
+                              className={`strip-event-wrap is-marker ${nestCls} ${outCls} ${ev.id === selectedId ? 'on' : ''}`}
                               style={{ left: x0, top }}
                             >
                               <button
@@ -898,8 +982,8 @@ function StripView({
                         return (
                           <div
                             key={ev.id}
-                            className={`strip-event-wrap is-block ${slot.titleOutside ? 'title-out' : ''} ${ev.id === selectedId ? 'on' : ''}`}
-                            style={{ left: x0, top, width: barW }}
+                            className={`strip-event-wrap is-block ${slot.titleOutside ? 'title-out' : ''} ${nestCls} ${outCls} ${ev.id === selectedId ? 'on' : ''}`}
+                            style={{ left: x0, top }}
                           >
                             <button
                               type="button"
@@ -930,12 +1014,6 @@ function StripView({
                                   </span>
                                 )}
                               </span>
-                              {slot.titleOutside && (
-                                <span className="strip-block-out">
-                                  <strong>{ev.title}</strong>
-                                  <em>{rangeText}</em>
-                                </span>
-                              )}
                               {nested > 0 && (
                                 <span
                                   className="strip-nest-badge"
@@ -961,6 +1039,12 @@ function StripView({
                                 <span className="wax-seal" title={warns.join('\n')}>{warns.length}</span>
                               )}
                             </button>
+                            {slot.titleOutside && (
+                              <span className="strip-block-out" style={{ left: barW + 6 }}>
+                                <strong>{ev.title}</strong>
+                                <em>{rangeText}</em>
+                              </span>
+                            )}
                           </div>
                         )
                       })}
