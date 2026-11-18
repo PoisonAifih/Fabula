@@ -1,8 +1,10 @@
-export const CARD_MAX_W = 140
+export const CARD_MAX_W = 160
 export const CARD_PAD_X = CARD_MAX_W + 16
 export const CARD_H = 52
 export const LANE_PAD_Y = 16
 export const LANE_MIN_H = 90
+export const LANE_GUTTER = 120
+export const TRACK_INSET = 40
 
 export type TimeExtent = {
   min: number
@@ -73,17 +75,23 @@ export function computeTimeExtent(
   }
 }
 
-/** Greedy row packing for overlapping cards (centered on x). */
-export function packLaneRows(
-  xs: number[],
-  cardWidth = CARD_MAX_W,
-): { rows: number; rowOf: number[] } {
-  const half = cardWidth / 2
-  const rowEnds: number[] = []
-  const rowOf = new Array<number>(xs.length)
-  const order = xs.map((x, i) => ({ x, i })).sort((a, b) => a.x - b.x || a.i - b.i)
+export function estimateCardWidth(title: string) {
+  const approx = 24 + title.length * 7.2
+  return Math.min(CARD_MAX_W, Math.max(64, approx))
+}
 
-  for (const { x, i } of order) {
+/** Greedy row packing for overlapping cards (centered on x, variable widths). */
+export function packLaneRows(
+  items: { x: number; width: number }[],
+): { rows: number; rowOf: number[] } {
+  const rowEnds: number[] = []
+  const rowOf = new Array<number>(items.length)
+  const order = items
+    .map((it, i) => ({ ...it, i }))
+    .sort((a, b) => a.x - b.x || a.i - b.i)
+
+  for (const { x, width, i } of order) {
+    const half = width / 2
     const left = x - half
     const right = x + half
     let row = 0
@@ -98,4 +106,17 @@ export function packLaneRows(
 
 export function laneHeight(rows: number) {
   return Math.max(LANE_MIN_H, rows * CARD_H + LANE_PAD_Y)
+}
+
+/** Min px/year so consecutive distinct times don't force a card-width overlap. */
+export function minPxForSpacing(times: number[], cardWidth = CARD_MAX_W) {
+  if (times.length < 2) return 0
+  const sorted = [...times].sort((a, b) => a - b)
+  let gap = Infinity
+  for (let i = 1; i < sorted.length; i++) {
+    const d = sorted[i] - sorted[i - 1]
+    if (d > 1e-9) gap = Math.min(gap, d)
+  }
+  if (!Number.isFinite(gap) || gap <= 0) return 0
+  return cardWidth / gap
 }

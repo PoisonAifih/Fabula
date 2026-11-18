@@ -14,7 +14,8 @@ import {
   formatStoryTime, fromDisplayYear, parseStoryTime, toDisplayYear, type TimeMode,
 } from '../../lib/time'
 import {
-  CARD_H, CARD_MAX_W, CARD_PAD_X, computeTimeExtent, laneHeight, packLaneRows,
+  CARD_H, CARD_PAD_X, LANE_GUTTER, TRACK_INSET, computeTimeExtent,
+  estimateCardWidth, laneHeight, minPxForSpacing, packLaneRows,
 } from './extent'
 import './timelines.css'
 
@@ -370,8 +371,10 @@ function StripView({
   )
   const { min, max } = extent
   const span = Math.max(max - min, 1)
-  const trackWidth = Math.max(span * pxPerYear, 320)
-  const width = trackWidth + CARD_PAD_X
+  const plotWidth = Math.max(span * pxPerYear, 240)
+  const trackWidth = plotWidth + TRACK_INSET * 2
+  const contentWidth = trackWidth + CARD_PAD_X
+  const canvasWidth = LANE_GUTTER + contentWidth
   const axisTicks = project.calendarYear != null
     ? ticks(toDisplayYear(min, project), toDisplayYear(max, project))
       .map((d) => fromDisplayYear(d, project))
@@ -381,10 +384,13 @@ function StripView({
     const el = scroller.current
     if (!el) return false
     if (el.clientWidth < 40) return false
-    const avail = Math.max(el.clientWidth - 24 - CARD_PAD_X, 160)
-    setPxPerYear(clampPx(avail / span))
+    const chrome = 24 + CARD_PAD_X + LANE_GUTTER + TRACK_INSET * 2
+    const avail = Math.max(el.clientWidth - chrome, 160)
+    const fitPx = avail / span
+    const spacePx = minPxForSpacing(times)
+    setPxPerYear(clampPx(Math.max(fitPx, spacePx)))
     return true
-  }, [setPxPerYear, span])
+  }, [setPxPerYear, span, times])
   const fitRef = useRef(fitToWidth)
   fitRef.current = fitToWidth
 
@@ -415,7 +421,7 @@ function StripView({
     fitRef.current()
   }, [fitKey])
 
-  const xOf = (t: number) => ((t - min) / span) * trackWidth
+  const xOf = (t: number) => TRACK_INSET + ((t - min) / span) * plotWidth
 
   const nowLabel = formatStoryTime(project.presentTime, project, 'year')
   const anchorLabel = formatStoryTime(0, project, 'year')
@@ -423,58 +429,87 @@ function StripView({
   const showAnchorPill = !extent.includesAnchor
   const nowLeft = project.presentTime < min
   const anchorLeft = 0 < min
+  const samePoint = Math.abs(project.presentTime - 0) < 1e-9
+  const mergePills = showNowPill && showAnchorPill && (samePoint || nowLeft === anchorLeft)
+  const pillLeft = samePoint ? nowLeft : (showNowPill ? nowLeft : anchorLeft)
 
   return (
     <div className="strip">
       {(showNowPill || showAnchorPill) && (
         <div className="strip-offrange">
-          {showNowPill && (
+          {mergePills ? (
             <button
               type="button"
-              className={`strip-pill ${nowLeft ? 'left' : 'right'}`}
-              onClick={onForceNow}
-              title="Show Now on the strip"
+              className={`strip-pill ${pillLeft ? 'left' : 'right'}`}
+              onClick={() => { onForceNow(); onForceAnchor() }}
+              title="Show Now and anchor on the strip"
             >
-              {nowLeft ? '←' : '→'} Now · {nowLabel}
-              {' '}({markerDeltaLabel(project.presentTime, min, max)})
+              {pillLeft ? '←' : '→'} Now / {anchorLabel}
+              {' · '}
+              {markerDeltaLabel(
+                pillLeft
+                  ? Math.min(project.presentTime, 0)
+                  : Math.max(project.presentTime, 0),
+                min,
+                max,
+              )}
             </button>
-          )}
-          {showAnchorPill && (
-            <button
-              type="button"
-              className={`strip-pill ${anchorLeft ? 'left' : 'right'}`}
-              onClick={onForceAnchor}
-              title="Show anchor on the strip"
-            >
-              {anchorLeft ? '←' : '→'} {project.anchorLabel || 'Anchor'} · {anchorLabel}
-              {' '}({markerDeltaLabel(0, min, max)})
-            </button>
+          ) : (
+            <>
+              {showNowPill && (
+                <button
+                  type="button"
+                  className={`strip-pill ${nowLeft ? 'left' : 'right'}`}
+                  onClick={onForceNow}
+                  title="Show Now on the strip"
+                >
+                  {nowLeft ? '←' : '→'} Now · {nowLabel}
+                  {' · '}
+                  {markerDeltaLabel(project.presentTime, min, max)}
+                </button>
+              )}
+              {showAnchorPill && (
+                <button
+                  type="button"
+                  className={`strip-pill ${anchorLeft ? 'left' : 'right'}`}
+                  onClick={onForceAnchor}
+                  title="Show anchor on the strip"
+                >
+                  {anchorLeft ? '←' : '→'} {anchorLabel}
+                  {' · '}
+                  {markerDeltaLabel(0, min, max)}
+                </button>
+              )}
+            </>
           )}
         </div>
       )}
       <div className="strip-scroll" ref={scroller}>
-        <div className="strip-canvas" style={{ width }}>
-          <div className="strip-axis" style={{ width: trackWidth }}>
-            {axisTicks.map((t) => (
-              <span key={t} className="strip-tick" style={{ left: xOf(t) }}>
-                <i />
-                {formatStoryTime(t, project, display)}
-              </span>
-            ))}
-            {extent.includesAnchor && (
-              <span className="strip-marker anchor" style={{ left: xOf(0) }} title={project.anchorLabel || 'Anchor'}>
-                <b>{anchorLabel}</b>
-              </span>
-            )}
-            {extent.includesNow && (
-              <span
-                className="strip-marker now"
-                style={{ left: xOf(project.presentTime) }}
-                title="Now"
-              >
-                <b>{project.calendarYear != null ? nowLabel : 'Now'}</b>
-              </span>
-            )}
+        <div className="strip-canvas" style={{ width: canvasWidth }}>
+          <div className="strip-axis-row">
+            <div className="strip-gutter-spacer" aria-hidden />
+            <div className="strip-axis" style={{ width: trackWidth }}>
+              {axisTicks.map((t) => (
+                <span key={t} className="strip-tick" style={{ left: xOf(t) }}>
+                  <i />
+                  {formatStoryTime(t, project, display)}
+                </span>
+              ))}
+              {extent.includesAnchor && (
+                <span className="strip-marker anchor" style={{ left: xOf(0) }} title={project.anchorLabel || 'Anchor'}>
+                  <b>{anchorLabel}</b>
+                </span>
+              )}
+              {extent.includesNow && (
+                <span
+                  className="strip-marker now"
+                  style={{ left: xOf(project.presentTime) }}
+                  title="Now"
+                >
+                  <b>{project.calendarYear != null ? nowLabel : 'Now'}</b>
+                </span>
+              )}
+            </div>
           </div>
 
           {timelines.length === 0 ? (
@@ -483,8 +518,12 @@ function StripView({
             <div className="strip-lanes">
               {timelines.map((tl) => {
                 const laneEvents = events.filter((e) => e.timelineId === tl.id)
-                const xs = laneEvents.map((e) => xOf(e.storyTime))
-                const packed = packLaneRows(xs, CARD_MAX_W)
+                const packed = packLaneRows(
+                  laneEvents.map((e) => ({
+                    x: xOf(e.storyTime),
+                    width: estimateCardWidth(e.title),
+                  })),
+                )
                 const height = laneHeight(packed.rows)
                 return (
                   <div
@@ -492,14 +531,17 @@ function StripView({
                     className="strip-lane"
                     style={{
                       ['--lane-color' as string]: tl.color,
-                      width,
+                      width: canvasWidth,
                       height,
                       minHeight: height,
                     }}
                   >
-                    <span className="strip-lane-label">{tl.name}</span>
+                    <div className="strip-lane-gutter" title={tl.name}>
+                      <span>{tl.name}</span>
+                    </div>
                     <div
                       className="strip-lane-track"
+                      style={{ width: contentWidth }}
                       onClick={(e) => {
                         if ((e.target as HTMLElement).closest('.strip-event')) return
                         onDeselect()
