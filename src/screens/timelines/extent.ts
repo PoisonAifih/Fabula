@@ -28,9 +28,16 @@ function isNear(marker: number, evMin: number, evMax: number, rawSpan: number) {
 export function computeTimeExtent(
   times: number[],
   presentTime: number,
-  opts: { forceNow?: boolean; forceAnchor?: boolean; anchor?: number } = {},
+  opts: {
+    forceNow?: boolean
+    forceAnchor?: boolean
+    anchor?: number
+    /** When false, no year padding (focused block view). Default true. */
+    pad?: boolean
+  } = {},
 ): TimeExtent {
   const anchor = opts.anchor ?? 0
+  const doPad = opts.pad !== false
 
   if (times.length === 0) {
     return {
@@ -48,14 +55,18 @@ export function computeTimeExtent(
   let min = rawMin
   let max = rawMax
   if (rawSpan < 1e-9) {
-    min = rawMin - 5
-    max = rawMax + 5
+    if (doPad) {
+      min = rawMin - 5
+      max = rawMax + 5
+    } else {
+      max = rawMin + 1e-6
+    }
   }
 
   const nearNow = isNear(presentTime, rawMin, rawMax, rawSpan)
   const nearAnchor = isNear(anchor, rawMin, rawMax, rawSpan)
-  const includeNow = nearNow || !!opts.forceNow
-  const includeAnchor = nearAnchor || !!opts.forceAnchor
+  const includeNow = !doPad ? false : (nearNow || !!opts.forceNow)
+  const includeAnchor = !doPad ? false : (nearAnchor || !!opts.forceAnchor)
 
   if (includeNow) {
     min = Math.min(min, presentTime)
@@ -66,10 +77,12 @@ export function computeTimeExtent(
     max = Math.max(max, anchor)
   }
 
-  const span = Math.max(max - min, 1e-9)
-  const pad = Math.max(span * 0.05, 1)
-  min -= pad
-  max += pad
+  if (doPad) {
+    const span = Math.max(max - min, 1e-9)
+    const pad = Math.max(span * 0.05, 1)
+    min -= pad
+    max += pad
+  }
 
   return {
     min,

@@ -87,12 +87,11 @@ export function datePartsToStoryTime(
 }
 
 /**
- * Year-only end means start of that year for storage; strip bars extend to year+1
- * so a "1991 – 1998" block visually covers all of 1998.
+ * Strip bar end is the end's own storyTime (literal).
+ * Year-only 1992–1993 → 1992.0 → 1993.0 (1 Jan of each year).
  */
-export function stripRangeEnd(storyTime: number, parts?: DateParts | null) {
-  if (parts?.month != null) return storyTime
-  return storyTimeYear(storyTime) + 1
+export function stripRangeEnd(storyTime: number, _parts?: DateParts | null) {
+  return storyTime
 }
 
 /** storyTime → calendar year when calendarYear is set; otherwise identity. */

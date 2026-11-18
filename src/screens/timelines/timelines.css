@@ -241,6 +241,42 @@
   overflow: visible;
   z-index: 3;
 }
+.strip-axis-row.mode-month .strip-axis,
+.strip-axis-row.mode-day .strip-axis {
+  height: 56px;
+}
+.strip-axis-context {
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 18px;
+  pointer-events: none;
+}
+.strip-sticky-ctx {
+  position: sticky;
+  left: 4px;
+  z-index: 5;
+  display: inline-block;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--paper-ink);
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  padding: 0 6px 0 2px;
+}
+.strip-tick.is-context {
+  top: 0;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--paper-ink);
+}
+.strip-axis-fine {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 22px;
+}
+.strip-axis-row.mode-year .strip-axis-fine {
+  top: 0; height: 100%;
+}
 .strip-tick {
   position: absolute; top: 0; transform: translateX(-50%);
   font-family: var(--font-display); font-size: 0.72rem; color: var(--paper-muted);
@@ -251,6 +287,10 @@
   display: block; width: 1px; height: 8px; margin: 0 auto 2px;
   background: var(--paper-muted);
 }
+.strip-tick.is-major i {
+  height: 10px;
+  background: color-mix(in srgb, var(--paper-ink) 55%, var(--paper-muted));
+}
 .strip-tick.is-month { font-size: 0.68rem; }
 .strip-tick.is-month i { height: 6px; }
 .strip-tick.is-day {
@@ -258,6 +298,17 @@
   color: color-mix(in srgb, var(--paper-muted) 75%, transparent);
 }
 .strip-tick.is-day i { height: 4px; }
+.strip-gridline {
+  position: absolute;
+  top: 0; bottom: 0;
+  width: 0;
+  border-left: 1px solid color-mix(in srgb, var(--paper-muted) 18%, transparent);
+  pointer-events: none;
+  z-index: 0;
+}
+.strip-gridline.is-major {
+  border-left-color: color-mix(in srgb, var(--paper-muted) 40%, transparent);
+}
 .strip-marker {
   position: absolute; top: 0; bottom: -4px; width: 0;
   border-left: 1px dashed color-mix(in srgb, var(--accent) 70%, transparent);

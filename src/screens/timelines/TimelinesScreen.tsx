@@ -13,19 +13,21 @@ import { checkChildInParent, checkEvent, isPlaceholder } from '../../lib/checks'
 import { monogram } from '../../lib/portrait'
 import YearInput from '../../components/YearInput'
 import {
-  MONTH_NAMES_SHORT, datePartsToStoryTime, daysInMonth, formatStoryRange, formatStoryTime,
-  fromDisplayYear, storyTimeYear, stripRangeEnd, toDisplayYear, type TimeMode,
+  formatStoryRange, formatStoryTime, storyTimeYear, stripRangeEnd, type TimeMode,
 } from '../../lib/time'
 import {
   BLOCK_MIN_W, CARD_H, CARD_PAD_X, LANE_GUTTER, TRACK_INSET, computeTimeExtent,
   eventOccupancy, laneHeight, packLaneRows,
 } from './extent'
+import { buildRuler, stickyContextLabel } from './ruler'
 import './timelines.css'
 
 const DISPLAY_KEY = 'fabula.timeDisplay'
 const PAGE_SIZE = 6
 const PX_FLOOR_CAP = 4
-const PX_MAX = 200
+const PX_MAX = 365 * 120
+const TRACK_PX_CAP = 10_000_000
+const ZOOM_STEP = 1.5
 
 function loadDisplayMode(): TimeMode {
   try {
@@ -45,67 +47,16 @@ function stableRot(id: string) {
   return (Math.abs(h) % 9) - 4
 }
 
-function niceStep(span: number, widthPx = 880) {
-  if (span <= 0) return 1
-  const target = Math.max(6, Math.min(12, Math.round(widthPx / 110)))
-  const rough = span / target
-  if (!(rough > 0) || !Number.isFinite(rough)) return 1
-  const mag = 10 ** Math.floor(Math.log10(rough))
-  for (const m of [1, 2, 5, 10]) {
-    if (m * mag >= rough) return m * mag
-  }
-  return 10 * mag
-}
-
-function ticks(min: number, max: number, widthPx = 880) {
-  const step = niceStep(max - min, widthPx)
-  const start = Math.ceil(min / step) * step
-  const out: number[] = []
-  const nMax = Math.ceil((max - start) / step) + 2
-  for (let i = 0; i < nMax; i++) {
-    const t = start + i * step
-    if (t > max + 1e-9) break
-    out.push(Math.round(t * 1000) / 1000)
-  }
-  return out
-}
-
-type AxisTick = { t: number; label: string; kind: 'year' | 'month' | 'day' }
-
-function monthStoryTicks(
-  min: number,
-  max: number,
-  project: Project,
-  pxPerYear: number,
-): AxisTick[] {
-  const out: AxisTick[] = []
-  const y0 = storyTimeYear(min) - 1
-  const y1 = storyTimeYear(max) + 1
-  const showDays = pxPerYear / 365 >= 40
-  for (let y = y0; y <= y1; y++) {
-    const displayY = toDisplayYear(y, project)
-    for (let m = 1; m <= 12; m++) {
-      const t = datePartsToStoryTime(displayY, m, 1, project)
-      if (t < min - 1e-9 || t > max + 1e-9) continue
-      out.push({ t, label: MONTH_NAMES_SHORT[m - 1], kind: 'month' })
-      if (!showDays) continue
-      const dim = daysInMonth(displayY, m)
-      for (let d = 2; d <= dim; d++) {
-        const dt = datePartsToStoryTime(displayY, m, d, project)
-        if (dt < min - 1e-9 || dt > max + 1e-9) continue
-        out.push({ t: dt, label: String(d), kind: 'day' })
-      }
-    }
-  }
-  return out
-}
-
 function minZoomFor(fitPx: number) {
   return Math.min(fitPx, PX_FLOOR_CAP)
 }
 
-function clampPx(n: number, fitPx: number) {
-  return Math.min(PX_MAX, Math.max(minZoomFor(fitPx), n))
+function maxZoomFor(span: number) {
+  return Math.min(PX_MAX, TRACK_PX_CAP / Math.max(span, 1e-9))
+}
+
+function clampPx(n: number, fitPx: number, span: number) {
+  return Math.min(maxZoomFor(span), Math.max(minZoomFor(fitPx), n))
 }
 
 function markerDeltaLabel(marker: number, rangeMin: number, rangeMax: number) {
@@ -358,8 +309,8 @@ export default function TimelinesScreen({ project }: { project: Project }) {
           </div>
           {view === 'strip' && timelines.length > 0 && (
             <div className="tl-top-group">
-              <button type="button" className="btn" onClick={() => stripCtl.current?.zoom(1.25)}>Zoom in</button>
-              <button type="button" className="btn" onClick={() => stripCtl.current?.zoom(1 / 1.25)}>Zoom out</button>
+              <button type="button" className="btn" onClick={() => stripCtl.current?.zoom(ZOOM_STEP)}>Zoom in</button>
+              <button type="button" className="btn" onClick={() => stripCtl.current?.zoom(1 / ZOOM_STEP)}>Zoom out</button>
               <button type="button" className="btn" onClick={requestFit}>Fit</button>
               <span className="hint">Ctrl + scroll to zoom</span>
             </div>
@@ -552,6 +503,7 @@ function StripView({
   const userZoomed = useRef(false)
   const pendingScroll = useRef<number | null>(null)
   const [viewW, setViewW] = useState(880)
+  const [scrollLeft, setScrollLeft] = useState(0)
   const times = useMemo(() => {
     const fromKids = events.flatMap((e) => {
       if (e.endTime == null) return [e.storyTime]
@@ -568,29 +520,39 @@ function StripView({
       times,
       project.presentTime,
       focusParent
-        ? { forceNow: false, forceAnchor: false, anchor: 0 }
-        : { forceNow, forceAnchor, anchor: 0 },
+        ? { forceNow: false, forceAnchor: false, anchor: 0, pad: false }
+        : { forceNow, forceAnchor, anchor: 0, pad: true },
     ),
     [times, project.presentTime, forceNow, forceAnchor, focusParent],
   )
   const { min, max } = extent
-  const span = Math.max(max - min, 1)
+  const span = Math.max(max - min, 1e-9)
   const plotWidth = Math.max(span * pxPerYear, 240)
   const trackWidth = plotWidth + TRACK_INSET * 2
   const contentWidth = trackWidth + CARD_PAD_X
   const canvasWidth = LANE_GUTTER + contentWidth
-  const axisTicks: AxisTick[] = (() => {
-    if (pxPerYear >= 400) return monthStoryTicks(min, max, project, pxPerYear)
-    const years = project.calendarYear != null
-      ? ticks(toDisplayYear(min, project), toDisplayYear(max, project), viewW)
-        .map((d) => fromDisplayYear(d, project))
-      : ticks(min, max, viewW)
-    return years.map((t) => ({
-      t,
-      label: formatStoryTime(t, project, display),
-      kind: 'year' as const,
-    }))
-  })()
+
+  const viewWindow = useMemo(() => {
+    const plotLeft = LANE_GUTTER + TRACK_INSET
+    const t0 = min + ((scrollLeft - plotLeft) / plotWidth) * span
+    const t1 = min + ((scrollLeft + viewW - plotLeft) / plotWidth) * span
+    const pad = Math.max(t1 - t0, span * 0.05)
+    return {
+      lo: Math.max(min, Math.min(t0, t1) - pad),
+      hi: Math.min(max, Math.max(t0, t1) + pad),
+      edge: Math.max(min, Math.min(max, Math.min(t0, t1))),
+    }
+  }, [scrollLeft, viewW, min, max, plotWidth, span])
+
+  const ruler = useMemo(
+    () => buildRuler(min, max, pxPerYear, project, {
+      viewMin: viewWindow.lo,
+      viewMax: viewWindow.hi,
+      widthPx: viewW,
+    }),
+    [min, max, pxPerYear, project, viewWindow.lo, viewWindow.hi, viewW],
+  )
+  const stickyLabel = stickyContextLabel(viewWindow.edge, ruler.mode, project)
 
   const measureFitPx = useCallback(() => {
     const el = scroller.current
@@ -603,10 +565,10 @@ function StripView({
   const fitToWidth = useCallback(() => {
     const fitPx = measureFitPx()
     if (fitPx == null) return false
-    setPxPerYear(clampPx(fitPx, fitPx))
+    setPxPerYear(clampPx(fitPx, fitPx, span))
     pendingScroll.current = 0
     return true
-  }, [measureFitPx, setPxPerYear])
+  }, [measureFitPx, setPxPerYear, span])
   const fitRef = useRef(fitToWidth)
   fitRef.current = fitToWidth
 
@@ -614,7 +576,7 @@ function StripView({
     const el = scroller.current
     const fitPx = measureFitPx()
     if (!el || fitPx == null) return
-    const next = clampPx(pxPerYear * factor, fitPx)
+    const next = clampPx(pxPerYear * factor, fitPx, span)
     if (Math.abs(next - pxPerYear) < 1e-12) return
     userZoomed.current = true
     const rect = el.getBoundingClientRect()
@@ -625,7 +587,7 @@ function StripView({
     const newContentX = prePlot + (contentX - prePlot) * (next / pxPerYear)
     pendingScroll.current = newContentX - viewOffset
     setPxPerYear(next)
-  }, [measureFitPx, pxPerYear, setPxPerYear])
+  }, [measureFitPx, pxPerYear, setPxPerYear, span])
 
   useLayoutEffect(() => {
     if (pendingScroll.current == null) return
@@ -640,13 +602,24 @@ function StripView({
   }, [ctlRef, zoomAt])
 
   useEffect(() => {
+    userZoomed.current = false
+  }, [focusParent?.id])
+
+  useEffect(() => {
     const el = scroller.current
     if (!el) return
-    const syncW = () => setViewW(el.clientWidth)
-    syncW()
-    const ro = new ResizeObserver(syncW)
+    const sync = () => {
+      setViewW(el.clientWidth)
+      setScrollLeft(el.scrollLeft)
+    }
+    sync()
+    const ro = new ResizeObserver(sync)
     ro.observe(el)
-    return () => ro.disconnect()
+    el.addEventListener('scroll', sync, { passive: true })
+    return () => {
+      ro.disconnect()
+      el.removeEventListener('scroll', sync)
+    }
   }, [])
 
   useEffect(() => {
@@ -655,7 +628,7 @@ function StripView({
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey) return
       e.preventDefault()
-      const delta = e.deltaY > 0 ? 0.9 : 1.1
+      const delta = e.deltaY > 0 ? 0.85 : 1.18
       zoomAt(delta, e.clientX)
     }
     el.addEventListener('wheel', onWheel, { passive: false })
@@ -666,7 +639,7 @@ function StripView({
     if (userZoomed.current) return
     const t = window.setTimeout(() => { fitRef.current() }, 80)
     return () => window.clearTimeout(t)
-  }, [min, max, project.calendarYear, project.presentTime])
+  }, [min, max, project.calendarYear, project.presentTime, focusParent?.id])
 
   useEffect(() => {
     if (fitKey === 0) return
@@ -739,19 +712,35 @@ function StripView({
       )}
       <div className="strip-scroll" ref={scroller}>
         <div className="strip-canvas" style={{ width: canvasWidth }}>
-          <div className="strip-axis-row">
+          <div className={`strip-axis-row mode-${ruler.mode}`}>
             <div className="strip-gutter-spacer" aria-hidden />
             <div className="strip-axis" style={{ width: trackWidth }}>
-              {axisTicks.map((tick) => (
-                <span
-                  key={`${tick.kind}-${tick.t}`}
-                  className={`strip-tick is-${tick.kind}`}
-                  style={{ left: xOf(tick.t) }}
-                >
-                  <i />
-                  {tick.label}
-                </span>
-              ))}
+              {ruler.mode !== 'year' && (
+                <div className="strip-axis-context">
+                  <span className="strip-sticky-ctx">{stickyLabel}</span>
+                  {ruler.context.map((tick) => (
+                    <span
+                      key={`ctx-${tick.t}`}
+                      className="strip-tick is-context"
+                      style={{ left: xOf(tick.t) }}
+                    >
+                      {tick.label}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div className="strip-axis-fine">
+                {ruler.fine.map((tick) => (
+                  <span
+                    key={`fine-${tick.kind}-${tick.t}`}
+                    className={`strip-tick is-${tick.kind} ${tick.major ? 'is-major' : ''}`}
+                    style={{ left: xOf(tick.t) }}
+                  >
+                    <i />
+                    {tick.label}
+                  </span>
+                ))}
+              </div>
               {extent.includesAnchor && (
                 <span className="strip-marker anchor" style={{ left: xOf(0) }} title={project.anchorLabel || 'Anchor'}>
                   <b>{anchorLabel}</b>
@@ -806,6 +795,14 @@ function StripView({
                         onDeselect()
                       }}
                     >
+                      {ruler.fine.map((tick) => (
+                        <span
+                          key={`g-${tl.id}-${tick.t}`}
+                          className={`strip-gridline ${tick.major ? 'is-major' : ''}`}
+                          style={{ left: xOf(tick.t) }}
+                          aria-hidden
+                        />
+                      ))}
                       {focusParent && (
                         <div
                           className="strip-parent-band"
