@@ -118,11 +118,15 @@
   align-items: center;
   min-height: 100%;
 }
+.person-node.outside-home { opacity: 0.75; }
+.person-node.outside-home:hover { opacity: 1; }
 .person-node.placeholder {
   opacity: 0.72;
   border-style: dashed;
   background: linear-gradient(180deg, rgba(255,255,255,0.28), rgba(255,255,255,0.08));
 }
+.person-node.placeholder.outside-home { opacity: 0.55; }
+.person-node.placeholder.outside-home:hover { opacity: 0.72; }
 .person-node.placeholder .person-inner {
   transform: scale(0.92);
   transform-origin: center;

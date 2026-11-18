@@ -168,6 +168,20 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
   const canvasRef = useRef<HTMLDivElement>(null)
   const memberIdSet = useMemo(() => new Set(graph.members.map((m) => m.id)), [graph.members])
 
+  const fitHome = useCallback((duration = 200) => {
+    const ids = [...graph.homeIds].filter((id) => memberIdSet.has(id))
+    if (ids.length === 0) {
+      fitView({ padding: 0.2, duration })
+      return
+    }
+    fitView({
+      nodes: ids.map((id) => ({ id })),
+      padding: 0.2,
+      duration,
+      maxZoom: TREE_FOCUS_ZOOM,
+    })
+  }, [graph.homeIds, memberIdSet, fitView])
+
   const otherTreeMembers = useMemo(() => {
     return trees
       .filter((t) => t.id !== tree.id)
@@ -197,7 +211,7 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
       didCenterFocusRef.current = true
       focusIdRef.current = null
       navigate(location.pathname, { replace: true, state: null })
-      fitView({ padding: 0.2, duration: 200 })
+      fitHome(200)
       return
     }
 
@@ -216,7 +230,7 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
     return () => window.clearTimeout(t)
   }, [
     rfReady, memberIdSet, graph.members.length, graph.positions,
-    setCenter, fitView, navigate, location.pathname,
+    setCenter, fitHome, navigate, location.pathname,
   ])
 
   const nodes: Node[] = useMemo(
@@ -232,9 +246,11 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
             .filter((t) => t.members.has(m.id))
             .map(({ id, name }) => ({ id, name })),
           pulse: pulseId === m.id,
+          outsideHome: !graph.homeIds.has(m.id),
         },
         selected: m.id === selectedNode,
       })),
+      // unions
       ...graph.unions.map((u) => ({
         id: u.id,
         type: 'union' as const,
@@ -304,14 +320,15 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
   )
 
   useEffect(() => {
+    if (!rfReady) return
     // After a focused jump, skip the first autofit so setCenter is not overridden.
     if (skipNextAutofitRef.current) {
       skipNextAutofitRef.current = false
       return
     }
-    const t = window.setTimeout(() => fitView({ padding: 0.2, duration: 200 }), 50)
+    const t = window.setTimeout(() => fitHome(200), 50)
     return () => window.clearTimeout(t)
-  }, [tree.id, graph.members.length, graph.unions.length, graph.gaps.length, fitView])
+  }, [tree.id, graph.members.length, graph.unions.length, graph.gaps.length, rfReady, fitHome])
 
   const onNodeClick = useCallback((e: React.MouseEvent, node: Node) => {
     if (node.type === 'union') return
@@ -416,7 +433,8 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
         </button>
         <button type="button" className="btn" onClick={() => zoomIn({ duration: 150 })}>Zoom in</button>
         <button type="button" className="btn" onClick={() => zoomOut({ duration: 150 })}>Zoom out</button>
-        <button type="button" className="btn" onClick={() => fitView({ padding: 0.2, duration: 200 })}>Fit view</button>
+        <button type="button" className="btn" onClick={() => fitHome(200)}>Fit view</button>
+        <button type="button" className="btn" onClick={() => fitView({ padding: 0.2, duration: 200 })}>Show all</button>
       </div>
 
       <div className="tree-canvas" ref={canvasRef}>
@@ -432,7 +450,6 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
           nodesDraggable={false}
           nodesConnectable={false}
           elementsSelectable
-          fitView={!skipMountFit}
           minZoom={TREE_MIN_ZOOM}
           maxZoom={TREE_MAX_ZOOM}
           proOptions={{ hideAttribution: true }}
@@ -704,6 +721,7 @@ type PersonData = {
   ordinal?: string
   otherTrees?: { id: ID; name: string }[]
   pulse?: boolean
+  outsideHome?: boolean
 }
 
 function PersonNode({ data, selected }: NodeProps<Node<PersonData>>) {
@@ -719,7 +737,7 @@ function PersonNode({ data, selected }: NodeProps<Node<PersonData>>) {
 
   return (
     <div
-      className={`person-node ${selected ? 'on' : ''} ${data.pulse ? 'pulse' : ''} ${ph ? 'placeholder' : ''}`}
+      className={`person-node ${selected ? 'on' : ''} ${data.pulse ? 'pulse' : ''} ${ph ? 'placeholder' : ''} ${data.outsideHome ? 'outside-home' : ''}`}
       style={{ width: TREE_NODE_W, height: TREE_NODE_H }}
       title={c.name}
     >

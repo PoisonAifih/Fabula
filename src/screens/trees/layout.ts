@@ -54,6 +54,8 @@ export type BuiltTree = {
   hasCycle: boolean
   siblingGroups: ID[][]
   ordinals: Map<ID, string>
+  /** Roots + descendants + their spouses — the tree's own family for framing. */
+  homeIds: Set<ID>
 }
 
 /** True if a parent/adopted path already runs from ancestor to descendant. */
@@ -81,6 +83,45 @@ export function emptyRowsForGap(generations?: number) {
   return Math.min(Math.floor(generations), MAX_EMPTY_ROWS)
 }
 
+/**
+ * The tree's own family for framing: roots, everyone reachable DOWNWARD via
+ * parent/adopted/descendant, then spouses/partners of that set. Never walks up.
+ */
+export function homeMemberIds(
+  rootIds: ID[],
+  relations: Relation[],
+  byId: Map<ID, Character>,
+): Set<ID> {
+  const down = new Map<ID, ID[]>()
+  const couples: { a: ID; b: ID }[] = []
+  for (const r of relations) {
+    if (!byId.has(r.fromId) || !byId.has(r.toId)) continue
+    if (r.type === 'parent' || r.type === 'adopted' || r.type === 'descendant') {
+      if (!down.has(r.fromId)) down.set(r.fromId, [])
+      down.get(r.fromId)!.push(r.toId)
+    } else if (r.type === 'spouse' || r.type === 'partner') {
+      couples.push({ a: r.fromId, b: r.toId })
+    }
+  }
+
+  const home = new Set<ID>()
+  const q = [...rootIds.filter((id) => byId.has(id))]
+  while (q.length) {
+    const id = q.shift()!
+    if (home.has(id)) continue
+    home.add(id)
+    for (const kid of down.get(id) ?? []) {
+      if (!home.has(kid)) q.push(kid)
+    }
+  }
+
+  for (const { a, b } of couples) {
+    if (home.has(a) && byId.has(b)) home.add(b)
+    if (home.has(b) && byId.has(a)) home.add(a)
+  }
+  return home
+}
+
 /** Collect members reachable from roots via family relations; layout with dagre. */
 export function buildFamilyGraph(
   rootIds: ID[],
@@ -93,6 +134,7 @@ export function buildFamilyGraph(
   const relevant = relations.filter(
     (r) => familyTypes.includes(r.type) && byId.has(r.fromId) && byId.has(r.toId),
   )
+  const homeIds = homeMemberIds(rootIds, relations, byId)
 
   const adj = new Map<ID, ID[]>()
   const link = (a: ID, b: ID) => {
@@ -139,7 +181,7 @@ export function buildFamilyGraph(
   const positions = new Map<ID, { x: number; y: number }>()
   const empty: BuiltTree = {
     members, unions: [], gaps: [], links: [], positions, hasCycle,
-    siblingGroups: [], ordinals: new Map(),
+    siblingGroups: [], ordinals: new Map(), homeIds,
   }
   if (!members.length) return empty
 
@@ -333,7 +375,7 @@ export function buildFamilyGraph(
     if (e.type === 'sibling') links.push(e)
   }
 
-  return { members, unions, gaps, links, positions, hasCycle, siblingGroups, ordinals }
+  return { members, unions, gaps, links, positions, hasCycle, siblingGroups, ordinals, homeIds }
 }
 
 function sortKidIds(ids: ID[], byId: Map<ID, Character>) {
