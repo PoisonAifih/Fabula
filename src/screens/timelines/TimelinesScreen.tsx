@@ -147,6 +147,32 @@ export default function TimelinesScreen({ project }: { project: Project }) {
     await Promise.all(next.map((t, order) => updateTimeline(t.id, { order })))
   }
 
+  const draftStoryTime = () => {
+    const extent = computeTimeExtent(
+      visibleEvents.map((e) => e.storyTime),
+      project.presentTime,
+      { forceNow, forceAnchor, anchor: 0 },
+    )
+    const now = project.presentTime
+    if (now >= extent.min && now <= extent.max) return now
+    return Math.round(((extent.min + extent.max) / 2) * 10) / 10
+  }
+
+  const startDraft = async (timelineId?: ID) => {
+    let tid = timelineId
+    if (!tid) {
+      if (timelines.length === 0) {
+        const created = await createTimeline(project.id, 'Timeline 1')
+        tid = created.id
+      } else {
+        tid = visible[0]?.id ?? timelines[0]?.id
+      }
+    }
+    if (!tid) return
+    setDraft({ timelineId: tid, storyTime: draftStoryTime() })
+    navigate(`/p/${project.id}/timelines`)
+  }
+
   return (
     <div className={`timelines ${selected || draft ? 'has-editor' : ''}`}>
       <div className="tl-top">
@@ -160,6 +186,13 @@ export default function TimelinesScreen({ project }: { project: Project }) {
             }}
           >
             + New timeline
+          </button>
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => startDraft()}
+          >
+            + Add event
           </button>
           <div className="tl-top-group">
             <span className="tl-toggle-label">Display as</span>
@@ -217,6 +250,14 @@ export default function TimelinesScreen({ project }: { project: Project }) {
                 />
                 <button type="button" className="btn tl-icon" title="Move left" onClick={() => moveTimeline(t.id, -1)}>←</button>
                 <button type="button" className="btn tl-icon" title="Move right" onClick={() => moveTimeline(t.id, 1)}>→</button>
+                <button
+                  type="button"
+                  className="btn tl-icon"
+                  title="Add event on this timeline"
+                  onClick={() => startDraft(t.id)}
+                >
+                  +
+                </button>
                 <input
                   type="color"
                   className="tl-color"
@@ -246,7 +287,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
           {timelines.length === 0 ? (
             <div className="coming">
               <h2>Timelines</h2>
-              <p className="hand">Ink a timeline to begin the chronicle.</p>
+              <p className="hand">Add a timeline, or press + Add event to start one.</p>
             </div>
           ) : view === 'strip' ? (
             <StripView
@@ -264,10 +305,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
               onForceAnchor={() => setForceAnchor(true)}
               selectedId={eventId}
               onSelect={openEvent}
-              onLaneClick={(timelineId, storyTime) => {
-                setDraft({ timelineId, storyTime })
-                navigate(`/p/${project.id}/timelines`)
-              }}
+              onDeselect={closeEditor}
             />
           ) : (
             <BinderView
@@ -305,7 +343,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
 
 function StripView({
   project, timelines, events, charactersById, display, pxPerYear, setPxPerYear, fitKey,
-  forceNow, forceAnchor, onForceNow, onForceAnchor, selectedId, onSelect, onLaneClick,
+  forceNow, forceAnchor, onForceNow, onForceAnchor, selectedId, onSelect, onDeselect,
 }: {
   project: Project
   timelines: Timeline[]
@@ -321,7 +359,7 @@ function StripView({
   onForceAnchor: () => void
   selectedId?: string
   onSelect: (id: ID) => void
-  onLaneClick: (timelineId: ID, storyTime: number) => void
+  onDeselect: () => void
 }) {
   const scroller = useRef<HTMLDivElement>(null)
   const autoFitDone = useRef(false)
@@ -464,10 +502,7 @@ function StripView({
                       className="strip-lane-track"
                       onClick={(e) => {
                         if ((e.target as HTMLElement).closest('.strip-event')) return
-                        const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
-                        const x = e.clientX - rect.left
-                        const storyTime = min + (x / trackWidth) * span
-                        onLaneClick(tl.id, Math.round(storyTime * 10) / 10)
+                        onDeselect()
                       }}
                     >
                       {laneEvents.map((ev, i) => {

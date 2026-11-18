@@ -203,7 +203,6 @@
 }
 .strip-lane-track {
   position: absolute; inset: 0;
-  cursor: crosshair;
 }
 .strip-event {
   position: absolute; transform: translateX(-50%);
