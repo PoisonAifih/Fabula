@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { listCharacters } from '../../db/characters'
@@ -16,14 +16,14 @@ import {
 } from '../../lib/time'
 import {
   CARD_H, CARD_PAD_X, LANE_GUTTER, TRACK_INSET, computeTimeExtent,
-  estimateCardWidth, eventOccupancy, laneHeight, minPxForSpacing, packLaneRows,
+  estimateCardWidth, eventOccupancy, laneHeight, packLaneRows,
 } from './extent'
 import './timelines.css'
 
 const DISPLAY_KEY = 'fabula.timeDisplay'
 const PAGE_SIZE = 6
-const PX_MIN = 4
-const PX_MAX = 80
+const PX_FLOOR_CAP = 4
+const PX_MAX = 200
 
 function loadDisplayMode(): TimeMode {
   try {
@@ -43,9 +43,11 @@ function stableRot(id: string) {
   return (Math.abs(h) % 9) - 4
 }
 
-function niceStep(span: number) {
+function niceStep(span: number, widthPx = 880) {
   if (span <= 0) return 1
-  const rough = span / 8
+  const target = Math.max(6, Math.min(12, Math.round(widthPx / 110)))
+  const rough = span / target
+  if (!(rough > 0) || !Number.isFinite(rough)) return 1
   const mag = 10 ** Math.floor(Math.log10(rough))
   for (const m of [1, 2, 5, 10]) {
     if (m * mag >= rough) return m * mag
@@ -53,16 +55,25 @@ function niceStep(span: number) {
   return 10 * mag
 }
 
-function ticks(min: number, max: number) {
-  const step = niceStep(max - min)
+function ticks(min: number, max: number, widthPx = 880) {
+  const step = niceStep(max - min, widthPx)
   const start = Math.ceil(min / step) * step
   const out: number[] = []
-  for (let t = start; t <= max + 1e-9; t += step) out.push(Math.round(t * 1000) / 1000)
+  const nMax = Math.ceil((max - start) / step) + 2
+  for (let i = 0; i < nMax; i++) {
+    const t = start + i * step
+    if (t > max + 1e-9) break
+    out.push(Math.round(t * 1000) / 1000)
+  }
   return out
 }
 
-function clampPx(n: number) {
-  return Math.min(PX_MAX, Math.max(PX_MIN, n))
+function minZoomFor(fitPx: number) {
+  return Math.min(fitPx, PX_FLOOR_CAP)
+}
+
+function clampPx(n: number, fitPx: number) {
+  return Math.min(PX_MAX, Math.max(minZoomFor(fitPx), n))
 }
 
 function markerDeltaLabel(marker: number, rangeMin: number, rangeMax: number) {
@@ -96,6 +107,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
   const [fitKey, setFitKey] = useState(0)
   const [forceNow, setForceNow] = useState(false)
   const [forceAnchor, setForceAnchor] = useState(false)
+  const stripCtl = useRef<{ zoom: (factor: number) => void } | null>(null)
 
   const byId = useMemo(() => new Map(characters.map((c) => [c.id, c])), [characters])
   const tlById = useMemo(() => new Map(timelines.map((t) => [t.id, t])), [timelines])
@@ -212,8 +224,8 @@ export default function TimelinesScreen({ project }: { project: Project }) {
           </div>
           {view === 'strip' && timelines.length > 0 && (
             <div className="tl-top-group">
-              <button type="button" className="btn" onClick={() => setPxPerYear((p) => clampPx(p * 1.25))}>Zoom in</button>
-              <button type="button" className="btn" onClick={() => setPxPerYear((p) => clampPx(p / 1.25))}>Zoom out</button>
+              <button type="button" className="btn" onClick={() => stripCtl.current?.zoom(1.25)}>Zoom in</button>
+              <button type="button" className="btn" onClick={() => stripCtl.current?.zoom(1 / 1.25)}>Zoom out</button>
               <button type="button" className="btn" onClick={requestFit}>Fit</button>
               <span className="hint">Ctrl + scroll to zoom</span>
             </div>
@@ -301,6 +313,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
               pxPerYear={pxPerYear}
               setPxPerYear={setPxPerYear}
               fitKey={fitKey}
+              ctlRef={stripCtl}
               forceNow={forceNow}
               forceAnchor={forceAnchor}
               onForceNow={() => setForceNow(true)}
@@ -345,7 +358,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
 
 function StripView({
   project, timelines, events, charactersById, display, pxPerYear, setPxPerYear, fitKey,
-  forceNow, forceAnchor, onForceNow, onForceAnchor, selectedId, onSelect, onDeselect,
+  ctlRef, forceNow, forceAnchor, onForceNow, onForceAnchor, selectedId, onSelect, onDeselect,
 }: {
   project: Project
   timelines: Timeline[]
@@ -355,6 +368,7 @@ function StripView({
   pxPerYear: number
   setPxPerYear: (n: number | ((p: number) => number)) => void
   fitKey: number
+  ctlRef: { current: { zoom: (factor: number) => void } | null }
   forceNow: boolean
   forceAnchor: boolean
   onForceNow: () => void
@@ -364,7 +378,9 @@ function StripView({
   onDeselect: () => void
 }) {
   const scroller = useRef<HTMLDivElement>(null)
-  const autoFitDone = useRef(false)
+  const userZoomed = useRef(false)
+  const pendingScroll = useRef<number | null>(null)
+  const [viewW, setViewW] = useState(880)
   const times = useMemo(
     () => events.flatMap((e) => (e.endTime != null ? [e.storyTime, e.endTime] : [e.storyTime])),
     [events],
@@ -380,23 +396,66 @@ function StripView({
   const contentWidth = trackWidth + CARD_PAD_X
   const canvasWidth = LANE_GUTTER + contentWidth
   const axisTicks = project.calendarYear != null
-    ? ticks(toDisplayYear(min, project), toDisplayYear(max, project))
+    ? ticks(toDisplayYear(min, project), toDisplayYear(max, project), viewW)
       .map((d) => fromDisplayYear(d, project))
-    : ticks(min, max)
+    : ticks(min, max, viewW)
 
-  const fitToWidth = useCallback(() => {
+  const measureFitPx = useCallback(() => {
     const el = scroller.current
-    if (!el) return false
-    if (el.clientWidth < 40) return false
+    if (!el || el.clientWidth < 40) return null
     const chrome = 24 + CARD_PAD_X + LANE_GUTTER + TRACK_INSET * 2
     const avail = Math.max(el.clientWidth - chrome, 160)
-    const fitPx = avail / span
-    const spacePx = minPxForSpacing(times)
-    setPxPerYear(clampPx(Math.max(fitPx, spacePx)))
+    return avail / span
+  }, [span])
+
+  const fitToWidth = useCallback(() => {
+    const fitPx = measureFitPx()
+    if (fitPx == null) return false
+    setPxPerYear(clampPx(fitPx, fitPx))
+    pendingScroll.current = 0
     return true
-  }, [setPxPerYear, span, times])
+  }, [measureFitPx, setPxPerYear])
   const fitRef = useRef(fitToWidth)
   fitRef.current = fitToWidth
+
+  const zoomAt = useCallback((factor: number, clientX?: number) => {
+    const el = scroller.current
+    const fitPx = measureFitPx()
+    if (!el || fitPx == null) return
+    const next = clampPx(pxPerYear * factor, fitPx)
+    if (Math.abs(next - pxPerYear) < 1e-12) return
+    userZoomed.current = true
+    const rect = el.getBoundingClientRect()
+    const anchor = clientX ?? rect.left + el.clientWidth / 2
+    const viewOffset = anchor - rect.left
+    const contentX = el.scrollLeft + viewOffset
+    const prePlot = LANE_GUTTER + TRACK_INSET
+    const newContentX = prePlot + (contentX - prePlot) * (next / pxPerYear)
+    pendingScroll.current = newContentX - viewOffset
+    setPxPerYear(next)
+  }, [measureFitPx, pxPerYear, setPxPerYear])
+
+  useLayoutEffect(() => {
+    if (pendingScroll.current == null) return
+    const el = scroller.current
+    if (el) el.scrollLeft = pendingScroll.current
+    pendingScroll.current = null
+  })
+
+  useEffect(() => {
+    ctlRef.current = { zoom: (factor) => zoomAt(factor) }
+    return () => { ctlRef.current = null }
+  }, [ctlRef, zoomAt])
+
+  useEffect(() => {
+    const el = scroller.current
+    if (!el) return
+    const syncW = () => setViewW(el.clientWidth)
+    syncW()
+    const ro = new ResizeObserver(syncW)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
 
   useEffect(() => {
     const el = scroller.current
@@ -405,23 +464,21 @@ function StripView({
       if (!e.ctrlKey) return
       e.preventDefault()
       const delta = e.deltaY > 0 ? 0.9 : 1.1
-      setPxPerYear((p) => clampPx(p * delta))
+      zoomAt(delta, e.clientX)
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
-  }, [setPxPerYear])
+  }, [zoomAt])
 
   useEffect(() => {
-    if (autoFitDone.current) return
-    const t = window.setTimeout(() => {
-      if (fitRef.current()) autoFitDone.current = true
-    }, 80)
+    if (userZoomed.current) return
+    const t = window.setTimeout(() => { fitRef.current() }, 80)
     return () => window.clearTimeout(t)
-  }, [span, events.length])
+  }, [min, max, project.calendarYear, project.presentTime])
 
   useEffect(() => {
     if (fitKey === 0) return
-    autoFitDone.current = true
+    userZoomed.current = false
     fitRef.current()
   }, [fitKey])
 
