@@ -3,6 +3,7 @@ import { db as defaultDb } from '../db/db'
 import { apiBaseUrl } from '../api/config'
 import { apiFetch, readOwnerToken } from '../api/auth'
 import { syncViaFiles } from './fileSync'
+import { createGoogleDriveProvider } from './gdriveProvider'
 import { createLocalProvider } from './localProvider'
 import { createOwnerProvider } from './ownerProvider'
 import type { SyncProvider } from './provider'
@@ -42,6 +43,7 @@ export function registerSyncProvider(provider: SyncProvider) {
 
 registerSyncProvider(createLocalProvider())
 registerSyncProvider(createOwnerProvider())
+registerSyncProvider(createGoogleDriveProvider())
 
 export function createSyncEngine(opts: EngineOpts) {
   const database = opts.database

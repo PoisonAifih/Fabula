@@ -20,9 +20,9 @@ import {
   type EnglishVariant, type GrammarSettings, type RuleFamily,
 } from '../../editor/nlp/settings'
 import {
-  connectGoogleDocs, disconnectGoogleDocs, DRIVE_FILE_SCOPE, DRIVE_FULL_SCOPE,
-  getAllowFullDrive, getGoogleClientId, grantedGoogleScopes, isGoogleConnected,
-  isTauriShell, setAllowFullDrive, setGoogleClientId, subscribeGoogleAuth,
+  connectGoogleDocs, disconnectGoogleDocs, DRIVE_FILE_SCOPE,
+  getGoogleClientId, grantedGoogleScopes, isGoogleConnected,
+  isTauriShell, setGoogleClientId, subscribeGoogleAuth,
 } from '../../gdocs/auth'
 import { useTheme } from '../../theme/useTheme'
 import './settings.css'
@@ -526,52 +526,30 @@ function GoogleDocsSettings() {
 }
 
 function GoogleDriveSettings() {
-  const [fullDrive, setFullDrive] = useState(() => getAllowFullDrive())
   const [scopes, setScopes] = useState(() => grantedGoogleScopes())
-  const [msg, setMsg] = useState<string | null>(null)
 
   useEffect(() => subscribeGoogleAuth(() => setScopes(grantedGoogleScopes())), [])
 
-  const hasFile = scopes.includes(DRIVE_FILE_SCOPE) || scopes.includes(DRIVE_FULL_SCOPE)
-  const hasFull = scopes.includes(DRIVE_FULL_SCOPE)
+  const hasFile = scopes.includes(DRIVE_FILE_SCOPE)
 
   return (
     <section className="settings-section">
-      <h2 className="section-label"><em>03</em> Google Drive</h2>
+      <h2 className="section-label"><em>03</em> Google Drive export</h2>
       <p className="settings-note">
-        Save chapter .txt files from the Editor. The Drive folder link is set per story
-        (Editor → Save → Save to Google Drive). The Google account you connect needs edit access to that folder.
+        One-off chapter .txt download and “Save .txt to Drive” use the <code>drive.file</code> scope only
+        (folders Fabula creates, or folders you pick). Pasted folder links only work for folders this app
+        created or that you chose in the Google Picker — not arbitrary Drive URLs.
       </p>
       <p className="settings-note">
-        Enable the <strong>Google Drive API</strong> in Google Cloud and add the Drive scopes on the OAuth consent screen.
-        Recommended: create a Fabula folder from the Editor (works with drive.file). Pasted folder links often need full Drive access.
+        Enable the <strong>Google Drive API</strong> in Google Cloud. Consent screen scopes:
+        <code>drive.appdata</code> (sync) and <code>drive.file</code> (exports). Stored in your own Drive,
+        readable by you — Fabula does not encrypt sync files in v1.
       </p>
-      <label className="settings-note" style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
-        <input
-          type="checkbox"
-          checked={fullDrive}
-          onChange={(e) => {
-            const on = e.target.checked
-            setFullDrive(on)
-            setAllowFullDrive(on)
-            setMsg(on
-              ? 'Next Save to Drive will request full Drive access (restricted scope; fine in test mode).'
-              : 'Using drive.file only (app-created folders).')
-          }}
-        />
-        <span>
-          Allow access to any folder I paste (full Drive access). Restricted scope — fine for your own test account;
-          Google verification required for public apps.
-        </span>
-      </label>
       <p className="hand settings-note">
-        {hasFull
-          ? 'Drive scope: full drive'
-          : hasFile
-            ? 'Drive scope: drive.file'
-            : 'Drive not connected yet (requested on first Save to Drive).'}
+        {hasFile
+          ? 'Drive export scope: drive.file'
+          : 'Drive export not connected yet (requested on first Save to Drive).'}
       </p>
-      {msg && <p className="settings-note">{msg}</p>}
     </section>
   )
 }

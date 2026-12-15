@@ -1,8 +1,9 @@
 const CLIENT_KEY = 'fabula.googleClientId'
-const FULL_DRIVE_KEY = 'fabula.googleFullDrive'
 
 export const DOCS_SCOPE = 'https://www.googleapis.com/auth/documents.readonly'
 export const DRIVE_FILE_SCOPE = 'https://www.googleapis.com/auth/drive.file'
+export const DRIVE_APPDATA_SCOPE = 'https://www.googleapis.com/auth/drive.appdata'
+/** @deprecated Removed for public apps — kept only so old imports compile until cleaned. */
 export const DRIVE_FULL_SCOPE = 'https://www.googleapis.com/auth/drive'
 
 let accessToken: string | null = null
@@ -66,18 +67,14 @@ export function setGoogleClientId(id: string) {
   emit()
 }
 
+/** Full Drive access is no longer offered. */
 export function getAllowFullDrive(): boolean {
-  try {
-    return localStorage.getItem(FULL_DRIVE_KEY) === '1'
-  } catch {
-    return false
-  }
+  return false
 }
 
-export function setAllowFullDrive(on: boolean) {
+export function setAllowFullDrive(_on: boolean) {
   try {
-    if (on) localStorage.setItem(FULL_DRIVE_KEY, '1')
-    else localStorage.removeItem(FULL_DRIVE_KEY)
+    localStorage.removeItem('fabula.googleFullDrive')
   } catch { /* */ }
   emit()
 }
@@ -206,20 +203,27 @@ export async function ensureGoogleToken(): Promise<string> {
   }
 }
 
-/** Incremental Drive consent — drive.file by default, or full drive if allowed. */
+/** drive.file for Save-to-Drive / Create Fabula folder exports. */
 export async function ensureDriveToken(opts?: { interactive?: boolean }): Promise<string> {
   const interactive = opts?.interactive !== false
-  const want = getAllowFullDrive() ? DRIVE_FULL_SCOPE : DRIVE_FILE_SCOPE
   const existing = getGoogleAccessToken()
-  if (existing && (hasGoogleScope(want) || hasGoogleScope(DRIVE_FULL_SCOPE))) {
-    return existing
-  }
-  const scopes = [DOCS_SCOPE, want]
+  if (existing && hasGoogleScope(DRIVE_FILE_SCOPE)) return existing
+  const scopes = [DOCS_SCOPE, DRIVE_FILE_SCOPE]
   try {
-    if (!interactive) {
-      return await requestToken({ scopes, interactive: false })
-    }
-  } catch { /* fall through */ }
+    if (!interactive) return await requestToken({ scopes, interactive: false })
+  } catch { /* */ }
+  return requestToken({ scopes, interactive: true })
+}
+
+/** drive.appdata for sync provider (hidden app folder). */
+export async function ensureAppDataToken(opts?: { interactive?: boolean }): Promise<string> {
+  const interactive = opts?.interactive !== false
+  const existing = getGoogleAccessToken()
+  if (existing && hasGoogleScope(DRIVE_APPDATA_SCOPE)) return existing
+  const scopes = [DRIVE_APPDATA_SCOPE]
+  try {
+    if (!interactive) return await requestToken({ scopes, interactive: false })
+  } catch { /* */ }
   return requestToken({ scopes, interactive: true })
 }
 
