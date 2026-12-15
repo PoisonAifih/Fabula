@@ -319,6 +319,7 @@ export default function EditorScreen({ project }: { project: Project }) {
         knownWords,
         signal: ctrl.signal,
         onProgress: (done, total) => setProgress(`${done} / ${total}`),
+        onStatus: (msg) => setProgress(msg),
       })
       if (!result.ok) {
         setError(result.error)

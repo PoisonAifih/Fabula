@@ -10,6 +10,7 @@ for (const r of RULE_DOCS) rules[r.id] = r.defaultOn
 const settings: GrammarSettings = {
   variant: 'en-US',
   checkDialogue: false,
+  browserSpellcheck: false,
   rules,
 }
 

@@ -12,6 +12,10 @@ import {
   BackupError, backupFilename, downloadBackup, exportAll, importBackup,
 } from '../../lib/backup'
 import {
+  getLanguageToolConfig, isPublicLanguageToolUrl, PUBLIC_LT_BASE,
+  setLanguageToolConfig, type LanguageToolConfig,
+} from '../../editor/nlp/languagetool'
+import {
   getGrammarSettings, patchGrammarSettings, RULE_DOCS,
   type EnglishVariant, type GrammarSettings, type RuleFamily,
 } from '../../editor/nlp/settings'
@@ -302,7 +306,140 @@ function GrammarSettingsPanel() {
           ))}
         </ul>
       )}
+
+      <LanguageToolAdvanced />
     </section>
+  )
+}
+
+function LanguageToolAdvanced() {
+  const [open, setOpen] = useState(false)
+  const [cfg, setCfg] = useState<LanguageToolConfig>(() => getLanguageToolConfig())
+  const [urlDraft, setUrlDraft] = useState(() => getLanguageToolConfig().url)
+  const [publicWarn, setPublicWarn] = useState(false)
+  const [publicOk, setPublicOk] = useState(false)
+
+  const saveCfg = (next: LanguageToolConfig) => {
+    setLanguageToolConfig(next)
+    setCfg(next)
+    setUrlDraft(next.url)
+  }
+
+  const applyUrl = (raw: string) => {
+    const url = raw.trim()
+    if (!url) {
+      saveCfg({ url: '', publicConfirmed: false })
+      setPublicWarn(false)
+      setPublicOk(false)
+      return
+    }
+    if (isPublicLanguageToolUrl(url) && !cfg.publicConfirmed && !publicOk) {
+      setPublicWarn(true)
+      setUrlDraft(url)
+      return
+    }
+    saveCfg({
+      url,
+      publicConfirmed: isPublicLanguageToolUrl(url)
+        ? (cfg.publicConfirmed || publicOk)
+        : false,
+    })
+    setPublicWarn(false)
+  }
+
+  return (
+    <div style={{ marginTop: 20 }}>
+      <button type="button" className="btn" onClick={() => setOpen((v) => !v)}>
+        {open ? 'Hide advanced' : 'Advanced'}
+      </button>
+      {open && (
+        <div className="settings-stack" style={{ marginTop: 12 }}>
+          <p className="settings-note">
+            Optional LanguageTool server. Empty by default — local checks only, no network.
+            Fabula does not host a LanguageTool server. Self-host locally, for example:
+            {' '}
+            <code>docker run -d -p 127.0.0.1:8010:8010 erikvl87/languagetool</code>
+            {' '}
+            (enable CORS with <code>--allow-origin &apos;*&apos;</code> if the browser blocks requests),
+            then set the URL to <code>http://127.0.0.1:8010</code>. Or use the public service with
+            an explicit confirmation below.
+          </p>
+          <label className="field">
+            <span>LanguageTool server URL</span>
+            <input
+              value={urlDraft}
+              placeholder="http://127.0.0.1:8010"
+              onChange={(e) => setUrlDraft(e.target.value)}
+              onBlur={() => applyUrl(urlDraft)}
+            />
+          </label>
+          <div className="settings-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setPublicWarn(true)
+                setPublicOk(false)
+                setUrlDraft(PUBLIC_LT_BASE)
+              }}
+            >
+              Use the public LanguageTool service
+            </button>
+            {cfg.url && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  saveCfg({ url: '', publicConfirmed: false })
+                  setPublicWarn(false)
+                  setPublicOk(false)
+                }}
+              >
+                Clear
+              </button>
+            )}
+          </div>
+          {publicWarn && (
+            <div className="settings-stack" style={{
+              padding: 12,
+              border: '1px solid color-mix(in srgb, var(--accent) 45%, transparent)',
+              background: 'color-mix(in srgb, var(--accent) 8%, transparent)',
+            }}
+            >
+              <p className="settings-note" style={{ margin: 0 }}>
+                Your text is sent to languagetool.org. Free tier has rate limits.
+                Don&apos;t use this for unpublished work you want to keep private.
+              </p>
+              <label className="settings-note" style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+                <input
+                  type="checkbox"
+                  checked={publicOk}
+                  onChange={(e) => setPublicOk(e.target.checked)}
+                />
+                <span>I understand and want to use the public service on this device</span>
+              </label>
+              <button
+                type="button"
+                className="btn primary"
+                disabled={!publicOk}
+                onClick={() => {
+                  saveCfg({ url: PUBLIC_LT_BASE, publicConfirmed: true })
+                  setPublicWarn(false)
+                }}
+              >
+                Enable public LanguageTool
+              </button>
+            </div>
+          )}
+          {cfg.url && (
+            <p className="hand" style={{ margin: 0, fontSize: '0.85rem' }}>
+              Active: {cfg.url}
+              {isPublicLanguageToolUrl(cfg.url) ? ' (public, confirmed on this device)' : ''}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
   )
 }
 
