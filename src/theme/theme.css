@@ -4,12 +4,12 @@
   --font-body: 'EB Garamond', Georgia, serif;
   --font-hand: 'Caveat', cursive;
 
-  --bg: #1b1612;
-  --bg-grain: #231c16;
-  --desk-1: #3a2a1d;
-  --desk-2: #2a1e15;
-  --panel: #2b2420;
-  --panel-edge: #4a3c30;
+  --bg: #120e0b;
+  --bg-grain: #1a140f;
+  --desk-1: #2b1d12;
+  --desk-2: #0c0806;
+  --panel: #3a2c22;
+  --panel-edge: #6b5642;
   --paper: #e9dcc0;
   --paper-2: #d9c7a3;
   --paper-ink: #2e2418;
@@ -54,9 +54,9 @@ html, body, #root { height: 100%; margin: 0; }
 
 body {
   background:
-    radial-gradient(ellipse at 50% 0%, rgba(201, 164, 92, 0.12), transparent 60%),
-    repeating-linear-gradient(90deg, var(--desk-2) 0 2px, transparent 2px 140px),
-    linear-gradient(180deg, var(--desk-1), var(--desk-2));
+    radial-gradient(ellipse at 40% 0%, rgba(201, 164, 92, 0.035), transparent 55%),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--desk-2) 55%, transparent) 0 1px, transparent 1px 160px),
+    linear-gradient(165deg, var(--desk-1), var(--desk-2));
   background-color: var(--bg);
   color: var(--ink);
   font-family: var(--font-body);
