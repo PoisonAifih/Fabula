@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
 import BackLink from '../../components/BackLink'
 import {
   formatSyncPill, refreshOwner, signOutOwner, useDeviceFlow,
@@ -6,9 +7,14 @@ import {
 } from '../../api/owner'
 import { apiEnabled } from '../../api/config'
 import { syncEngine } from '../../sync/engine'
+import { db, updateProject } from '../../db/db'
 import {
   BackupError, backupFilename, downloadBackup, exportAll, importBackup,
 } from '../../lib/backup'
+import {
+  getGrammarSettings, patchGrammarSettings, RULE_DOCS,
+  type EnglishVariant, type GrammarSettings, type RuleFamily,
+} from '../../editor/nlp/settings'
 import {
   connectGoogleDocs, disconnectGoogleDocs, DRIVE_FILE_SCOPE, DRIVE_FULL_SCOPE,
   getAllowFullDrive, getGoogleClientId, grantedGoogleScopes, isGoogleConnected,
@@ -129,9 +135,10 @@ export default function SettingsScreen() {
 
       <GoogleDocsSettings />
       <GoogleDriveSettings />
+      <GrammarSettingsPanel />
 
       <section className="settings-section">
-        <h2 className="section-label"><em>04</em> Backup</h2>
+        <h2 className="section-label"><em>05</em> Backup</h2>
         <div className="settings-row">
           <button
             type="button"
@@ -185,12 +192,109 @@ export default function SettingsScreen() {
       </section>
 
       <section className="settings-section">
-        <h2 className="section-label"><em>05</em> Appearance</h2>
+        <h2 className="section-label"><em>06</em> Appearance</h2>
         <button type="button" className="btn" onClick={toggle}>
           {theme === 'dark' ? 'Switch to parchment theme' : 'Switch to leather theme'}
         </button>
       </section>
     </main>
+  )
+}
+
+function GrammarSettingsPanel() {
+  const projects = useLiveQuery(
+    () => db.projects.filter((p) => !p.deletedAt).toArray(),
+    [],
+    [],
+  )
+  const [gs, setGs] = useState<GrammarSettings>(() => getGrammarSettings())
+  const [projectId, setProjectId] = useState('')
+  const project = projects.find((p) => p.id === projectId) ?? null
+  const words = project?.dictionary ?? []
+
+  const save = (next: GrammarSettings) => {
+    setGs(next)
+    patchGrammarSettings(next)
+  }
+
+  return (
+    <section className="settings-section">
+      <h2 className="section-label"><em>04</em> Grammar</h2>
+      <p className="settings-note">
+        Local offline engine (spelling + rule-based grammar). Runs in a background worker.
+      </p>
+      <label className="field">
+        <span>English variant</span>
+        <select
+          value={gs.variant}
+          onChange={(e) => save({ ...gs, variant: e.target.value as EnglishVariant })}
+        >
+          <option value="en-US">English (US)</option>
+          <option value="en-GB">English (UK)</option>
+        </select>
+      </label>
+      <label className="settings-note" style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+        <input
+          type="checkbox"
+          checked={gs.checkDialogue}
+          onChange={(e) => save({ ...gs, checkDialogue: e.target.checked })}
+        />
+        <span>Check dialogue too (grammar/style inside quotes; spelling always runs)</span>
+      </label>
+
+      <h3 className="hand" style={{ marginTop: 16 }}>Rules</h3>
+      <div className="settings-stack">
+        {RULE_DOCS.map((r) => (
+          <label key={r.id} className="settings-note" style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+            <input
+              type="checkbox"
+              checked={gs.rules[r.id]}
+              onChange={(e) => {
+                const rules = { ...gs.rules, [r.id]: e.target.checked } as Record<RuleFamily, boolean>
+                save({ ...gs, rules })
+              }}
+            />
+            <span>
+              <strong>{r.label}</strong>
+              {' — '}
+              {r.why}
+            </span>
+          </label>
+        ))}
+      </div>
+
+      <h3 className="hand" style={{ marginTop: 16 }}>Story dictionary</h3>
+      <label className="field">
+        <span>Story</span>
+        <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+          <option value="">— pick —</option>
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>{p.title || 'Untitled'}</option>
+          ))}
+        </select>
+      </label>
+      {project && (
+        <ul className="settings-stack" style={{ listStyle: 'none', padding: 0 }}>
+          {words.length === 0 && <li className="hand">No custom words yet. Add them from spelling cards in the Editor.</li>}
+          {words.map((w) => (
+            <li key={w} className="settings-row" style={{ justifyContent: 'space-between' }}>
+              <span>{w}</span>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  void updateProject(project.id, {
+                    dictionary: words.filter((x) => x !== w),
+                  })
+                }}
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }
 

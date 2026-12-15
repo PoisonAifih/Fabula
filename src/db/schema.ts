@@ -45,6 +45,8 @@ export interface Project extends Base {
   /** AO3-style work skin CSS (scoped under #workskin). */
   workSkinCss?: string
   workSkinName?: string
+  /** Extra spelling words for this story (names, places, invented terms). */
+  dictionary?: string[]
 }
 
 export interface Timeline extends Scoped {

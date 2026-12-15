@@ -4,11 +4,15 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import {
   chapterPlainText, extractGoogleDocId, listChapters, tipTapToPlain, updateChapter,
 } from '../../db/chapters'
+import { listCharacters } from '../../db/characters'
+import { updateProject } from '../../db/db'
+import { listEntities } from '../../db/entities'
 import type {
   Chapter, EditorIssue, EditorIssueType, Project,
 } from '../../db/schema'
 import { applyIssueToTipTapJson, quoteStillPresent } from '../../editor/apply'
 import { checkGrammar } from '../../editor/grammar'
+import { buildKnownWords } from '../../editor/nlp/knownWords'
 import {
   hashPlain, paragraphsFromTipTapJson,
 } from '../../editor/paragraphs'
@@ -98,6 +102,8 @@ function snippetDiff(quote: string, replacement: string) {
 export default function EditorScreen({ project }: { project: Project }) {
   const { entityId } = useParams()
   const navigate = useNavigate()
+  const characters = useLiveQuery(() => listCharacters(project.id), [project.id], [])
+  const entities = useLiveQuery(() => listEntities(project.id), [project.id], [])
   const chapters = useLiveQuery(() => listChapters(project.id), [project.id])
 
   const isPaste = entityId === PASTE_ID
@@ -280,6 +286,25 @@ export default function EditorScreen({ project }: { project: Project }) {
     }
   }
 
+  const knownWords = useMemo(
+    () => buildKnownWords({
+      characters,
+      entities,
+      dictionary: project.dictionary,
+    }),
+    [characters, entities, project.dictionary],
+  )
+
+  const addToDictionary = async (word: string) => {
+    const w = word.trim()
+    if (!w) return
+    const prev = project.dictionary ?? []
+    if (prev.some((x) => x.toLowerCase() === w.toLowerCase())) return
+    await updateProject(project.id, { dictionary: [...prev, w] })
+    setIssues((list) => list.filter((i) => i.type !== 'spelling' || i.quote.toLowerCase() !== w.toLowerCase()))
+    setToast(`Added “${w}” to dictionary`)
+  }
+
   const runGrammar = async () => {
     abortRef.current?.abort()
     const ctrl = new AbortController()
@@ -291,6 +316,7 @@ export default function EditorScreen({ project }: { project: Project }) {
       const result = await checkGrammar({
         contentJson: chapter?.content ?? '{"type":"doc","content":[]}',
         pastedPlain: pasteMode ? pasteText : gdocSource ? gdocText : undefined,
+        knownWords,
         signal: ctrl.signal,
         onProgress: (done, total) => setProgress(`${done} / ${total}`),
       })
@@ -309,7 +335,7 @@ export default function EditorScreen({ project }: { project: Project }) {
         await persistReview(result.issues, [])
       }
       if (result.issues.length === 0) {
-        setProgress('Offline checks: clean')
+        setProgress('Local checks: clean')
       } else {
         setProgress(null)
       }
@@ -440,7 +466,7 @@ export default function EditorScreen({ project }: { project: Project }) {
             <h2 className="section-label" style={{ margin: '0 0 0.5rem' }}>Grammar & style</h2>
 
             <div className="ed-toolbar">
-              <span className="ed-hint">Offline mechanical checks.</span>
+              <span className="ed-hint">Local spelling and grammar (offline).</span>
               <button
                 type="button"
                 className="btn primary"
@@ -613,6 +639,18 @@ export default function EditorScreen({ project }: { project: Project }) {
                       >
                         Ignore
                       </button>
+                      {iss.type === 'spelling' && (
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            void addToDictionary(iss.quote).then(() => void ignoreIssue(iss))
+                          }}
+                        >
+                          Add to dictionary
+                        </button>
+                      )}
                     </span>
                   </div>
                 ))}

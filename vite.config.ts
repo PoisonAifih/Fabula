@@ -7,4 +7,7 @@ export default defineConfig({
   plugins: [react()],
   clearScreen: false,
   server: { port: 5173, strictPort: true },
+  worker: {
+    format: 'es',
+  },
 })

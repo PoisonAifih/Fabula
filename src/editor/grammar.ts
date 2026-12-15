@@ -1,10 +1,12 @@
 import type { EditorIssue } from '../db/schema'
-import { offlineChecks } from './offline'
+import { runNlpInWorker } from './nlp/client'
+import { getGrammarSettings } from './nlp/settings'
 import { paragraphsFromTipTapJson } from './paragraphs'
 
 export async function checkGrammar(opts: {
   contentJson: string
   pastedPlain?: string
+  knownWords?: string[]
   signal?: AbortSignal
   onProgress?: (done: number, total: number) => void
 }): Promise<
@@ -18,11 +20,27 @@ export async function checkGrammar(opts: {
     paras = paragraphsFromTipTapJson(opts.contentJson)
   }
 
-  opts.onProgress?.(1, 1)
   if (opts.signal?.aborted) {
     return { ok: false, error: 'Cancelled', issues: [] }
   }
 
-  const mechanical = offlineChecks(paras)
-  return { ok: true, issues: mechanical }
+  try {
+    const issues = await runNlpInWorker({
+      paragraphs: paras,
+      knownWords: opts.knownWords ?? [],
+      settings: getGrammarSettings(),
+      signal: opts.signal,
+      onProgress: opts.onProgress,
+    })
+    return { ok: true, issues }
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') {
+      return { ok: false, error: 'Cancelled', issues: [] }
+    }
+    return {
+      ok: false,
+      error: e instanceof Error ? e.message : 'Grammar check failed',
+      issues: [],
+    }
+  }
 }
