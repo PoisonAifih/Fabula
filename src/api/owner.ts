@@ -154,14 +154,17 @@ export function formatSyncPill(
   owner: OwnerState,
   sync: ReturnType<typeof syncEngine.getStatus>,
 ): string {
-  if (owner.status !== 'signed_in') return ''
   if (sync.kind === 'syncing') return 'Syncing…'
   if (sync.kind === 'offline') return 'Offline — changes saved locally'
+  if (sync.kind === 'needs-sign-in') return 'Sign in to keep syncing'
   if (sync.kind === 'error') return `Sync error (${sync.message})`
-  if (sync.lastAt) {
-    const mins = Math.max(0, Math.round((Date.now() - sync.lastAt) / 60000))
-    if (mins <= 0) return 'Synced · just now'
-    return `Synced · ${mins}m ago`
+  if (owner.status === 'signed_in' || sync.lastAt) {
+    if (sync.lastAt) {
+      const mins = Math.max(0, Math.round((Date.now() - sync.lastAt) / 60000))
+      if (mins <= 0) return 'All changes synced'
+      return `Synced · ${mins}m ago`
+    }
+    if (owner.status === 'signed_in') return 'All changes synced'
   }
-  return 'Synced'
+  return ''
 }

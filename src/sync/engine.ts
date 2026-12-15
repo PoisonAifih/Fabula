@@ -2,6 +2,11 @@ import type { FabulaDB } from '../db/db'
 import { db as defaultDb } from '../db/db'
 import { apiBaseUrl } from '../api/config'
 import { apiFetch, readOwnerToken } from '../api/auth'
+import { syncViaFiles } from './fileSync'
+import { createLocalProvider } from './localProvider'
+import { createOwnerProvider } from './ownerProvider'
+import type { SyncProvider } from './provider'
+import { getStorageProviderId } from './settings'
 import {
   SYNC_TABLES, type PullRecord, type PushRecord, type SyncTable,
 } from './tables'
@@ -10,6 +15,7 @@ export type SyncStatus =
   | { kind: 'idle'; lastAt?: number }
   | { kind: 'syncing' }
   | { kind: 'offline' }
+  | { kind: 'needs-sign-in' }
   | { kind: 'error'; message: string }
 
 type Listener = () => void
@@ -20,11 +26,22 @@ type EngineOpts = {
   getToken?: () => string | null
   apiBase?: () => string | undefined
   intervalMs?: number
+  /** Override provider resolution (tests). */
+  getProvider?: () => SyncProvider
 }
 
 function tableOf(database: FabulaDB, name: SyncTable) {
   return database.table(name)
 }
+
+const providerRegistry = new Map<string, SyncProvider>()
+
+export function registerSyncProvider(provider: SyncProvider) {
+  providerRegistry.set(provider.id, provider)
+}
+
+registerSyncProvider(createLocalProvider())
+registerSyncProvider(createOwnerProvider())
 
 export function createSyncEngine(opts: EngineOpts) {
   const database = opts.database
@@ -56,6 +73,12 @@ export function createSyncEngine(opts: EngineOpts) {
     return status
   }
 
+  function resolveProvider(): SyncProvider {
+    if (opts.getProvider) return opts.getProvider()
+    const id = getStorageProviderId()
+    return providerRegistry.get(id) ?? providerRegistry.get('local')!
+  }
+
   async function markDirty(table: string, rowId: string) {
     if (applyingPull) return
     if (!SYNC_TABLES.includes(table as SyncTable)) return
@@ -68,7 +91,6 @@ export function createSyncEngine(opts: EngineOpts) {
     hooksInstalled = true
     for (const name of SYNC_TABLES) {
       const table = tableOf(database, name)
-      // Defer dirty writes so they are not part of the source table's transaction.
       table.hook('creating', function (_key, obj) {
         const id = String((obj as { id?: string }).id ?? _key)
         this.onsuccess = () => { setTimeout(() => { void markDirty(name, id) }, 0) }
@@ -155,7 +177,6 @@ export function createSyncEngine(opts: EngineOpts) {
           since = body.rev
         }
       } finally {
-        // After deferred dirty hooks (setTimeout 0) from puts above.
         await new Promise<void>((r) => setTimeout(r, 0))
         applyingPull = false
       }
@@ -213,21 +234,62 @@ export function createSyncEngine(opts: EngineOpts) {
   }
 
   async function syncOnce() {
-    if (!getToken() || !getBase()) return
     if (running) return
+    const provider = resolveProvider()
+
+    if (provider.id === 'local') {
+      setStatus({ kind: 'idle', lastAt: status.kind === 'idle' ? status.lastAt : undefined })
+      return
+    }
+
+    if (provider.id === 'owner') {
+      if (!getToken() || !getBase()) {
+        setStatus({ kind: 'needs-sign-in' })
+        return
+      }
+      running = true
+      setStatus({ kind: 'syncing' })
+      try {
+        await pullAll()
+        await pushDirty()
+        backoffMs = 1000
+        setStatus({ kind: 'idle', lastAt: Date.now() })
+      } catch (err) {
+        const offline = typeof navigator !== 'undefined' && navigator.onLine === false
+        const message = err instanceof Error ? err.message : 'sync failed'
+        setStatus(offline ? { kind: 'offline' } : { kind: 'error', message })
+        backoffMs = Math.min(backoffMs * 2, 60_000)
+        scheduleTimer(backoffMs)
+      } finally {
+        running = false
+      }
+      return
+    }
+
+    if (!provider.isConfigured()) {
+      setStatus({ kind: 'needs-sign-in' })
+      return
+    }
+
     running = true
     setStatus({ kind: 'syncing' })
     try {
-      await pullAll()
-      await pushDirty()
+      await syncViaFiles({
+        provider,
+        database,
+        onApplying: (v) => { applyingPull = v },
+      })
       backoffMs = 1000
       setStatus({ kind: 'idle', lastAt: Date.now() })
     } catch (err) {
       const offline = typeof navigator !== 'undefined' && navigator.onLine === false
       const message = err instanceof Error ? err.message : 'sync failed'
-      setStatus(offline
-        ? { kind: 'offline' }
-        : { kind: 'error', message })
+      const needsAuth = /401|sign-?in|auth|token/i.test(message)
+      setStatus(
+        offline ? { kind: 'offline' }
+          : needsAuth ? { kind: 'needs-sign-in' }
+            : { kind: 'error', message },
+      )
       backoffMs = Math.min(backoffMs * 2, 60_000)
       scheduleTimer(backoffMs)
     } finally {
@@ -292,12 +354,27 @@ export function createSyncEngine(opts: EngineOpts) {
 
   function startIfSignedIn() {
     installHooks()
-    if (getToken() && getBase()) {
+    const provider = resolveProvider()
+    if (provider.id === 'owner' && getToken() && getBase()) {
+      void onSignedIn()
+      return
+    }
+    if (provider.id !== 'local' && provider.id !== 'owner' && provider.isConfigured()) {
       void onSignedIn()
     }
   }
 
-  /** Test helper: whether applying a pull (should not dirty). */
+  function startForProvider() {
+    installHooks()
+    const provider = resolveProvider()
+    if (provider.id === 'local') {
+      onSignedOut()
+      setStatus({ kind: 'idle' })
+      return
+    }
+    void onSignedIn()
+  }
+
   function isApplyingPull() {
     return applyingPull
   }
@@ -305,6 +382,7 @@ export function createSyncEngine(opts: EngineOpts) {
   return {
     installHooks,
     startIfSignedIn,
+    startForProvider,
     onSignedIn,
     onSignedOut,
     syncNow,
@@ -312,6 +390,7 @@ export function createSyncEngine(opts: EngineOpts) {
     subscribe,
     getStatus,
     isApplyingPull,
+    resolveProvider,
     /** @internal */
     _pullAll: pullAll,
     _pushDirty: pushDirty,

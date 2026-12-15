@@ -4,7 +4,7 @@ import type {
   ID, Project, Reference, Relation, StoryEvent, Timeline, Timetable,
 } from './schema'
 
-export type SyncStateRow = { key: string; rev: number }
+export type SyncStateRow = { key: string; rev: number; payload?: string }
 export type DirtyRow = { id: string; table: string; rowId: string }
 
 export type FabulaDB = Dexie & {
