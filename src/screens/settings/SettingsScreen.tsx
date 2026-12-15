@@ -241,6 +241,14 @@ function GrammarSettingsPanel() {
         />
         <span>Check dialogue too (grammar/style inside quotes; spelling always runs)</span>
       </label>
+      <label className="settings-note" style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+        <input
+          type="checkbox"
+          checked={gs.browserSpellcheck}
+          onChange={(e) => save({ ...gs, browserSpellcheck: e.target.checked })}
+        />
+        <span>Use browser spellcheck too (red underlines; often flags invented names)</span>
+      </label>
 
       <h3 className="hand" style={{ marginTop: 16 }}>Rules</h3>
       <div className="settings-stack">

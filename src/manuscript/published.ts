@@ -4,10 +4,10 @@ export type PublishedTheme = 'light' | 'dark'
 
 const BASE_LIGHT = `
 html, body { margin: 0; padding: 0; background: #fafafa; color: #333; }
-body { font-family: 'Lucida Grande', 'Lucida Sans Unicode', Verdana, Helvetica, sans-serif; font-size: 14px; line-height: 1.286; }
-#workskin { max-width: 42em; margin: 0 auto; padding: 1.5em 1em 3em; }
-#workskin .userstuff { font-family: Georgia, 'Times New Roman', serif; font-size: 1.1em; line-height: 1.5; }
-#workskin .userstuff p { margin: 1.286em 0; }
+body { font-family: 'Lucida Grande', 'Lucida Sans Unicode', Verdana, Helvetica, sans-serif; font-size: 16px; line-height: 1.45; }
+#workskin { max-width: none; margin: 0; padding: 1.25em 1.5em 2.5em; }
+#workskin .userstuff { font-family: Georgia, 'Times New Roman', serif; font-size: 1.05em; line-height: 1.55; }
+#workskin .userstuff p { margin: 1.1em 0; }
 #workskin .userstuff h2, #workskin .userstuff h3 { font-family: Georgia, serif; margin: 1.5em 0 0.75em; }
 #workskin .userstuff blockquote { margin: 1em 2em; border-left: 2px solid #999; padding-left: 1em; }
 #workskin .userstuff hr { border: none; border-top: 1px solid #999; margin: 1.5em 0; }
@@ -18,10 +18,10 @@ body { font-family: 'Lucida Grande', 'Lucida Sans Unicode', Verdana, Helvetica, 
 
 const BASE_DARK = `
 html, body { margin: 0; padding: 0; background: #1a1a1a; color: #ddd; }
-body { font-family: 'Lucida Grande', 'Lucida Sans Unicode', Verdana, Helvetica, sans-serif; font-size: 14px; line-height: 1.286; }
-#workskin { max-width: 42em; margin: 0 auto; padding: 1.5em 1em 3em; }
-#workskin .userstuff { font-family: Georgia, 'Times New Roman', serif; font-size: 1.1em; line-height: 1.5; }
-#workskin .userstuff p { margin: 1.286em 0; }
+body { font-family: 'Lucida Grande', 'Lucida Sans Unicode', Verdana, Helvetica, sans-serif; font-size: 16px; line-height: 1.45; }
+#workskin { max-width: none; margin: 0; padding: 1.25em 1.5em 2.5em; }
+#workskin .userstuff { font-family: Georgia, 'Times New Roman', serif; font-size: 1.05em; line-height: 1.55; }
+#workskin .userstuff p { margin: 1.1em 0; }
 #workskin .userstuff h2, #workskin .userstuff h3 { font-family: Georgia, serif; margin: 1.5em 0 0.75em; }
 #workskin .userstuff blockquote { margin: 1em 2em; border-left: 2px solid #666; padding-left: 1em; }
 #workskin .userstuff hr { border: none; border-top: 1px solid #666; margin: 1.5em 0; }

@@ -4,6 +4,7 @@
   height: 100%;
   min-height: 0;
   flex: 1;
+  color: var(--ink);
 }
 .ms-rail {
   display: flex;
@@ -69,27 +70,28 @@
   align-items: center;
   gap: 4px;
   font-size: 0.72rem;
-  color: var(--paper-muted);
+  color: var(--muted);
 }
 .ms-style-wrap {
   display: inline-flex;
   align-items: center;
   gap: 4px;
 }
-.ms-style-wrap input {
-  width: 7rem;
-  padding: 0.2rem 0.4rem;
-  font-size: 0.75rem;
-}
-.ms-preview-rich {
-  pointer-events: none;
+/* Shared wide panel for Write / HTML / As published / Work skin */
+.ms-panel {
+  width: min(1100px, 100%);
+  margin: 0 auto;
+  box-sizing: border-box;
+  background: color-mix(in srgb, var(--panel) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--panel-edge) 55%, transparent);
+  color: var(--ink);
+  padding: 16px 22px 28px;
+  min-height: min(55vh, 100%);
 }
 .ms-html-view {
   display: grid;
   gap: 8px;
-  padding: 12px 16px 20px;
   min-height: 0;
-  overflow: auto;
 }
 .ms-html-pre {
   margin: 0;
@@ -98,60 +100,54 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.78rem;
   line-height: 1.45;
-  color: var(--paper-ink);
-  background: color-mix(in srgb, var(--paper) 80%, transparent);
-  border: 1px solid color-mix(in srgb, var(--paper-muted) 30%, transparent);
-  padding: 12px;
+  color: inherit;
+  background: transparent;
+  border: none;
+  padding: 0;
 }
 .ms-published {
   display: grid;
   gap: 8px;
   min-height: 0;
-  height: 100%;
-  padding: 0 12px 12px;
+  padding: 0;
+  overflow: visible;
 }
 .ms-published-frame {
   width: 100%;
-  min-height: 55vh;
-  height: 100%;
-  border: 1px solid color-mix(in srgb, var(--paper-muted) 35%, transparent);
-  background: #fff;
+  min-height: 60vh;
+  height: auto;
+  border: none;
+  background: transparent;
+  display: block;
 }
-.ms-skin-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 80;
-  background: color-mix(in srgb, #1a1510 45%, transparent);
-  display: grid;
-  place-items: center;
-  padding: 16px;
-}
-.ms-skin-panel {
-  width: min(640px, 100%);
-  max-height: min(90vh, 800px);
-  overflow: auto;
-  background: var(--paper);
-  color: var(--paper-ink);
-  border: 1px solid color-mix(in srgb, var(--paper-muted) 40%, transparent);
-  box-shadow: var(--shadow);
-  padding: 16px 18px 20px;
+.ms-skin-view {
   display: grid;
   gap: 12px;
+  align-content: start;
 }
-.ms-skin-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+.ms-skin-css-field {
+  display: grid;
+  gap: 6px;
+  min-height: 0;
 }
-.ms-skin-head h2 { margin: 0; font-size: 1.15rem; }
 .ms-skin-css {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.8rem;
-  min-height: 220px;
+  min-height: min(55vh, 28rem);
+  width: 100%;
+  box-sizing: border-box;
   resize: vertical;
+  color: var(--paper-ink);
+  background: color-mix(in srgb, var(--paper) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--paper-muted) 45%, transparent);
+  padding: 10px 12px;
 }
-.ms-skin-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ms-skin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
 .ms-skin-removed {
   margin: 0;
   padding-left: 1.1rem;
@@ -176,55 +172,65 @@
   gap: 4px;
   align-items: center;
   padding: 8px 16px;
-  border-bottom: 1px solid color-mix(in srgb, var(--paper-muted) 25%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--panel-edge) 45%, transparent);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: transparent;
+  color: var(--ink);
 }
 .ms-toolbar .btn { padding: 0.2rem 0.5rem; font-size: 0.72rem; }
 .ms-toolbar .btn.on {
   background: color-mix(in srgb, var(--gold) 25%, transparent);
 }
+.ms-style-wrap input {
+  width: 7rem;
+  padding: 0.2rem 0.4rem;
+  font-size: 0.75rem;
+  color: var(--paper-ink);
+  background: color-mix(in srgb, var(--paper) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--paper-muted) 45%, transparent);
+}
 .ms-save {
   margin-left: auto;
   font-size: 0.72rem;
-  color: var(--paper-muted);
+  color: var(--muted);
 }
 .ms-page-wrap {
   overflow: auto;
   min-height: 0;
-  padding: 18px 16px 28px;
+  padding: 12px 16px 28px;
   display: grid;
   justify-items: center;
-}
-.ms-page {
-  width: min(70ch, 100%);
-  min-height: 60vh;
-  padding: 28px 32px 40px;
-  background:
-    radial-gradient(ellipse at 18% 8%, rgba(255,255,255,0.28), transparent 45%),
-    linear-gradient(var(--paper), var(--paper-2));
-  color: var(--paper-ink);
-  box-shadow: var(--shadow);
-  border: 1px solid color-mix(in srgb, var(--paper-muted) 28%, transparent);
+  align-content: start;
 }
 .ms-editor {
   outline: none;
   font-family: var(--font-display), Georgia, 'Times New Roman', serif;
   font-size: 1.05rem;
   line-height: 1.7;
-  min-height: 50vh;
+  min-height: 12rem;
+  color: var(--ink);
+  caret-color: var(--ink);
+}
+.ms-editor ::selection {
+  background: color-mix(in srgb, var(--gold) 35%, transparent);
 }
 .ms-editor h2 {
   font-size: 1.45rem;
   margin: 1.4em 0 0.5em;
+  color: var(--ink);
 }
 .ms-editor h3 {
   font-size: 1.2rem;
   margin: 1.2em 0 0.4em;
+  color: var(--ink);
 }
 .ms-editor blockquote {
   margin: 0.8em 0;
   padding-left: 1em;
   border-left: 3px solid color-mix(in srgb, var(--gold) 55%, transparent);
-  color: var(--paper-muted);
+  color: var(--muted);
   font-style: italic;
 }
 .ms-editor ul, .ms-editor ol { padding-left: 1.4em; }
@@ -236,7 +242,7 @@
 }
 .ms-editor hr::after {
   content: '❦';
-  color: var(--paper-muted);
+  color: var(--muted);
   letter-spacing: 0.2em;
 }
 .ms-editor .mention {
@@ -253,9 +259,9 @@
   gap: 12px;
   align-items: center;
   padding: 8px 16px 12px;
-  border-top: 1px solid color-mix(in srgb, var(--paper-muted) 25%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--panel-edge) 45%, transparent);
   font-size: 0.78rem;
-  color: var(--paper-muted);
+  color: var(--muted);
 }
 .ms-gdoc {
   width: min(70ch, 100%);

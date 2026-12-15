@@ -29,11 +29,12 @@ import { tipTapToHtml } from '../../manuscript/html'
 import { prettyPrintHtml } from '../../manuscript/prettyHtml'
 import { buildPublishedSrcdoc, type PublishedTheme } from '../../manuscript/published'
 import { classesFromSkinCss, sanitizeWorkSkinCss } from '../../manuscript/sanitizeCss'
+import { getGrammarSettings } from '../../editor/nlp/settings'
 import LinkGoogleDocDialog from './LinkGoogleDocDialog'
 import WorkSkinPanel from './WorkSkinPanel'
 import './manuscript.css'
 
-type ViewMode = 'write' | 'rich' | 'html' | 'published'
+type ViewMode = 'write' | 'html' | 'published' | 'skin'
 
 function viewModeKey(projectId: ID) {
   return `fabula.msView.${projectId}`
@@ -42,7 +43,8 @@ function viewModeKey(projectId: ID) {
 function loadViewMode(projectId: ID): ViewMode {
   try {
     const v = localStorage.getItem(viewModeKey(projectId))
-    if (v === 'write' || v === 'rich' || v === 'html' || v === 'published') return v
+    if (v === 'rich') return 'write'
+    if (v === 'write' || v === 'html' || v === 'published' || v === 'skin') return v
   } catch { /* */ }
   return 'write'
 }
@@ -142,7 +144,6 @@ export default function ManuscriptScreen({ project }: { project: Project }) {
   const [linkOpen, setLinkOpen] = useState(false)
   const [syncMsg, setSyncMsg] = useState<string | null>(null)
   const [syncBusy, setSyncBusy] = useState(false)
-  const [skinOpen, setSkinOpen] = useState(false)
   const [exportWithSkin, setExportWithSkin] = useState(true)
   const [viewMode, setViewMode] = useState<ViewMode>(() => loadViewMode(project.id))
 
@@ -266,9 +267,6 @@ ${sections}
             />
             Include work skin in .html
           </label>
-          <button type="button" className="btn" onClick={() => setSkinOpen(true)}>
-            Work skin…
-          </button>
           {(syncMsg || project.googleDoc?.syncedAt) && (
             <p className="hand" style={{ margin: 0, fontSize: '0.75rem' }}>
               {syncMsg ?? formatSyncedAgo(project.googleDoc?.syncedAt)}
@@ -277,9 +275,6 @@ ${sections}
         </div>
         {linkOpen && (
           <LinkGoogleDocDialog project={project} onClose={() => setLinkOpen(false)} />
-        )}
-        {skinOpen && (
-          <WorkSkinPanel project={project} onClose={() => setSkinOpen(false)} />
         )}
         <ul className="ms-list">
           {chapters.map((c, i) => (
@@ -337,7 +332,6 @@ ${sections}
             totalWords={totalWords}
             viewMode={viewMode}
             onViewMode={setMode}
-            onOpenSkin={() => setSkinOpen(true)}
             onDeleted={() => navigate(`/p/${project.id}/manuscript`)}
           />
         ) : (
@@ -358,7 +352,7 @@ function escapeHtml(s: string) {
 
 function ChapterPane({
   project, chapter, chapters, events, characters, places, nameById, nameByIdRef,
-  mentionItemsRef, chapterWords, totalWords, viewMode, onViewMode, onOpenSkin, onDeleted,
+  mentionItemsRef, chapterWords, totalWords, viewMode, onViewMode, onDeleted,
 }: {
   project: Project
   chapter: Chapter
@@ -373,7 +367,6 @@ function ChapterPane({
   totalWords: number
   viewMode: ViewMode
   onViewMode: (m: ViewMode) => void
-  onOpenSkin: () => void
   onDeleted: () => void
 }) {
   const navigate = useNavigate()
@@ -384,13 +377,21 @@ function ChapterPane({
   const [previewTick, setPreviewTick] = useState(0)
   const [pubTheme, setPubTheme] = useState<PublishedTheme>('light')
   const [styleClass, setStyleClass] = useState('')
+  const [skinCss, setSkinCss] = useState(project.workSkinCss ?? '')
+  const [skinName, setSkinName] = useState(project.workSkinName ?? '')
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const latestJson = useRef(chapter.content)
   const chapterId = chapter.id
   const chapterIndex = chapters.findIndex((c) => c.id === chapter.id)
+
+  useEffect(() => {
+    setSkinCss(project.workSkinCss ?? '')
+    setSkinName(project.workSkinName ?? '')
+  }, [project.id, project.workSkinCss, project.workSkinName])
+
   const skinClasses = useMemo(
-    () => classesFromSkinCss(project.workSkinCss ?? ''),
-    [project.workSkinCss],
+    () => classesFromSkinCss(skinCss),
+    [skinCss],
   )
 
   const parsedGdoc = parseGoogleDocUrl(gdocUrl)
@@ -527,7 +528,10 @@ function ChapterPane({
     ],
     content: parseDoc(chapter.content),
     editorProps: {
-      attributes: { class: 'ms-editor', spellcheck: 'true' },
+      attributes: {
+        class: 'ms-editor',
+        spellcheck: getGrammarSettings().browserSpellcheck ? 'true' : 'false',
+      },
       handleClick: (_view, _pos, event) => {
         const t = event.target as HTMLElement | null
         const mentionEl = t?.closest?.('.mention') as HTMLElement | null
@@ -546,6 +550,20 @@ function ChapterPane({
       scheduleSave(JSON.stringify(ed.getJSON()))
     },
   }, [chapterId, scheduleSave, suggestionRender, navigate])
+
+  useEffect(() => {
+    if (!editor) return
+    const apply = () => {
+      const on = getGrammarSettings().browserSpellcheck
+      editor.view.dom.setAttribute('spellcheck', on ? 'true' : 'false')
+    }
+    apply()
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'fabula.grammar.settings') apply()
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [editor])
 
   // rename-safe: refresh mention DOM labels when names change
   useEffect(() => {
@@ -594,7 +612,7 @@ function ChapterPane({
   const published = buildPublishedSrcdoc({
     title: title || chapter.title || 'Chapter',
     chapterHtml: liveHtml,
-    workSkinCss: project.workSkinCss,
+    workSkinCss: skinCss,
     theme: pubTheme,
   })
 
@@ -620,9 +638,9 @@ function ChapterPane({
       <div className="ms-views" role="tablist" aria-label="Manuscript view">
         {([
           ['write', 'Write'],
-          ['rich', 'Rich text'],
           ['html', 'HTML'],
           ['published', 'As published'],
+          ['skin', 'Work skin'],
         ] as const).map(([id, label]) => (
           <button
             key={id}
@@ -638,7 +656,6 @@ function ChapterPane({
             {label}
           </button>
         ))}
-        <button type="button" className="btn" onClick={onOpenSkin}>Work skin…</button>
         {viewMode === 'published' && (
           <>
             <button type="button" className="btn" disabled={chapterIndex <= 0} onClick={() => goChapter(-1)}>
@@ -818,7 +835,7 @@ function ChapterPane({
             />
           </div>
         ) : viewMode === 'write' ? (
-          <div className="ms-page">
+          <div className="ms-panel ms-page">
             {gdocId && preferLocal && (
               <p style={{ marginTop: 0, fontSize: '0.78rem', color: 'var(--paper-muted)' }}>
                 Local text mode.{' '}
@@ -829,10 +846,8 @@ function ChapterPane({
             )}
             <EditorContent editor={editor} />
           </div>
-        ) : viewMode === 'rich' ? (
-          <div className="ms-page ms-preview-rich" dangerouslySetInnerHTML={{ __html: liveHtml }} />
         ) : viewMode === 'html' ? (
-          <div className="ms-html-view">
+          <div className="ms-panel ms-html-view">
             <button
               type="button"
               className="btn"
@@ -842,8 +857,8 @@ function ChapterPane({
             </button>
             <pre className="ms-html-pre">{prettyHtml || '<!-- empty -->'}</pre>
           </div>
-        ) : (
-          <div className="ms-published">
+        ) : viewMode === 'published' ? (
+          <div className="ms-panel ms-published">
             {published.removed.length > 0 && (
               <ul className="ms-skin-removed">
                 {published.removed.map((r) => <li key={r}>{r}</li>)}
@@ -854,8 +869,25 @@ function ChapterPane({
               className="ms-published-frame"
               srcDoc={published.srcdoc}
               sandbox=""
+              onLoad={(e) => {
+                const frame = e.currentTarget
+                try {
+                  const doc = frame.contentDocument
+                  const h = doc?.documentElement?.scrollHeight
+                    ?? doc?.body?.scrollHeight
+                  if (h && h > 0) frame.style.height = `${h + 8}px`
+                } catch { /* */ }
+              }}
             />
           </div>
+        ) : (
+          <WorkSkinPanel
+            project={project}
+            css={skinCss}
+            name={skinName}
+            onCssChange={setSkinCss}
+            onNameChange={setSkinName}
+          />
         )}
       </div>
 

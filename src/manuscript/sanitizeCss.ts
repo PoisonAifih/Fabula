@@ -43,16 +43,3 @@ export function classesFromSkinCss(css: string): string[] {
   while ((m = re.exec(css))) found.add(m[1])
   return [...found].sort()
 }
-
-export const AO3_SKIN_EXAMPLE = `/* Scoped under #workskin — AO3 work skin style */
-#workskin .letter {
-  font-family: monospace;
-  border: 1px solid;
-  padding: 0.75em 1em;
-  white-space: pre-wrap;
-}
-#workskin .whisper {
-  font-style: italic;
-  opacity: 0.9;
-}
-`

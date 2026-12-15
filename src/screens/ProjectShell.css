@@ -185,6 +185,24 @@
   overflow: hidden;
   padding: 0;
 }
+/* Manuscript: leather cream ink in dark; parchment dark ink in light */
+:root:not([data-theme='light']) .workspace.page:has(.ms) {
+  color: var(--ink);
+  background-color: var(--desk-2);
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(201, 164, 92, 0.1), transparent 55%),
+    linear-gradient(180deg, var(--desk-1), var(--desk-2));
+  --btn-ink: var(--gold);
+  --btn-edge: var(--gold-dim);
+}
+:root[data-theme='light'] .workspace.page:has(.ms) {
+  color: var(--ink);
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(ellipse at 15% 0%, rgba(255,255,255,0.35), transparent 50%),
+    radial-gradient(ellipse at 100% 100%, rgba(120, 85, 40, 0.2), transparent 55%),
+    linear-gradient(var(--paper), var(--paper-2));
+}
 .workspace.page .section-label { color: var(--accent); border-color: var(--paper-muted); }
 .workspace.page .section-label em { color: var(--paper-muted); }
 
