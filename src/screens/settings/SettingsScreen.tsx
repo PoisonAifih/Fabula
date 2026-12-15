@@ -7,6 +7,16 @@ import {
 } from '../../api/owner'
 import { apiEnabled } from '../../api/config'
 import { syncEngine } from '../../sync/engine'
+import {
+  getLastBackupAt, getStorageProviderId, needsBackupWarning, setLastBackupAt,
+  setStorageProviderId,
+} from '../../sync/settings'
+import {
+  clearS3Credentials, emptyS3Credentials, getS3Credentials, setS3Credentials,
+  type S3Credentials,
+} from '../../sync/s3/credentials'
+import { testS3Connection } from '../../sync/s3Provider'
+import type { ProviderId } from '../../sync/provider'
 import { db, updateProject } from '../../db/db'
 import {
   BackupError, backupFilename, downloadBackup, exportAll, importBackup,
@@ -20,8 +30,8 @@ import {
   type EnglishVariant, type GrammarSettings, type RuleFamily,
 } from '../../editor/nlp/settings'
 import {
-  connectGoogleDocs, disconnectGoogleDocs, DRIVE_FILE_SCOPE,
-  getGoogleClientId, grantedGoogleScopes, isGoogleConnected,
+  connectGoogleDocs, disconnectGoogleDocs, DRIVE_APPDATA_SCOPE, DRIVE_FILE_SCOPE,
+  ensureAppDataToken, getGoogleClientId, grantedGoogleScopes, isGoogleConnected,
   isTauriShell, setGoogleClientId, subscribeGoogleAuth,
 } from '../../gdocs/auth'
 import { useTheme } from '../../theme/useTheme'
@@ -55,9 +65,11 @@ export default function SettingsScreen() {
         <h1>Settings</h1>
       </header>
 
+      <StorageSyncSettings />
+
       {apiEnabled() && (
         <section className="settings-section">
-          <h2 className="section-label"><em>01</em> Account & Sync</h2>
+          <h2 className="section-label"><em>01b</em> Owner server</h2>
           {owner.status === 'loading' && <p className="hand">Checking sign-in…</p>}
           {owner.status === 'error' && (
             <p className="settings-err">
@@ -151,6 +163,7 @@ export default function SettingsScreen() {
               try {
                 const data = await exportAll()
                 downloadBackup(data, backupFilename('fabula-library', data.exportedAt))
+                setLastBackupAt(Date.now())
                 setBackupMsg(null)
               } catch (e) {
                 setBackupMsg(e instanceof BackupError ? e.message : 'Export failed.')
@@ -440,6 +453,185 @@ function LanguageToolAdvanced() {
         </div>
       )}
     </div>
+  )
+}
+
+function StorageSyncSettings() {
+  const sync = useSyncStatus()
+  const [provider, setProvider] = useState<ProviderId>(() => getStorageProviderId())
+  const [s3, setS3] = useState<S3Credentials>(() => getS3Credentials())
+  const [msg, setMsg] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [backupWarn] = useState(() => needsBackupWarning())
+  const lastBackup = getLastBackupAt()
+
+  const select = (id: ProviderId) => {
+    setStorageProviderId(id)
+    setProvider(id)
+    syncEngine.startForProvider()
+  }
+
+  const corsSnippet = `[
+  {
+    "AllowedOrigins": [
+      "https://YOUR_PAGES_DOMAIN",
+      "http://localhost:5173",
+      "tauri://localhost"
+    ],
+    "AllowedMethods": ["GET", "PUT", "DELETE", "HEAD"],
+    "AllowedHeaders": ["*"],
+    "ExposeHeaders": ["ETag"]
+  }
+]`
+
+  return (
+    <section className="settings-section">
+      <h2 className="section-label"><em>01</em> Storage & sync</h2>
+      <p className="settings-note">
+        Dexie stays the working copy on this device. Sync runs in the background.
+        Stored in your own Drive/bucket, readable by you — not encrypted in v1.
+      </p>
+      {backupWarn && (
+        <p className="settings-err">
+          This library has not synced or exported a backup in over 7 days.
+          {lastBackup ? ` Last backup: ${new Date(lastBackup).toLocaleString()}.` : ''}
+        </p>
+      )}
+      <div className="settings-stack">
+        {([
+          ['local', 'Local only'],
+          ['gdrive', 'Google Drive'],
+          ['s3', 'My own bucket'],
+          ...(apiEnabled() ? [['owner', 'Owner server']] as const : []),
+        ] as const).map(([id, label]) => (
+          <label key={id} className="settings-note" style={{ display: 'flex', gap: 8 }}>
+            <input
+              type="radio"
+              name="storage-provider"
+              checked={provider === id}
+              onChange={() => select(id)}
+            />
+            <span>{label}</span>
+          </label>
+        ))}
+      </div>
+
+      <p className="hand settings-note">
+        {sync.kind === 'syncing' && 'Syncing…'}
+        {sync.kind === 'idle' && (sync.lastAt
+          ? `Last synced ${new Date(sync.lastAt).toLocaleString()}`
+          : 'All changes synced (or local only)')}
+        {sync.kind === 'offline' && 'Offline — changes saved locally'}
+        {sync.kind === 'needs-sign-in' && 'Sign in to keep syncing'}
+        {sync.kind === 'error' && `Sync error: ${sync.message}`}
+      </p>
+      <div className="settings-row">
+        <button type="button" className="btn" disabled={busy || provider === 'local'} onClick={() => void syncEngine.syncNow()}>
+          Sync now
+        </button>
+        <button
+          type="button"
+          className="btn"
+          onClick={async () => {
+            try {
+              const data = await exportAll()
+              downloadBackup(data, backupFilename('fabula-library', data.exportedAt))
+              setLastBackupAt(Date.now())
+              setMsg('Backup downloaded.')
+            } catch (e) {
+              setMsg(e instanceof BackupError ? e.message : 'Backup failed.')
+            }
+          }}
+        >
+          Download a full backup (.json)
+        </button>
+      </div>
+
+      {provider === 'gdrive' && (
+        <div className="settings-stack" style={{ marginTop: 8 }}>
+          <p className="settings-note">
+            Default: hidden app folder (<code>drive.appdata</code>). No full Drive access.
+          </p>
+          <button
+            type="button"
+            className="btn primary"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true)
+              void ensureAppDataToken({ interactive: true })
+                .then(() => {
+                  setMsg('Google Drive sync connected.')
+                  syncEngine.startForProvider()
+                })
+                .catch((e) => setMsg(e instanceof Error ? e.message : 'Connect failed'))
+                .finally(() => setBusy(false))
+            }}
+          >
+            Connect Google Drive sync
+          </button>
+          {grantedGoogleScopes().includes(DRIVE_APPDATA_SCOPE) && (
+            <p className="hand">drive.appdata granted</p>
+          )}
+        </div>
+      )}
+
+      {provider === 's3' && (
+        <div className="settings-stack" style={{ marginTop: 8 }}>
+          <p className="settings-note">
+            <strong>Only if you know what this is.</strong> Works with R2 / B2 / MinIO / AWS.
+            Keys stay in this browser profile only — never synced to Fabula servers.
+            Anyone with this profile can read the keys; use a key scoped to ONE bucket/prefix.
+          </p>
+          {(['endpoint', 'region', 'bucket', 'prefix', 'accessKeyId', 'secretAccessKey'] as const).map((field) => (
+            <label key={field} className="field">
+              <span>{field}</span>
+              <input
+                type={field === 'secretAccessKey' ? 'password' : 'text'}
+                value={s3[field]}
+                onChange={(e) => {
+                  const next = { ...s3, [field]: e.target.value }
+                  setS3(next)
+                  setS3Credentials(next)
+                }}
+              />
+            </label>
+          ))}
+          <pre className="settings-note" style={{ whiteSpace: 'pre-wrap', fontSize: '0.75rem' }}>{corsSnippet}</pre>
+          <div className="settings-row">
+            <button
+              type="button"
+              className="btn"
+              disabled={busy}
+              onClick={() => {
+                setS3Credentials(s3)
+                setBusy(true)
+                void testS3Connection(s3)
+                  .then(() => {
+                    setMsg('Bucket probe ok.')
+                    syncEngine.startForProvider()
+                  })
+                  .catch((e) => setMsg(e instanceof Error ? e.message : 'Test failed'))
+                  .finally(() => setBusy(false))
+              }}
+            >
+              Test connection
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                clearS3Credentials()
+                setS3(emptyS3Credentials())
+                setMsg('Cleared bucket keys on this device.')
+              }}
+            >
+              Clear keys
+            </button>
+          </div>
+        </div>
+      )}
+      {msg && <p className="settings-note">{msg}</p>}
+    </section>
   )
 }
 

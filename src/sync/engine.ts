@@ -7,6 +7,7 @@ import { createGoogleDriveProvider } from './gdriveProvider'
 import { createLocalProvider } from './localProvider'
 import { createOwnerProvider } from './ownerProvider'
 import type { SyncProvider } from './provider'
+import { createS3Provider } from './s3Provider'
 import { getStorageProviderId } from './settings'
 import {
   SYNC_TABLES, type PullRecord, type PushRecord, type SyncTable,
@@ -44,6 +45,7 @@ export function registerSyncProvider(provider: SyncProvider) {
 registerSyncProvider(createLocalProvider())
 registerSyncProvider(createOwnerProvider())
 registerSyncProvider(createGoogleDriveProvider())
+registerSyncProvider(createS3Provider())
 
 export function createSyncEngine(opts: EngineOpts) {
   const database = opts.database
