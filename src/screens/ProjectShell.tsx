@@ -1,12 +1,24 @@
-import { Link, NavLink, Navigate, useParams } from 'react-router-dom'
+import { Link, NavLink, Navigate, useLocation, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, projectCounts, updateProject } from '../db/db'
 import type { Project } from '../db/schema'
 import YearInput from '../components/YearInput'
+import SyncPill from '../components/SyncPill'
 import CharactersScreen from './characters/CharactersScreen'
 import TreesScreen from './trees/TreesScreen'
 import TimelinesScreen from './timelines/TimelinesScreen'
 import TimetablesScreen from './timetables/TimetablesScreen'
+import MapScreen from './map/MapScreen'
+import ReferencesScreen from './references/ReferencesScreen'
+import ManuscriptScreen from './manuscript/ManuscriptScreen'
+import EditorScreen from './editor/EditorScreen'
+import ArchivistScreen from './archivist/ArchivistScreen'
+import { listChapters, countChapterWords } from '../db/chapters'
+import { listOpenAlerts } from '../db/alerts'
+import {
+  BackupError, backupFilename, downloadBackup, exportProject,
+} from '../lib/backup'
+import { settingsLinkState } from '../lib/navBack'
 import { useTheme } from '../theme/useTheme'
 import './ProjectShell.css'
 
@@ -19,13 +31,16 @@ const TABS = [
   { id: 'map', label: 'Universe Map', glyph: '✧', phase: 3 },
   { id: 'references', label: 'References', glyph: '✉', phase: 4 },
   { id: 'manuscript', label: 'Manuscript', glyph: '✎', phase: 4 },
+  { id: 'editor', label: 'Editor', glyph: '✍', phase: 6 },
   { id: 'archivist', label: 'Archivist', glyph: '⚜', phase: 5 },
 ] as const
 
 export default function ProjectShell() {
   const { theme, toggle } = useTheme()
+  const location = useLocation()
   const { projectId = '', tab = 'overview' } = useParams()
   const project = useLiveQuery(() => db.projects.get(projectId), [projectId], null)
+  const openAlerts = useLiveQuery(() => listOpenAlerts(projectId), [projectId], [])
 
   if (project === null) return null // loading
   if (!project || project.deletedAt) return <Navigate to="/" replace />
@@ -49,17 +64,45 @@ export default function ProjectShell() {
               key={t.id}
               to={`/p/${projectId}/${t.id}`}
               className={() => `bookmark ${current.id === t.id ? 'on' : ''}`}
-              end={t.id !== 'characters' && t.id !== 'trees' && t.id !== 'timelines' && t.id !== 'timetables'}
+              end={t.id !== 'characters' && t.id !== 'trees' && t.id !== 'timelines' && t.id !== 'timetables' && t.id !== 'map' && t.id !== 'references' && t.id !== 'manuscript' && t.id !== 'editor'}
             >
               <span className="bookmark-glyph" aria-hidden>{t.glyph}</span>
-              <span className="bookmark-label">{t.label}</span>
+              <span className="bookmark-label">
+                {t.label}
+                {t.id === 'archivist' && openAlerts.length > 0 ? ` (${openAlerts.length})` : ''}
+              </span>
             </NavLink>
           ))}
         </nav>
 
-        <button className="rail-theme btn" onClick={toggle} title="Switch theme">
-          {theme === 'dark' ? 'Parchment theme' : 'Leather theme'}
-        </button>
+        <div className="rail-foot">
+          <SyncPill className="rail-theme" />
+          <button
+            type="button"
+            className="rail-theme btn"
+            onClick={async () => {
+              try {
+                const data = await exportProject(project.id)
+                downloadBackup(data, backupFilename(project.title, data.exportedAt))
+              } catch (e) {
+                alert(e instanceof BackupError ? e.message : 'Export failed.')
+              }
+            }}
+          >
+            Export this story
+          </button>
+          <Link
+            to="/settings"
+            state={settingsLinkState(location.pathname, location.search)}
+            className="rail-theme btn"
+            title="Settings"
+          >
+            ⚙ Settings
+          </Link>
+          <button className="rail-theme btn" onClick={toggle} title="Switch theme">
+            {theme === 'dark' ? 'Parchment theme' : 'Leather theme'}
+          </button>
+        </div>
       </aside>
 
       <main className="workspace page">
@@ -73,8 +116,16 @@ export default function ProjectShell() {
           <TimelinesScreen project={project} />
         ) : current.id === 'timetables' ? (
           <TimetablesScreen project={project} />
+        ) : current.id === 'map' ? (
+          <MapScreen project={project} />
+        ) : current.id === 'references' ? (
+          <ReferencesScreen project={project} />
+        ) : current.id === 'manuscript' ? (
+          <ManuscriptScreen project={project} />
+        ) : current.id === 'editor' ? (
+          <EditorScreen project={project} />
         ) : (
-          <ComingSoon label={current.label} phase={current.phase} />
+          <ArchivistScreen project={project} />
         )}
       </main>
     </div>
@@ -83,14 +134,20 @@ export default function ProjectShell() {
 
 function Overview({ project }: { project: Project }) {
   const counts = useLiveQuery(() => projectCounts(project.id), [project.id])
+  const chapters = useLiveQuery(() => listChapters(project.id), [project.id], [])
+  const manuscriptWords = chapters.reduce((n, c) => n + countChapterWords(c), 0)
   const stats: [string, number | undefined][] = [
     ['Family trees', counts?.trees],
     ['Timelines', counts?.timelines],
     ['Events', counts?.events],
     ['Timetables', counts?.timetables],
     ['Map boards', counts?.boards],
+    ['Places', counts?.places],
+    ['Factions', counts?.factions],
+    ['Items', counts?.items],
     ['References', counts?.references],
     ['Chapters', counts?.chapters],
+    ['Manuscript words', manuscriptWords],
     ['Open warnings', counts?.alerts],
   ]
 
@@ -295,14 +352,5 @@ function EraSettings({ project }: { project: Project }) {
         </>
       )}
     </>
-  )
-}
-
-function ComingSoon({ label, phase }: { label: string; phase: number }) {
-  return (
-    <div className="coming">
-      <h2>{label}</h2>
-      <p className="hand">These pages are still blank. Arriving in phase {phase}.</p>
-    </div>
   )
 }

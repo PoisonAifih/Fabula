@@ -1,0 +1,52 @@
+import { sanitizeWorkSkinCss } from './sanitizeCss'
+
+export type PublishedTheme = 'light' | 'dark'
+
+const BASE_LIGHT = `
+html, body { margin: 0; padding: 0; background: #fafafa; color: #333; }
+body { font-family: 'Lucida Grande', 'Lucida Sans Unicode', Verdana, Helvetica, sans-serif; font-size: 14px; line-height: 1.286; }
+#workskin { max-width: 42em; margin: 0 auto; padding: 1.5em 1em 3em; }
+#workskin .userstuff { font-family: Georgia, 'Times New Roman', serif; font-size: 1.1em; line-height: 1.5; }
+#workskin .userstuff p { margin: 1.286em 0; }
+#workskin .userstuff h2, #workskin .userstuff h3 { font-family: Georgia, serif; margin: 1.5em 0 0.75em; }
+#workskin .userstuff blockquote { margin: 1em 2em; border-left: 2px solid #999; padding-left: 1em; }
+#workskin .userstuff hr { border: none; border-top: 1px solid #999; margin: 1.5em 0; }
+#workskin .userstuff ul, #workskin .userstuff ol { margin: 1em 0; padding-left: 2em; }
+#workskin .landmark { font-size: 1.2em; border-bottom: 1px solid #bbb; padding-bottom: 0.25em; }
+#workskin .mention { background: transparent; }
+`
+
+const BASE_DARK = `
+html, body { margin: 0; padding: 0; background: #1a1a1a; color: #ddd; }
+body { font-family: 'Lucida Grande', 'Lucida Sans Unicode', Verdana, Helvetica, sans-serif; font-size: 14px; line-height: 1.286; }
+#workskin { max-width: 42em; margin: 0 auto; padding: 1.5em 1em 3em; }
+#workskin .userstuff { font-family: Georgia, 'Times New Roman', serif; font-size: 1.1em; line-height: 1.5; }
+#workskin .userstuff p { margin: 1.286em 0; }
+#workskin .userstuff h2, #workskin .userstuff h3 { font-family: Georgia, serif; margin: 1.5em 0 0.75em; }
+#workskin .userstuff blockquote { margin: 1em 2em; border-left: 2px solid #666; padding-left: 1em; }
+#workskin .userstuff hr { border: none; border-top: 1px solid #666; margin: 1.5em 0; }
+#workskin .userstuff ul, #workskin .userstuff ol { margin: 1em 0; padding-left: 2em; }
+#workskin .landmark { font-size: 1.2em; border-bottom: 1px solid #555; padding-bottom: 0.25em; }
+#workskin .mention { background: transparent; }
+`
+
+export function buildPublishedSrcdoc(opts: {
+  title: string
+  chapterHtml: string
+  workSkinCss?: string
+  theme: PublishedTheme
+}): { srcdoc: string; removed: string[] } {
+  const sanitized = sanitizeWorkSkinCss(opts.workSkinCss ?? '')
+  const base = opts.theme === 'dark' ? BASE_DARK : BASE_LIGHT
+  const title = opts.title.replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const srcdoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+${base}
+${sanitized.css}
+</style></head><body>
+<div id="workskin"><div class="userstuff">
+<h3 class="landmark heading">${title}</h3>
+${opts.chapterHtml}
+</div></div>
+</body></html>`
+  return { srcdoc, removed: sanitized.removed }
+}

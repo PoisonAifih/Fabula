@@ -3,7 +3,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
-import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { listCharacters } from '../../db/characters'
 import { db } from '../../db/db'
@@ -12,9 +12,11 @@ import {
   descendantIdsOf, directChildrenOf, isBlockEvent, listEvents, listTimelines,
   topLevelEvents, updateEvent, updateTimeline, wouldCreateCycle,
 } from '../../db/timelines'
+import { listReferencesForLinked } from '../../db/references'
 import type { Character, ID, Project, StoryEvent, Timeline } from '../../db/schema'
 import { checkChildInParent, checkEvent, isPlaceholder } from '../../lib/checks'
 import { monogram } from '../../lib/portrait'
+import AlertBadge from '../../components/AlertBadge'
 import YearInput from '../../components/YearInput'
 import {
   formatStoryRange, formatStoryTime, storyTimeYear, stripRangeEnd, type TimeMode,
@@ -1426,6 +1428,27 @@ function BinderView({
   )
 }
 
+function EventReferences({ projectId, eventId }: { projectId: ID; eventId: ID }) {
+  const refs = useLiveQuery(
+    () => listReferencesForLinked(projectId, eventId),
+    [projectId, eventId],
+    [],
+  )
+  if (refs.length === 0) return null
+  return (
+    <div className="field">
+      <span>References</span>
+      <div className="tl-ref-chips">
+        {refs.map((r) => (
+          <Link key={r.id} to={`/p/${projectId}/references/${r.id}`} className="tl-chip">
+            {r.title}
+          </Link>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function EventEditor({
   project, event, draft, timelines, events, characters, display, focusId,
   onClose, onCreated, onDeleted, onEnterBlock,
@@ -1595,7 +1618,10 @@ function EventEditor({
     <div className="tl-editor-veil" onClick={onClose}>
       <aside className="tl-editor parchment-card" onClick={(e) => e.stopPropagation()}>
         <div className="tl-editor-head">
-          <h2>{event ? 'Event' : 'New event'}</h2>
+          <h2>
+            {event ? 'Event' : 'New event'}
+            {event && <AlertBadge projectId={project.id} sourceId={event.id} />}
+          </h2>
           <button type="button" className="btn" onClick={onClose}>Close</button>
         </div>
 
@@ -1830,6 +1856,8 @@ function EventEditor({
             onBlur={() => { if (event) persist({ notes }) }}
           />
         </label>
+
+        {event && <EventReferences projectId={project.id} eventId={event.id} />}
 
         <div className="tl-chars">
           <span className="field"><span>Linked characters</span></span>

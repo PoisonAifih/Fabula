@@ -1,4 +1,8 @@
-.theme-toggle { position: fixed; top: 14px; right: 16px; z-index: 20; }
+.library-top-actions {
+  position: fixed; top: 14px; right: 16px; z-index: 20;
+  display: flex; gap: 8px; align-items: center;
+}
+.theme-toggle { position: static; }
 
 .library { max-width: 1200px; margin: 0 auto; padding: 56px 16px 80px; }
 
@@ -19,6 +23,19 @@
 }
 .library-head h1 { font-size: clamp(2.6rem, 6vw, 4rem); color: var(--gold); text-shadow: 0 2px 12px rgba(0,0,0,0.4); }
 .library-head p { margin: 0; font-style: italic; color: var(--muted); }
+.library-actions { margin-top: 16px; display: flex; justify-content: center; gap: 10px; }
+.backup-menu { position: relative; display: inline-block; }
+.backup-pop {
+  position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+  z-index: 15; display: grid; gap: 4px; min-width: 200px;
+  padding: 8px; background: var(--panel); border: 1px solid var(--panel-edge);
+  box-shadow: var(--shadow);
+}
+.backup-pop .btn { width: 100%; justify-content: center; }
+.library-backup-msg {
+  margin: 12px auto 0; max-width: 36rem;
+  font-size: 0.9rem; color: var(--gold);
+}
 
 .shelf {
   display: grid;

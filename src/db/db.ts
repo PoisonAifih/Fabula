@@ -4,7 +4,10 @@ import type {
   ID, Project, Reference, Relation, StoryEvent, Timeline, Timetable,
 } from './schema'
 
-export const db = new Dexie('fabula') as Dexie & {
+export type SyncStateRow = { key: string; rev: number }
+export type DirtyRow = { id: string; table: string; rowId: string }
+
+export type FabulaDB = Dexie & {
   projects: EntityTable<Project, 'id'>
   timelines: EntityTable<Timeline, 'id'>
   events: EntityTable<StoryEvent, 'id'>
@@ -17,38 +20,65 @@ export const db = new Dexie('fabula') as Dexie & {
   references: EntityTable<Reference, 'id'>
   chapters: EntityTable<Chapter, 'id'>
   alerts: EntityTable<ArchivistAlert, 'id'>
+  sync_state: EntityTable<SyncStateRow, 'key'>
+  dirty: EntityTable<DirtyRow, 'id'>
 }
 
 const scoped = 'id, projectId, updatedAt'
 
-db.version(1).stores({
-  projects: 'id, updatedAt',
-  timelines: scoped,
-  events: `${scoped}, timelineId, storyTime`,
-  characters: `${scoped}, name`,
-  relations: `${scoped}, fromId, toId`,
-  trees: scoped,
-  entities: `${scoped}, kind`,
-  boards: scoped,
-  references: scoped,
-  chapters: `${scoped}, order`,
-  alerts: `${scoped}, status`,
-})
+export function createFabulaDb(name = 'fabula'): FabulaDB {
+  const database = new Dexie(name) as FabulaDB
 
-db.version(2).stores({
-  projects: 'id, updatedAt',
-  timelines: scoped,
-  events: `${scoped}, timelineId, storyTime`,
-  characters: `${scoped}, name`,
-  relations: `${scoped}, fromId, toId`,
-  trees: scoped,
-  timetables: scoped,
-  entities: `${scoped}, kind`,
-  boards: scoped,
-  references: scoped,
-  chapters: `${scoped}, order`,
-  alerts: `${scoped}, status`,
-})
+  database.version(1).stores({
+    projects: 'id, updatedAt',
+    timelines: scoped,
+    events: `${scoped}, timelineId, storyTime`,
+    characters: `${scoped}, name`,
+    relations: `${scoped}, fromId, toId`,
+    trees: scoped,
+    entities: `${scoped}, kind`,
+    boards: scoped,
+    references: scoped,
+    chapters: `${scoped}, order`,
+    alerts: `${scoped}, status`,
+  })
+
+  database.version(2).stores({
+    projects: 'id, updatedAt',
+    timelines: scoped,
+    events: `${scoped}, timelineId, storyTime`,
+    characters: `${scoped}, name`,
+    relations: `${scoped}, fromId, toId`,
+    trees: scoped,
+    timetables: scoped,
+    entities: `${scoped}, kind`,
+    boards: scoped,
+    references: scoped,
+    chapters: `${scoped}, order`,
+    alerts: `${scoped}, status`,
+  })
+
+  database.version(3).stores({
+    projects: 'id, updatedAt',
+    timelines: scoped,
+    events: `${scoped}, timelineId, storyTime`,
+    characters: `${scoped}, name`,
+    relations: `${scoped}, fromId, toId`,
+    trees: scoped,
+    timetables: scoped,
+    entities: `${scoped}, kind`,
+    boards: scoped,
+    references: scoped,
+    chapters: `${scoped}, order`,
+    alerts: `${scoped}, status`,
+    sync_state: 'key',
+    dirty: 'id, table',
+  })
+
+  return database
+}
+
+export const db = createFabulaDb()
 
 const now = () => Date.now()
 export const newId = (): ID => crypto.randomUUID()
@@ -101,6 +131,13 @@ export async function projectCounts(projectId: ID) {
     .toArray()
   const characters = liveChars.filter((c) => !c.placeholder).length
   const placeholders = liveChars.filter((c) => !!c.placeholder).length
+  const liveEntities = await db.entities
+    .where('projectId').equals(projectId)
+    .filter((e) => !e.deletedAt)
+    .toArray()
+  const places = liveEntities.filter((e) => e.kind === 'location').length
+  const factions = liveEntities.filter((e) => e.kind === 'faction').length
+  const items = liveEntities.filter((e) => e.kind === 'item').length
   const [timelines, events, trees, timetables, boards, references, chapters, alerts] = await Promise.all([
     count(db.timelines), count(db.events), count(db.trees), count(db.timetables),
     count(db.boards), count(db.references), count(db.chapters),
@@ -108,6 +145,6 @@ export async function projectCounts(projectId: ID) {
   ])
   return {
     timelines, events, characters, placeholders, trees, timetables,
-    boards, references, chapters, alerts,
+    boards, places, factions, items, references, chapters, alerts,
   }
 }

@@ -8,13 +8,16 @@ import {
 import { db } from '../../db/db'
 import { eventAncestorPath, listEvents, listEventsForCharacter } from '../../db/timelines'
 import { listTimetableEntriesForCharacter } from '../../db/timetables'
+import { listReferencesForLinked } from '../../db/references'
 import type { Character, ID, Project, Relation, RelationType } from '../../db/schema'
+import AlertBadge from '../../components/AlertBadge'
 import { checkSiblingOrder, isPlaceholder } from '../../lib/checks'
 import { fileToPortraitDataUrl, monogram } from '../../lib/portrait'
 import { ordinalLabel, relatedSiblingGroup, sortSiblings } from '../../lib/siblings'
 import { hasParentPath } from '../trees/layout'
 import YearInput from '../../components/YearInput'
 import { formatStoryRange } from '../../lib/time'
+import DetectDrawer from './DetectDrawer'
 import './characters.css'
 
 type BondKind =
@@ -70,6 +73,7 @@ export default function CharactersScreen({ project }: { project: Project }) {
   const [query, setQuery] = useState('')
   const [creating, setCreating] = useState(false)
   const [placeholdersOpen, setPlaceholdersOpen] = useState(false)
+  const [detectOpen, setDetectOpen] = useState(false)
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -110,6 +114,9 @@ export default function CharactersScreen({ project }: { project: Project }) {
               }}
             >
               + Placeholder
+            </button>
+            <button type="button" className="btn" onClick={() => setDetectOpen(true)}>
+              ✦ Detect from story
             </button>
           </div>
         </div>
@@ -187,6 +194,10 @@ export default function CharactersScreen({ project }: { project: Project }) {
             navigate(`/p/${project.id}/characters/${c.id}`)
           }}
         />
+      )}
+
+      {detectOpen && (
+        <DetectDrawer project={project} onClose={() => setDetectOpen(false)} />
       )}
     </div>
   )
@@ -321,7 +332,7 @@ function Dossier({ character: c, project, characters, onDeleted }: {
         <div className="dossier-title">
           <p className="dossier-file-mark">Admission file · {project.title}</p>
           <label className="field">
-            <span>Name</span>
+            <span>Name <AlertBadge projectId={project.id} sourceId={c.id} /></span>
             <input
               ref={nameRef}
               defaultValue={c.name}
@@ -501,6 +512,31 @@ function Dossier({ character: c, project, characters, onDeleted }: {
         <h2 className="section-label"><em>07</em> Timetable</h2>
         <TimetableHits character={c} project={project} />
       </section>
+
+      <section>
+        <h2 className="section-label"><em>08</em> References</h2>
+        <LinkedRefs entityId={c.id} projectId={project.id} />
+      </section>
+    </div>
+  )
+}
+
+function LinkedRefs({ entityId, projectId }: { entityId: ID; projectId: ID }) {
+  const refs = useLiveQuery(
+    () => listReferencesForLinked(projectId, entityId),
+    [projectId, entityId],
+    [],
+  )
+  if (refs.length === 0) {
+    return <p className="hand empty-hint">No linked clippings.</p>
+  }
+  return (
+    <div className="refs-back-chips">
+      {refs.map((r) => (
+        <Link key={r.id} to={`/p/${projectId}/references/${r.id}`} className="ref-chip">
+          {r.title}
+        </Link>
+      ))}
     </div>
   )
 }

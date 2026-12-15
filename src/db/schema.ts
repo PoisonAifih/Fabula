@@ -32,6 +32,19 @@ export interface Project extends Base {
   eraBeforeLabel?: string
   /** When 'auto', eraLabel is omitted for years ≥ 1000 unless a range crosses eras. */
   eraLabelMode?: 'always' | 'auto'
+  /** Free-text canon notes shared with the Archivist. */
+  archivistNotes?: string
+  /** Linked Google Doc + remembered tab roles. */
+  googleDoc?: {
+    id: string
+    tabs: { tabId: string; title: string; role: 'chapter' | 'notes' | 'ignore' }[]
+    syncedAt?: number
+  }
+  /** Google Drive folder for Save to Drive (.txt uploads). */
+  driveFolderId?: string
+  /** AO3-style work skin CSS (scoped under #workskin). */
+  workSkinCss?: string
+  workSkinName?: string
 }
 
 export interface Timeline extends Scoped {
@@ -130,17 +143,43 @@ export interface Timetable extends Scoped {
 
 export type EntityKind = 'character' | 'event' | 'location' | 'faction' | 'item' | 'note' | 'reference'
 
+export type WorldEntityKind = Exclude<EntityKind, 'character' | 'event' | 'reference'>
+
 /** Generic world entity for things without a dedicated table (locations, factions, items, notes). */
 export interface Entity extends Scoped {
-  kind: Exclude<EntityKind, 'character' | 'event' | 'reference'>
+  kind: WorldEntityKind
   name: string
   body: string
 }
 
+export type BoardEdgeStyle = 'string' | 'dashed' | 'thread'
+
+export type BoardNode = {
+  id: ID
+  kind: EntityKind
+  refId: ID
+  x: number
+  y: number
+  w?: number
+  h?: number
+  /** Slight tilt in degrees, typically -4..4. */
+  rot?: number
+  pinColor?: string
+}
+
+export type BoardEdge = {
+  id: ID
+  from: ID
+  to: ID
+  label?: string
+  color?: string
+  style?: BoardEdgeStyle
+}
+
 export interface Board extends Scoped {
   name: string
-  nodes: { id: ID; kind: EntityKind; refId: ID; x: number; y: number }[]
-  edges: { id: ID; from: ID; to: ID; label?: string; color?: string }[]
+  nodes: BoardNode[]
+  edges: BoardEdge[]
 }
 
 export interface Reference extends Scoped {
@@ -151,11 +190,45 @@ export interface Reference extends Scoped {
   linkedIds: ID[]
 }
 
+export type EditorIssueType =
+  | 'grammar' | 'spelling' | 'punctuation' | 'style' | 'clarity' | 'mechanical'
+
+export type EditorIssue = {
+  id: string
+  /** Paragraph index in the chapter. */
+  p: number
+  quote: string
+  replacement: string
+  type: EditorIssueType
+  why: string
+}
+
+export type ChapterReview = {
+  hash: string
+  at: number
+  issues: EditorIssue[]
+  ignored: string[]
+}
+
 export interface Chapter extends Scoped {
   title: string
   order: number
+  /** TipTap JSON stringified. */
   content: string
   googleDocUrl?: string
+  googleDocId?: string
+  googleDocTabId?: string
+  /** Synced plain text from Google Docs. */
+  gdocText?: string
+  gdocSyncedAt?: number
+  /** Tab no longer present in the linked Google Doc. */
+  googleDocTabMissing?: boolean
+  /** Drive file id for the last .txt upload of this chapter (not indexed). */
+  driveFileId?: string
+  /** Optional link to a timeline event for “story time”. */
+  eventId?: ID
+  /** Last grammar/style review (not indexed). */
+  review?: ChapterReview
 }
 
 export interface ArchivistAlert extends Scoped {
@@ -164,4 +237,11 @@ export interface ArchivistAlert extends Scoped {
   detail: string
   sourceIds: ID[]
   status: 'open' | 'dismissed' | 'intentional' | 'fixed'
+  /** Recommended fix. */
+  fix?: string
+  kind: 'rule' | 'ai'
+  /** Stable hash of kind + title + sorted sourceIds for dedupe. */
+  fingerprint: string
+  /** User reply when marking intentional/dismissed. */
+  note?: string
 }

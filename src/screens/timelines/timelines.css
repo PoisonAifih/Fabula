@@ -776,7 +776,9 @@
   font-family: var(--font-hand); font-size: 1.35rem; color: var(--paper-muted);
 }
 .tl-chars { display: grid; gap: 8px; }
-.tl-char-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tl-char-chips, .tl-ref-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tl-ref-chips { margin-top: 6px; }
+.tl-ref-chips .tl-chip { text-decoration: none; }
 .tl-chip {
   border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
   background: color-mix(in srgb, var(--accent) 10%, transparent);

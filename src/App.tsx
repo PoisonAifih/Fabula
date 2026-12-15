@@ -1,24 +1,42 @@
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Library from './screens/Library'
 import ProjectShell from './screens/ProjectShell'
+import SettingsScreen from './screens/settings/SettingsScreen'
+import NotFoundScreen from './screens/NotFoundScreen'
+import { useOwnerBootstrap } from './api/owner'
+import { settingsLinkState } from './lib/navBack'
 import { useTheme } from './theme/useTheme'
 
 export default function App() {
+  useOwnerBootstrap()
   const { theme, toggle } = useTheme()
-  const onLibrary = useLocation().pathname === '/'
+  const location = useLocation()
+  const path = location.pathname
+  const onLibrary = path === '/'
   return (
     <>
       {onLibrary && (
-        <button className="theme-toggle btn" onClick={toggle} title="Switch theme">
-          {theme === 'dark' ? 'Parchment' : 'Leather'}
-        </button>
+        <div className="library-top-actions">
+          <Link
+            to="/settings"
+            state={settingsLinkState(location.pathname, location.search)}
+            className="btn"
+            title="Settings"
+          >
+            ⚙
+          </Link>
+          <button className="theme-toggle btn" onClick={toggle} title="Switch theme">
+            {theme === 'dark' ? 'Parchment' : 'Leather'}
+          </button>
+        </div>
       )}
       <Routes>
         <Route path="/" element={<Library />} />
+        <Route path="/settings" element={<SettingsScreen />} />
         <Route path="/p/:projectId" element={<Navigate to="overview" replace />} />
         <Route path="/p/:projectId/:tab" element={<ProjectShell />} />
         <Route path="/p/:projectId/:tab/:entityId" element={<ProjectShell />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFoundScreen />} />
       </Routes>
     </>
   )
