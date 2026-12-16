@@ -11,7 +11,6 @@ import TimetablesScreen from './timetables/TimetablesScreen'
 import MapScreen from './map/MapScreen'
 import ReferencesScreen from './references/ReferencesScreen'
 import ManuscriptScreen from './manuscript/ManuscriptScreen'
-import EditorScreen from './editor/EditorScreen'
 import ArchivistScreen from './archivist/ArchivistScreen'
 import { listChapters, countChapterWords } from '../db/chapters'
 import { listOpenAlerts } from '../db/alerts'
@@ -31,19 +30,25 @@ const TABS = [
   { id: 'map', label: 'Universe Map', glyph: '✧', phase: 3 },
   { id: 'references', label: 'References', glyph: '✉', phase: 4 },
   { id: 'manuscript', label: 'Manuscript', glyph: '✎', phase: 4 },
-  { id: 'editor', label: 'Editor', glyph: '✍', phase: 6 },
   { id: 'archivist', label: 'Archivist', glyph: '⚜', phase: 5 },
 ] as const
 
 export default function ProjectShell() {
   const { theme, toggle } = useTheme()
   const location = useLocation()
-  const { projectId = '', tab = 'overview' } = useParams()
+  const { projectId = '', tab = 'overview', entityId } = useParams()
   const project = useLiveQuery(() => db.projects.get(projectId), [projectId], null)
   const openAlerts = useLiveQuery(() => listOpenAlerts(projectId), [projectId], [])
 
   if (project === null) return null // loading
   if (!project || project.deletedAt) return <Navigate to="/" replace />
+
+  if (tab === 'editor') {
+    const to = entityId
+      ? `/p/${projectId}/manuscript/${entityId}`
+      : `/p/${projectId}/manuscript`
+    return <Navigate to={to} replace />
+  }
 
   const current = TABS.find((t) => t.id === tab)
   if (!current) return <Navigate to={`/p/${projectId}/overview`} replace />
@@ -64,7 +69,7 @@ export default function ProjectShell() {
               key={t.id}
               to={`/p/${projectId}/${t.id}`}
               className={() => `bookmark ${current.id === t.id ? 'on' : ''}`}
-              end={t.id !== 'characters' && t.id !== 'trees' && t.id !== 'timelines' && t.id !== 'timetables' && t.id !== 'map' && t.id !== 'references' && t.id !== 'manuscript' && t.id !== 'editor'}
+              end={t.id !== 'characters' && t.id !== 'trees' && t.id !== 'timelines' && t.id !== 'timetables' && t.id !== 'map' && t.id !== 'references' && t.id !== 'manuscript'}
             >
               <span className="bookmark-glyph" aria-hidden>{t.glyph}</span>
               <span className="bookmark-label">
@@ -122,8 +127,6 @@ export default function ProjectShell() {
           <ReferencesScreen project={project} />
         ) : current.id === 'manuscript' ? (
           <ManuscriptScreen project={project} />
-        ) : current.id === 'editor' ? (
-          <EditorScreen project={project} />
         ) : (
           <ArchivistScreen project={project} />
         )}

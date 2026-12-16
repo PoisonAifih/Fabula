@@ -1,0 +1,119 @@
+.ms-check {
+  overflow: auto;
+  border-left: 1px solid color-mix(in srgb, var(--paper-muted) 25%, transparent);
+  padding: 10px 12px 20px;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  color: var(--paper-ink);
+  background: color-mix(in srgb, var(--paper) 80%, transparent);
+}
+.ms-check-summary {
+  position: sticky;
+  top: -10px;
+  z-index: 1;
+  margin: -10px -12px 0;
+  padding: 8px 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: var(--paper);
+  border-bottom: 1px solid color-mix(in srgb, var(--paper-muted) 25%, transparent);
+}
+.ms-check-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.ms-check-toolbar .btn { padding: 0.2rem 0.5rem; font-size: 0.72rem; }
+.ms-check-hint {
+  font-size: 0.78rem;
+  color: var(--paper-muted);
+}
+.ms-check-progress {
+  font-size: 0.75rem;
+  color: var(--paper-muted);
+}
+.ms-check-err {
+  font-size: 0.78rem;
+  color: var(--accent);
+}
+.ms-check-filters { display: flex; flex-wrap: wrap; gap: 4px; }
+.ms-check-filters .btn { padding: 0.15rem 0.45rem; font-size: 0.68rem; }
+.ms-check-filters .btn.on {
+  background: color-mix(in srgb, var(--gold) 22%, transparent);
+}
+
+.ms-check-issue {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, var(--paper-muted) 28%, transparent);
+  background: color-mix(in srgb, var(--paper) 70%, var(--paper-2));
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}
+.ms-check-issue.on {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 50%, transparent);
+}
+.ms-check-issue.stale { opacity: 0.55; }
+.ms-check-issue.fixed { opacity: 0.65; cursor: default; }
+.ms-check-issue-type {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--paper-muted);
+}
+.ms-check-issue-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.ms-check-issue-actions .btn { padding: 0.15rem 0.4rem; font-size: 0.68rem; }
+
+.ms-check-hl {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.ms-check-hl.grammar,
+.ms-check-hl.mechanical { text-decoration-color: var(--accent); }
+.ms-check-hl.spelling {
+  text-decoration-color: color-mix(in srgb, var(--paper-ink) 55%, var(--paper-muted));
+}
+.ms-check-hl.punctuation {
+  text-decoration-color: color-mix(in srgb, var(--gold) 70%, var(--paper-muted));
+}
+.ms-check-hl.style {
+  text-decoration-color: color-mix(in srgb, var(--gold) 40%, var(--paper-ink));
+}
+.ms-check-hl.clarity {
+  text-decoration-color: color-mix(in srgb, var(--accent) 45%, var(--paper-muted));
+}
+.ms-check-hl.on {
+  background: color-mix(in srgb, var(--gold) 28%, transparent);
+}
+
+.ms-check-diff { display: block; font-size: 0.85rem; line-height: 1.45; }
+.ms-check-diff del {
+  text-decoration: line-through;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.ms-check-diff ins {
+  display: block;
+  text-decoration: none;
+  color: color-mix(in srgb, var(--paper-ink) 75%, var(--gold));
+  background: color-mix(in srgb, var(--gold) 14%, transparent);
+}
+.ms-check-issue.fixed .ms-check-diff del {
+  color: var(--paper-muted);
+  background: none;
+}
+
+@media (max-width: 900px) {
+  .ms-check {
+    border-left: none;
+    border-top: 1px solid color-mix(in srgb, var(--paper-muted) 25%, transparent);
+    max-height: 40vh;
+  }
+}

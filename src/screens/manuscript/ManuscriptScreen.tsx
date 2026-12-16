@@ -11,11 +11,11 @@ import Mention from '@tiptap/extension-mention'
 import type { SuggestionProps } from '@tiptap/suggestion'
 import { listCharacters } from '../../db/characters'
 import {
-  countChapterWords, createChapter, deleteChapter,
+  chapterPlainText, countChapterWords, createChapter, deleteChapter,
   listChapters, parseGoogleDocUrl, reorderChapters, updateChapter,
 } from '../../db/chapters'
 import { db } from '../../db/db'
-import { listEntitiesByKind } from '../../db/entities'
+import { listEntities, listEntitiesByKind } from '../../db/entities'
 import { listEvents } from '../../db/timelines'
 import type { Chapter, Character, Entity, ID, Project, StoryEvent } from '../../db/schema'
 import AlertBadge from '../../components/AlertBadge'
@@ -30,15 +30,40 @@ import { prettyPrintHtml } from '../../manuscript/prettyHtml'
 import { buildPublishedSrcdoc, type PublishedTheme } from '../../manuscript/published'
 import { classesFromSkinCss } from '../../manuscript/sanitizeCss'
 import { getGrammarSettings } from '../../editor/nlp/settings'
+import { hashPlain } from '../../editor/paragraphs'
 import ExportMenu from '../../export/ExportMenu'
 import LinkedFilePanel from '../../linkedFile/LinkedFilePanel'
 import { writeLinkedNow } from '../../linkedFile/mirror'
 import { getLinkedFileConfig } from '../../linkedFile/store'
+import CheckPanel from './CheckPanel'
 import LinkGoogleDocDialog from './LinkGoogleDocDialog'
+import PasteCheckView from './PasteCheckView'
+import SaveMenu from './SaveMenu'
+import { useChapterCheck } from './useChapterCheck'
 import WorkSkinPanel from './WorkSkinPanel'
 import './manuscript.css'
 
+const PASTE_ID = '__paste__'
+
 type ViewMode = 'write' | 'html' | 'published' | 'skin'
+
+function checkOpenKey(projectId: ID) {
+  return `fabula.msCheck.${projectId}`
+}
+
+function loadCheckOpen(projectId: ID): boolean {
+  try { return localStorage.getItem(checkOpenKey(projectId)) === '1' } catch { return false }
+}
+
+function chapterStatus(ch: Chapter): string {
+  const review = ch.review
+  if (!review) return 'not checked'
+  const hash = hashPlain(chapterPlainText(ch))
+  const visible = review.issues.filter((i) => !review.ignored.includes(i.id))
+  if (hash !== review.hash) return 'changed since check'
+  if (visible.length === 0) return 'clean'
+  return `${visible.length} issue${visible.length === 1 ? '' : 's'}`
+}
 
 function viewModeKey(projectId: ID) {
   return `fabula.msView.${projectId}`
@@ -98,18 +123,20 @@ function MentionList({
 export default function ManuscriptScreen({ project }: { project: Project }) {
   const { entityId: chapterId } = useParams()
   const navigate = useNavigate()
+  const isPaste = chapterId === PASTE_ID
   const chapters = useLiveQuery(() => listChapters(project.id), [project.id], [])
   const characters = useLiveQuery(() => listCharacters(project.id), [project.id], [])
+  const entities = useLiveQuery(() => listEntities(project.id), [project.id], [])
   const places = useLiveQuery(() => listEntitiesByKind(project.id, 'location'), [project.id], [])
   const events = useLiveQuery(() => listEvents(project.id), [project.id], [])
   const routed = useLiveQuery(async () => {
-    if (!chapterId) return { id: null as ID | null, c: null as Chapter | null }
+    if (!chapterId || isPaste) return { id: null as ID | null, c: null as Chapter | null }
     const c = await db.chapters.get(chapterId)
     return { id: chapterId, c: c && !c.deletedAt ? c : null }
-  }, [chapterId])
+  }, [chapterId, isPaste])
 
-  const routedReady = routed !== undefined && routed.id === (chapterId ?? null)
-  const selected = !chapterId
+  const routedReady = routed !== undefined && routed.id === (isPaste ? null : (chapterId ?? null))
+  const selected = !chapterId || isPaste
     ? null
     : ((routedReady ? routed.c : null) ?? chapters.find((c) => c.id === chapterId) ?? null)
 
@@ -192,7 +219,7 @@ export default function ManuscriptScreen({ project }: { project: Project }) {
     void writeLinkedNow(project.id, () => ({ project, chapters }))
   }, [chapterId])
 
-  if (chapterId && routedReady && !selected) {
+  if (chapterId && !isPaste && routedReady && !selected) {
     return <Navigate to={`/p/${project.id}/manuscript`} replace />
   }
 
@@ -246,6 +273,7 @@ export default function ManuscriptScreen({ project }: { project: Project }) {
                 <strong>{c.title || 'Untitled'}</strong>
                 <span className="ms-item-meta">
                   {chapterWords.get(c.id) ?? 0} words
+                  {c.review ? ` · ${chapterStatus(c)}` : ''}
                   {c.googleDocTabMissing ? ' · tab missing' : ''}
                 </span>
               </a>
@@ -263,8 +291,19 @@ export default function ManuscriptScreen({ project }: { project: Project }) {
               </div>
             </li>
           ))}
+          <li className={`ms-item ${isPaste ? 'on' : ''}`}>
+            <button
+              type="button"
+              className="ms-item-link"
+              style={{ background: 'transparent', border: 'none', font: 'inherit', color: 'inherit', textAlign: 'left', cursor: 'pointer', width: '100%' }}
+              onClick={() => navigate(`/p/${project.id}/manuscript/${PASTE_ID}`)}
+            >
+              <strong>Paste text</strong>
+              <span className="ms-item-meta">check only</span>
+            </button>
+          </li>
         </ul>
-        {chapters.length === 0 && (
+        {chapters.length === 0 && !isPaste && (
           <p className="hand" style={{ margin: 0, fontSize: '0.85rem' }}>
             No chapters yet. Start writing.
           </p>
@@ -272,7 +311,9 @@ export default function ManuscriptScreen({ project }: { project: Project }) {
       </aside>
 
       <div className="ms-main">
-        {selected ? (
+        {isPaste ? (
+          <PasteCheckView project={project} characters={characters} entities={entities} />
+        ) : selected ? (
           <ChapterPane
             key={selected.id}
             project={project}
@@ -280,6 +321,7 @@ export default function ManuscriptScreen({ project }: { project: Project }) {
             chapters={chapters}
             events={events}
             characters={characters}
+            entities={entities}
             places={places}
             nameById={nameById}
             nameByIdRef={nameByIdRef}
@@ -303,7 +345,7 @@ export default function ManuscriptScreen({ project }: { project: Project }) {
 }
 
 function ChapterPane({
-  project, chapter, chapters, events, characters, places, nameById, nameByIdRef,
+  project, chapter, chapters, events, characters, entities, places, nameById, nameByIdRef,
   mentionItemsRef, chapterWords, totalWords, viewMode, onViewMode, onDeleted,
 }: {
   project: Project
@@ -311,6 +353,7 @@ function ChapterPane({
   chapters: Chapter[]
   events: StoryEvent[]
   characters: Character[]
+  entities: Entity[]
   places: Entity[]
   nameById: Map<ID, string>
   nameByIdRef: MutableRefObject<Map<ID, string>>
@@ -331,6 +374,8 @@ function ChapterPane({
   const [styleClass, setStyleClass] = useState('')
   const [skinCss, setSkinCss] = useState(project.workSkinCss ?? '')
   const [skinName, setSkinName] = useState(project.workSkinName ?? '')
+  const [checkOpen, setCheckOpen] = useState(() => loadCheckOpen(project.id))
+  const [toast, setToast] = useState<string | null>(null)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const latestJson = useRef(chapter.content)
   const chapterId = chapter.id
@@ -350,6 +395,21 @@ function ChapterPane({
   const gdocId = parsedGdoc?.docId ?? null
   const gdocTabId = chapter.googleDocTabId ?? parsedGdoc?.tabId
   const showGdoc = !!gdocId && !preferLocal
+
+  const check = useChapterCheck({
+    project,
+    chapter,
+    isPaste: false,
+    pasteText: '',
+    useGdocText: showGdoc,
+    characters,
+    entities,
+  })
+
+  const setCheck = (on: boolean) => {
+    setCheckOpen(on)
+    try { localStorage.setItem(checkOpenKey(project.id), on ? '1' : '0') } catch { /* */ }
+  }
 
   const hrefForMention = useCallback((id: ID) => {
     if (characters.some((c) => c.id === id)) return `/p/${project.id}/characters/${id}`
@@ -516,6 +576,24 @@ function ChapterPane({
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
   }, [editor])
+
+  useEffect(() => {
+    if (!editor) return
+    if (latestJson.current === chapter.content) return
+    const local = JSON.stringify(editor.getJSON())
+    if (local === chapter.content) {
+      latestJson.current = chapter.content
+      return
+    }
+    editor.commands.setContent(parseDoc(chapter.content), { emitUpdate: false })
+    latestJson.current = chapter.content
+  }, [chapter.content, editor])
+
+  useEffect(() => {
+    if (!toast) return
+    const t = window.setTimeout(() => setToast(null), 3500)
+    return () => window.clearTimeout(t)
+  }, [toast])
 
   // rename-safe: refresh mention DOM labels when names change
   useEffect(() => {
@@ -754,12 +832,35 @@ function ChapterPane({
             onClick={() => editor?.chain().focus().undo().run()}>Undo</button>
           <button type="button" className="btn"
             onClick={() => editor?.chain().focus().redo().run()}>Redo</button>
+          <button
+            type="button"
+            className={`btn ${checkOpen ? 'on' : ''}`}
+            onClick={() => setCheck(!checkOpen)}
+          >
+            Check
+          </button>
+          <SaveMenu project={project} chapter={chapter} chapters={chapters} />
           <span className="ms-save">
             {saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'Saved' : ''}
+            {toast ? ` · ${toast}` : ''}
           </span>
         </div>
       )}
 
+      {(showGdoc || viewMode !== 'write') && (
+        <div className="ms-toolbar" role="toolbar" aria-label="Chapter tools">
+          <button
+            type="button"
+            className={`btn ${checkOpen ? 'on' : ''}`}
+            onClick={() => setCheck(!checkOpen)}
+          >
+            Check
+          </button>
+          <SaveMenu project={project} chapter={chapter} chapters={chapters} />
+        </div>
+      )}
+
+      <div className={checkOpen ? 'ms-check-layout' : 'ms-check-layout-off'}>
       <div className="ms-page-wrap">
         {showGdoc && viewMode === 'write' ? (
           <div className="ms-gdoc">
@@ -841,6 +942,60 @@ function ChapterPane({
             onNameChange={setSkinName}
           />
         )}
+      </div>
+      {checkOpen && (
+        <CheckPanel
+          visibleIssues={check.visibleIssues}
+          visibleFixed={check.visibleFixed}
+          filter={check.filter}
+          counts={check.counts}
+          summary={check.summary}
+          activeId={check.activeId}
+          pasteMode={false}
+          gdocSource={check.gdocSource}
+          busy={check.busy}
+          progress={check.progress}
+          error={check.error}
+          onFilter={check.setFilter}
+          onSelectIssue={(id) => {
+            check.setActiveId(id)
+            const iss = check.visibleIssues.find((x) => x.id === id)
+            if (iss && editor && !showGdoc) {
+              const { doc } = editor.state
+              let found: number | null = null
+              doc.descendants((node, pos) => {
+                if (found != null || !node.isText || !node.text) return
+                const i = node.text.indexOf(iss.quote)
+                if (i >= 0) found = pos + i
+              })
+              if (found != null) {
+                editor.chain().focus().setTextSelection({ from: found, to: found + iss.quote.length }).run()
+              }
+            }
+          }}
+          onAccept={(iss) => void check.acceptIssue(iss)}
+          onIgnore={(iss) => void check.ignoreIssue(iss)}
+          onDone={(iss) => void check.doneIssue(iss)}
+          onAcceptAllType={(t) => void check.acceptAllType(t)}
+          onAddToDictionary={(w) => void check.addToDictionary(w)}
+          onCopyText={(text, message) => {
+            void navigator.clipboard.writeText(text).then(
+              () => setToast(message),
+              () => setToast('Copy failed'),
+            )
+          }}
+          onFindInDocs={(iss) => {
+            if (!gdocId) return
+            window.open(googleDocEditUrl(gdocId, gdocTabId), 'fabula-gdoc')
+            void navigator.clipboard.writeText(iss.quote).then(
+              () => setToast('Quote copied. Search it in Docs with Ctrl+F.'),
+              () => setToast('Copy failed'),
+            )
+          }}
+          onCheck={() => void check.runGrammar()}
+          onCancel={check.cancel}
+        />
+      )}
       </div>
 
       <div className="ms-status">
