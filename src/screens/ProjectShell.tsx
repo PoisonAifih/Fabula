@@ -132,109 +132,182 @@ export default function ProjectShell() {
   )
 }
 
+type LedgerRow = { label: string; value: number | string | undefined; to?: string; note?: string; stamp?: boolean }
+
 function Overview({ project }: { project: Project }) {
   const counts = useLiveQuery(() => projectCounts(project.id), [project.id])
   const chapters = useLiveQuery(() => listChapters(project.id), [project.id], [])
   const manuscriptWords = chapters.reduce((n, c) => n + countChapterWords(c), 0)
-  const stats: [string, number | undefined][] = [
-    ['Family trees', counts?.trees],
-    ['Timelines', counts?.timelines],
-    ['Events', counts?.events],
-    ['Timetables', counts?.timetables],
-    ['Map boards', counts?.boards],
-    ['Places', counts?.places],
-    ['Factions', counts?.factions],
-    ['Items', counts?.items],
-    ['References', counts?.references],
-    ['Chapters', counts?.chapters],
-    ['Manuscript words', manuscriptWords],
-    ['Open warnings', counts?.alerts],
+  const base = `/p/${project.id}`
+  const groups: { heading: string; rows: LedgerRow[] }[] = [
+    {
+      heading: 'Cast & world',
+      rows: [
+        {
+          label: 'Characters',
+          value: counts?.characters,
+          to: `${base}/characters`,
+          note: (counts?.placeholders ?? 0) > 0 ? `+ ${counts!.placeholders} placeholders` : undefined,
+        },
+        { label: 'Places', value: counts?.places, to: `${base}/map` },
+        { label: 'Factions', value: counts?.factions, to: `${base}/map` },
+        { label: 'Items', value: counts?.items, to: `${base}/map` },
+        { label: 'Family trees', value: counts?.trees, to: `${base}/trees` },
+        { label: 'Map boards', value: counts?.boards, to: `${base}/map` },
+      ],
+    },
+    {
+      heading: 'Time & plot',
+      rows: [
+        { label: 'Timelines', value: counts?.timelines, to: `${base}/timelines` },
+        { label: 'Events', value: counts?.events, to: `${base}/timelines` },
+        { label: 'Timetables', value: counts?.timetables, to: `${base}/timetables` },
+        { label: 'References', value: counts?.references, to: `${base}/references` },
+        {
+          label: 'Open warnings',
+          value: counts?.alerts,
+          to: `${base}/archivist`,
+          stamp: (counts?.alerts ?? 0) > 0,
+        },
+      ],
+    },
+    {
+      heading: 'Manuscript',
+      rows: [
+        { label: 'Chapters', value: counts?.chapters, to: `${base}/manuscript` },
+      ],
+    },
   ]
 
   return (
-    <div className="overview">
-      <section>
-        <h2 className="section-label"><em>01</em> Title page</h2>
-        <div className="title-fields">
-          <label className="field">
-            <span>Title</span>
-            <input defaultValue={project.title} onBlur={(e) => e.target.value.trim() && updateProject(project.id, { title: e.target.value.trim() })} />
-          </label>
-          <label className="field">
-            <span>Subtitle</span>
-            <input defaultValue={project.subtitle ?? ''} onBlur={(e) => updateProject(project.id, { subtitle: e.target.value.trim() || undefined })} />
-          </label>
-          <label className="field">
-            <span>Anchor event (year 0)</span>
-            <input defaultValue={project.anchorLabel} onBlur={(e) => updateProject(project.id, { anchorLabel: e.target.value.trim() || 'Year 0' })} />
-          </label>
-          <label className="field">
-            <span>
-              {project.calendarYear != null
-                ? 'Story\'s present (calendar year)'
-                : 'Story\'s present (years after anchor)'}
-            </span>
-            <YearInput
-              key={`present-${project.calendarYear ?? 's'}-${project.eraBeforeLabel ?? ''}-${project.eraLabel ?? ''}`}
-              value={project.presentTime}
-              project={project}
-              mode="year"
-              onChange={(v) => updateProject(project.id, { presentTime: v ?? 0 })}
-            />
-          </label>
-          <div className="field calendar-field">
-            <span>Calendar</span>
-            <div className="calendar-seg">
-              <button
-                type="button"
-                className={project.calendarYear == null ? 'on' : ''}
-                onClick={() => updateProject(project.id, {
-                  calendarYear: undefined,
-                  eraLabel: undefined,
-                  eraBeforeLabel: undefined,
-                  eraLabelMode: undefined,
-                })}
-              >
-                Story years
-              </button>
-              <button
-                type="button"
-                className={project.calendarYear != null ? 'on' : ''}
-                onClick={() => {
-                  if (project.calendarYear != null) return
-                  updateProject(project.id, { calendarYear: project.presentTime })
-                }}
-              >
-                Calendar years
-              </button>
-            </div>
-          </div>
-          {project.calendarYear != null && (
-            <EraSettings project={project} />
-          )}
-        </div>
-      </section>
+    <div className="overview notebook">
+      <div className="nb-spread" aria-label="Project notebook">
+        <svg className="nb-clip" viewBox="0 0 40 70" aria-hidden="true" focusable="false">
+          <path
+            d="M12 8c0-4 4-6 8-6s8 2 8 6v14c0 2-1 3-2 3H14c-1 0-2-1-2-3V8z"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+          />
+          <path d="M10 22h20" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M14 22v40M26 22v40" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+        <div className="nb-tape" aria-hidden="true" />
 
-      <section>
-        <h2 className="section-label"><em>02</em> Ledger</h2>
-        <dl className="ledger">
-          <div>
-            <dt>Characters</dt>
-            <dd>
-              {counts?.characters ?? '–'}
-              {(counts?.placeholders ?? 0) > 0 && (
-                <span className="ledger-note"> + {counts!.placeholders} placeholders</span>
-              )}
-            </dd>
+        <section className="nb-page nb-left">
+          <p className="nb-page-label">Title page</p>
+          <div className="nb-title-fields">
+            <label className="nb-line">
+              <span>Title</span>
+              <input
+                className="nb-title-input"
+                defaultValue={project.title}
+                onBlur={(e) => e.target.value.trim() && updateProject(project.id, { title: e.target.value.trim() })}
+              />
+            </label>
+            <label className="nb-line">
+              <span>Subtitle</span>
+              <input
+                defaultValue={project.subtitle ?? ''}
+                onBlur={(e) => updateProject(project.id, { subtitle: e.target.value.trim() || undefined })}
+              />
+            </label>
+            <label className="nb-line">
+              <span>Anchor event (year 0)</span>
+              <input
+                defaultValue={project.anchorLabel}
+                onBlur={(e) => updateProject(project.id, { anchorLabel: e.target.value.trim() || 'Year 0' })}
+              />
+            </label>
+            <label className="nb-line">
+              <span>
+                {project.calendarYear != null
+                  ? "Story's present (calendar year)"
+                  : "Story's present (years after anchor)"}
+              </span>
+              <YearInput
+                key={`present-${project.calendarYear ?? 's'}-${project.eraBeforeLabel ?? ''}-${project.eraLabel ?? ''}`}
+                value={project.presentTime}
+                project={project}
+                mode="year"
+                onChange={(v) => updateProject(project.id, { presentTime: v ?? 0 })}
+              />
+            </label>
+            <fieldset className="nb-stamp-field">
+              <legend>Calendar</legend>
+              <label className={`nb-stamp ${project.calendarYear == null ? 'on' : ''}`}>
+                <input
+                  type="radio"
+                  name={`cal-${project.id}`}
+                  checked={project.calendarYear == null}
+                  onChange={() => updateProject(project.id, {
+                    calendarYear: undefined,
+                    eraLabel: undefined,
+                    eraBeforeLabel: undefined,
+                    eraLabelMode: undefined,
+                  })}
+                />
+                <span>Story years</span>
+              </label>
+              <label className={`nb-stamp ${project.calendarYear != null ? 'on' : ''}`}>
+                <input
+                  type="radio"
+                  name={`cal-${project.id}`}
+                  checked={project.calendarYear != null}
+                  onChange={() => {
+                    if (project.calendarYear != null) return
+                    updateProject(project.id, { calendarYear: project.presentTime })
+                  }}
+                />
+                <span>Calendar years</span>
+              </label>
+            </fieldset>
+            {project.calendarYear != null && (
+              <div className="nb-era">
+                <EraSettings project={project} />
+              </div>
+            )}
           </div>
-          {stats.map(([label, n]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{n ?? '–'}</dd>
+        </section>
+
+        <section className="nb-page nb-right">
+          <p className="nb-page-label">Ledger</p>
+          {groups.map((g) => (
+            <div key={g.heading} className="nb-toc-group">
+              <h3 className="nb-toc-head">{g.heading}</h3>
+              <ul className="nb-toc">
+                {g.rows.map((row) => {
+                  const inner = (
+                    <>
+                      <span className="nb-toc-label">
+                        {row.label}
+                        {row.stamp ? <span className="nb-warn-stamp" aria-hidden>!</span> : null}
+                      </span>
+                      <span className="nb-toc-dots" aria-hidden />
+                      <span className="nb-toc-count">
+                        {row.value ?? '–'}
+                        {row.note ? <em className="nb-toc-note">{row.note}</em> : null}
+                      </span>
+                    </>
+                  )
+                  return (
+                    <li key={row.label} className={row.stamp ? 'nb-toc-warn' : undefined}>
+                      {row.to ? (
+                        <Link className="nb-toc-row" to={row.to}>{inner}</Link>
+                      ) : (
+                        <div className="nb-toc-row">{inner}</div>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
             </div>
           ))}
-        </dl>
-      </section>
+          <p className="nb-footnote">
+            Manuscript words · <strong>{manuscriptWords}</strong>
+          </p>
+        </section>
+      </div>
     </div>
   )
 }
