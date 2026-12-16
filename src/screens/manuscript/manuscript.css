@@ -72,6 +72,21 @@
   font-size: 0.72rem;
   color: var(--muted);
 }
+.ms-linked {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+}
+.ms-import-preview {
+  margin-top: 4px;
+}
+.ms-import-list {
+  margin: 0 0 6px;
+  padding-left: 1.1rem;
+  font-size: 0.75rem;
+  max-height: 140px;
+  overflow: auto;
+}
 .ms-style-wrap {
   display: inline-flex;
   align-items: center;

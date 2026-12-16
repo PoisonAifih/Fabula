@@ -31,6 +31,9 @@ import { buildPublishedSrcdoc, type PublishedTheme } from '../../manuscript/publ
 import { classesFromSkinCss } from '../../manuscript/sanitizeCss'
 import { getGrammarSettings } from '../../editor/nlp/settings'
 import ExportMenu from '../../export/ExportMenu'
+import LinkedFilePanel from '../../linkedFile/LinkedFilePanel'
+import { writeLinkedNow } from '../../linkedFile/mirror'
+import { getLinkedFileConfig } from '../../linkedFile/store'
 import LinkGoogleDocDialog from './LinkGoogleDocDialog'
 import WorkSkinPanel from './WorkSkinPanel'
 import './manuscript.css'
@@ -184,6 +187,11 @@ export default function ManuscriptScreen({ project }: { project: Project }) {
     await reorderChapters(project.id, ids)
   }
 
+  useEffect(() => {
+    if (!getLinkedFileConfig(project.id)) return
+    void writeLinkedNow(project.id, () => ({ project, chapters }))
+  }, [chapterId])
+
   if (chapterId && routedReady && !selected) {
     return <Navigate to={`/p/${project.id}/manuscript`} replace />
   }
@@ -214,6 +222,7 @@ export default function ManuscriptScreen({ project }: { project: Project }) {
             nameById={nameById}
             includeWorkSkinDefault
           />
+          <LinkedFilePanel project={project} chapters={chapters} />
           {(syncMsg || project.googleDoc?.syncedAt) && (
             <p className="hand" style={{ margin: 0, fontSize: '0.75rem' }}>
               {syncMsg ?? formatSyncedAgo(project.googleDoc?.syncedAt)}
