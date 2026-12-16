@@ -12,6 +12,9 @@ export type TxtOptions = {
 export type DocxOptions = {
   doubleSpacing: boolean
   titlePage: boolean
+  /** Inches; default 1. */
+  marginInches?: number
+  pageSize?: 'letter' | 'a4'
 }
 
 export type ExportRequest = {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Chapter, Project } from '../db/schema'
+import { docxMarginInches, loadPagePrefs } from '../screens/manuscript/pageLayout'
 import { downloadExport } from './runExport'
 import type { DocxOptions, ExportFormat, ExportScope, TxtOptions } from './types'
 
@@ -27,12 +28,26 @@ export default function ExportMenu({
   const [scope, setScope] = useState<ExportScope>(chapter ? 'chapter' : 'manuscript')
   const [format, setFormat] = useState<ExportFormat>('docx')
   const [txt, setTxt] = useState<TxtOptions>({ crlf: false, bom: false })
-  const [docx, setDocx] = useState<DocxOptions>({ doubleSpacing: false, titlePage: true })
+  const [docx, setDocx] = useState<DocxOptions>(() => {
+    const p = loadPagePrefs()
+    return {
+      doubleSpacing: false,
+      titlePage: true,
+      marginInches: docxMarginInches(p),
+      pageSize: p.size,
+    }
+  })
   const [includeWorkSkin, setIncludeWorkSkin] = useState(includeWorkSkinDefault)
   const rootRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!open) return
+    const p = loadPagePrefs()
+    setDocx((d) => ({
+      ...d,
+      marginInches: docxMarginInches(p),
+      pageSize: p.size,
+    }))
     const onDoc = (e: MouseEvent) => {
       if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
     }

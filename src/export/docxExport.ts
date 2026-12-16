@@ -25,6 +25,8 @@ export async function buildDocxBlob(opts: {
 
   const double = !!opts.docx?.doubleSpacing
   const line = double ? 480 : 276
+  const marginIn = opts.docx?.marginInches ?? 1
+  const pageSize = opts.docx?.pageSize === 'a4' ? 'A4' : 'LETTER'
   const children: InstanceType<typeof Paragraph>[] = []
   const words = opts.chapters.reduce((n, c) => n + countChapterWords(c), 0)
 
@@ -193,11 +195,14 @@ export async function buildDocxBlob(opts: {
     sections: [{
       properties: {
         page: {
+          size: pageSize === 'A4'
+            ? { width: convertInchesToTwip(8.27), height: convertInchesToTwip(11.69) }
+            : { width: convertInchesToTwip(8.5), height: convertInchesToTwip(11) },
           margin: {
-            top: convertInchesToTwip(1),
-            bottom: convertInchesToTwip(1),
-            left: convertInchesToTwip(1),
-            right: convertInchesToTwip(1),
+            top: convertInchesToTwip(marginIn),
+            bottom: convertInchesToTwip(marginIn),
+            left: convertInchesToTwip(marginIn),
+            right: convertInchesToTwip(marginIn),
           },
         },
       },

@@ -1,6 +1,6 @@
 import {
   useCallback, useEffect, useMemo, useRef, useState,
-  type MutableRefObject,
+  type CSSProperties, type MutableRefObject,
 } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
@@ -38,6 +38,10 @@ import { getLinkedFileConfig } from '../../linkedFile/store'
 import CheckPanel from './CheckPanel'
 import LinkGoogleDocDialog from './LinkGoogleDocDialog'
 import PasteCheckView from './PasteCheckView'
+import {
+  estimateWordsPerPage, loadPagePrefs, pageMarginPx, pageOuterPx,
+  savePagePrefs, type PagePrefs,
+} from './pageLayout'
 import SaveMenu from './SaveMenu'
 import { useChapterCheck } from './useChapterCheck'
 import WorkSkinPanel from './WorkSkinPanel'
@@ -376,6 +380,8 @@ function ChapterPane({
   const [skinName, setSkinName] = useState(project.workSkinName ?? '')
   const [checkOpen, setCheckOpen] = useState(() => loadCheckOpen(project.id))
   const [toast, setToast] = useState<string | null>(null)
+  const [pagePrefs, setPagePrefs] = useState<PagePrefs>(() => loadPagePrefs())
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.innerWidth < 700)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const latestJson = useRef(chapter.content)
   const chapterId = chapter.id
@@ -410,6 +416,32 @@ function ChapterPane({
     setCheckOpen(on)
     try { localStorage.setItem(checkOpenKey(project.id), on ? '1' : '0') } catch { /* */ }
   }
+
+  const updatePagePrefs = (patch: Partial<PagePrefs>) => {
+    setPagePrefs((prev) => {
+      const next = { ...prev, ...patch }
+      savePagePrefs(next)
+      return next
+    })
+  }
+
+  useEffect(() => {
+    const onResize = () => setNarrow(window.innerWidth < 700)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
+  const pageMode = !narrow && pagePrefs.mode === 'page'
+  const pageCss = useMemo(() => {
+    const outer = pageOuterPx(pagePrefs)
+    const m = pageMarginPx(pagePrefs)
+    return {
+      ['--ms-page-w' as string]: `${outer.width}px`,
+      ['--ms-page-h' as string]: `${outer.height}px`,
+      ['--ms-page-m' as string]: `${m}px`,
+    } as CSSProperties
+  }, [pagePrefs])
+  const wordsPerPage = estimateWordsPerPage(pagePrefs)
 
   const hrefForMention = useCallback((id: ID) => {
     if (characters.some((c) => c.id === id)) return `/p/${project.id}/characters/${id}`
@@ -708,6 +740,49 @@ function ChapterPane({
             </button>
           </>
         )}
+        {viewMode !== 'skin' && (
+          <div className="ms-page-controls" role="group" aria-label="Page layout">
+            <span className="ms-check-hint">View:</span>
+            <button
+              type="button"
+              className={`btn ${pagePrefs.mode === 'pageless' || narrow ? 'on' : ''}`}
+              onClick={() => updatePagePrefs({ mode: 'pageless' })}
+            >
+              Pageless
+            </button>
+            <button
+              type="button"
+              className={`btn ${pageMode ? 'on' : ''}`}
+              disabled={narrow}
+              title={narrow ? 'Page view needs a wider window' : undefined}
+              onClick={() => updatePagePrefs({ mode: 'page' })}
+            >
+              Page
+            </button>
+            {pageMode && (
+              <>
+                <select
+                  aria-label="Page size"
+                  value={pagePrefs.size}
+                  onChange={(e) => updatePagePrefs({ size: e.target.value as PagePrefs['size'] })}
+                >
+                  <option value="letter">Letter</option>
+                  <option value="a4">A4</option>
+                </select>
+                <select
+                  aria-label="Margins"
+                  value={pagePrefs.margin}
+                  onChange={(e) => updatePagePrefs({ margin: e.target.value as PagePrefs['margin'] })}
+                >
+                  <option value="narrow">Narrow</option>
+                  <option value="normal">Normal</option>
+                  <option value="wide">Wide</option>
+                </select>
+                <span className="ms-check-hint">~{wordsPerPage} words/page</span>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="ms-meta">
@@ -888,7 +963,10 @@ function ChapterPane({
             />
           </div>
         ) : viewMode === 'write' ? (
-          <div className="ms-panel ms-page">
+          <div
+            className={`ms-panel ms-page ${pageMode ? 'ms-page-sheet' : ''}`}
+            style={pageMode ? pageCss : undefined}
+          >
             {gdocId && preferLocal && (
               <p style={{ marginTop: 0, fontSize: '0.78rem', color: 'var(--paper-muted)' }}>
                 Local text mode.{' '}
@@ -898,9 +976,17 @@ function ChapterPane({
               </p>
             )}
             <EditorContent editor={editor} />
+            {pageMode && (
+              <div className="ms-page-foot" aria-hidden>
+                <span>1</span>
+              </div>
+            )}
           </div>
         ) : viewMode === 'html' ? (
-          <div className="ms-panel ms-html-view">
+          <div
+            className={`ms-panel ms-html-view ${pageMode ? 'ms-page-sheet' : ''}`}
+            style={pageMode ? pageCss : undefined}
+          >
             <button
               type="button"
               className="btn"
@@ -909,9 +995,17 @@ function ChapterPane({
               Copy
             </button>
             <pre className="ms-html-pre">{prettyHtml || '<!-- empty -->'}</pre>
+            {pageMode && (
+              <div className="ms-page-foot" aria-hidden>
+                <span>1</span>
+              </div>
+            )}
           </div>
         ) : viewMode === 'published' ? (
-          <div className="ms-panel ms-published">
+          <div
+            className={`ms-panel ms-published ${pageMode ? 'ms-page-sheet' : ''}`}
+            style={pageMode ? pageCss : undefined}
+          >
             {published.removed.length > 0 && (
               <ul className="ms-skin-removed">
                 {published.removed.map((r) => <li key={r}>{r}</li>)}
@@ -932,6 +1026,11 @@ function ChapterPane({
                 } catch { /* */ }
               }}
             />
+            {pageMode && (
+              <div className="ms-page-foot" aria-hidden>
+                <span>1</span>
+              </div>
+            )}
           </div>
         ) : (
           <WorkSkinPanel
