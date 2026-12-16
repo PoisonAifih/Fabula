@@ -11,7 +11,7 @@ import Mention from '@tiptap/extension-mention'
 import type { SuggestionProps } from '@tiptap/suggestion'
 import { listCharacters } from '../../db/characters'
 import {
-  chapterPlainText, countChapterWords, createChapter, deleteChapter,
+  countChapterWords, createChapter, deleteChapter,
   listChapters, parseGoogleDocUrl, reorderChapters, updateChapter,
 } from '../../db/chapters'
 import { db } from '../../db/db'
@@ -28,8 +28,9 @@ import {
 import { tipTapToHtml } from '../../manuscript/html'
 import { prettyPrintHtml } from '../../manuscript/prettyHtml'
 import { buildPublishedSrcdoc, type PublishedTheme } from '../../manuscript/published'
-import { classesFromSkinCss, sanitizeWorkSkinCss } from '../../manuscript/sanitizeCss'
+import { classesFromSkinCss } from '../../manuscript/sanitizeCss'
 import { getGrammarSettings } from '../../editor/nlp/settings'
+import ExportMenu from '../../export/ExportMenu'
 import LinkGoogleDocDialog from './LinkGoogleDocDialog'
 import WorkSkinPanel from './WorkSkinPanel'
 import './manuscript.css'
@@ -61,15 +62,6 @@ function parseDoc(raw: string) {
   } catch {
     return JSON.parse(emptyDoc())
   }
-}
-
-function downloadBlob(filename: string, blob: Blob) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  URL.revokeObjectURL(url)
 }
 
 function MentionList({
@@ -144,7 +136,6 @@ export default function ManuscriptScreen({ project }: { project: Project }) {
   const [linkOpen, setLinkOpen] = useState(false)
   const [syncMsg, setSyncMsg] = useState<string | null>(null)
   const [syncBusy, setSyncBusy] = useState(false)
-  const [exportWithSkin, setExportWithSkin] = useState(true)
   const [viewMode, setViewMode] = useState<ViewMode>(() => loadViewMode(project.id))
 
   useEffect(() => {
@@ -193,43 +184,6 @@ export default function ManuscriptScreen({ project }: { project: Project }) {
     await reorderChapters(project.id, ids)
   }
 
-  const exportManuscript = (fmt: 'txt' | 'html') => {
-    const safeTitle = (project.title || 'manuscript').replace(/[^\w\-]+/g, '_')
-    if (fmt === 'txt') {
-      const body = chapters.map((c, i) => {
-        const head = `${i + 1}. ${c.title}`
-        const text = chapterPlainText(c)
-        return `${head}\n${'='.repeat(Math.min(40, head.length))}\n\n${text}`
-      }).join('\n\n\n')
-      downloadBlob(`${safeTitle}.txt`, new Blob([body], { type: 'text/plain;charset=utf-8' }))
-      return
-    }
-    const sections = chapters.map((c, i) => {
-      if (c.gdocText?.trim()) {
-        const paras = c.gdocText.split(/\n\s*\n/).map((p) => `<p>${escapeHtml(p)}</p>`).join('\n')
-        return `<section id="workskin">\n<h1>${i + 1}. ${escapeHtml(c.title)}</h1>\n${paras}\n</section>`
-      }
-      const html = tipTapToHtml(c.content, nameById)
-      return `<section>\n<div id="workskin"><div class="userstuff">\n<h1>${i + 1}. ${escapeHtml(c.title)}</h1>\n${html}\n</div></div>\n</section>`
-    }).join('\n')
-    const skin = exportWithSkin && project.workSkinCss
-      ? sanitizeWorkSkinCss(project.workSkinCss).css
-      : ''
-    const doc = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(project.title)}</title>
-<style>
-body{font-family:Georgia,serif;max-width:70ch;margin:2rem auto;line-height:1.7;color:#1a1510}
-h1{font-size:1.6rem}h2{font-size:1.3rem}h3{font-size:1.15rem}
-hr{border:none;text-align:center;margin:1.6em 0}hr::after{content:"❦";color:#888}
-.mention{background:#f0e6c8;border-radius:3px;padding:0 3px}
-blockquote{border-left:3px solid #c4a35a;padding-left:1em;color:#666;font-style:italic}
-${skin}
-</style></head><body>
-<h1>${escapeHtml(project.title)}</h1>
-${sections}
-</body></html>`
-    downloadBlob(`${safeTitle}.html`, new Blob([doc], { type: 'text/html;charset=utf-8' }))
-  }
-
   if (chapterId && routedReady && !selected) {
     return <Navigate to={`/p/${project.id}/manuscript`} replace />
   }
@@ -253,20 +207,13 @@ ${sections}
               {syncBusy ? 'Refreshing…' : 'Refresh from Google Docs'}
             </button>
           )}
-          <button type="button" className="btn" onClick={() => exportManuscript('txt')} title="Export as text">
-            Export .txt
-          </button>
-          <button type="button" className="btn" onClick={() => exportManuscript('html')} title="Export as HTML">
-            Export .html
-          </button>
-          <label className="ms-export-skin">
-            <input
-              type="checkbox"
-              checked={exportWithSkin}
-              onChange={(e) => setExportWithSkin(e.target.checked)}
-            />
-            Include work skin in .html
-          </label>
+          <ExportMenu
+            project={project}
+            chapter={selected}
+            chapters={chapters}
+            nameById={nameById}
+            includeWorkSkinDefault
+          />
           {(syncMsg || project.googleDoc?.syncedAt) && (
             <p className="hand" style={{ margin: 0, fontSize: '0.75rem' }}>
               {syncMsg ?? formatSyncedAgo(project.googleDoc?.syncedAt)}
@@ -344,10 +291,6 @@ ${sections}
       </div>
     </div>
   )
-}
-
-function escapeHtml(s: string) {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
 function ChapterPane({

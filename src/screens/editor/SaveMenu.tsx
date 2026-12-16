@@ -10,7 +10,7 @@ import {
 import { driveFolderWebLink, parseDriveFolderId } from '../../gdocs/folder'
 import {
   chaptersToCombinedTxt, chapterToPlainTxt, chapterTxtFilename,
-  downloadTextFile, sanitizeFilename,
+  sanitizeFilename,
 } from '../../gdocs/txt'
 
 export default function SaveMenu({
@@ -38,25 +38,6 @@ export default function SaveMenu({
     document.addEventListener('mousedown', onDoc)
     return () => document.removeEventListener('mousedown', onDoc)
   }, [open])
-
-  const downloadOne = () => {
-    if (!chapter) return
-    downloadTextFile(chapterTxtFilename(chapter), chapterToPlainTxt(chapter))
-    setToast({ text: 'Downloaded .txt' })
-    setOpen(false)
-  }
-
-  const downloadAll = () => {
-    if (!chapters.length) return
-    for (let i = 0; i < chapters.length; i++) {
-      const ch = chapters[i]
-      downloadTextFile(chapterTxtFilename(ch, i), chapterToPlainTxt(ch))
-    }
-    const combined = chaptersToCombinedTxt(project.title, chapters)
-    downloadTextFile(`${sanitizeFilename(project.title, 'manuscript')}.txt`, combined)
-    setToast({ text: `Downloaded ${chapters.length} chapters + combined` })
-    setOpen(false)
-  }
 
   const ensureFolder = async (): Promise<string> => {
     if (project.driveFolderId) return project.driveFolderId
@@ -190,28 +171,10 @@ export default function SaveMenu({
             type="button"
             role="menuitem"
             className="btn"
-            disabled={!chapter}
-            onClick={downloadOne}
-          >
-            Download .txt
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className="btn"
             disabled={busy || !chapter}
             onClick={() => void saveChapterToDrive()}
           >
             {busy ? 'Saving…' : 'Save to Google Drive'}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className="btn"
-            disabled={!chapters.length}
-            onClick={downloadAll}
-          >
-            Save all chapters (download)
           </button>
           <button
             type="button"

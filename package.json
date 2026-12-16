@@ -24,6 +24,8 @@
     "dexie-react-hooks": "^4.4.0",
     "dictionary-en": "4.0.0",
     "dictionary-en-gb": "3.0.0",
+    "docx": "^9.5.0",
+    "mammoth": "^1.9.0",
     "nspell": "2.1.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

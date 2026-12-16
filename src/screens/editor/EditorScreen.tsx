@@ -19,6 +19,7 @@ import {
 import { resolveIssuesAgainstPlain } from '../../gdocs/resolve'
 import { formatSyncedAgo, gdocsUserMessage, refreshChapterFromGdoc } from '../../gdocs/sync'
 import { googleDocEditUrl, googleDocPreviewUrl, parseGoogleDocUrl } from '../../gdocs/url'
+import ExportMenu from '../../export/ExportMenu'
 import SaveMenu from './SaveMenu'
 import './editor.css'
 
@@ -477,7 +478,10 @@ export default function EditorScreen({ project }: { project: Project }) {
                 {busy ? 'Checking…' : pasteMode ? 'Check text' : 'Check chapter'}
               </button>
               {!isPaste && (
-                <SaveMenu project={project} chapter={chapter} chapters={chapterList} />
+                <>
+                  <ExportMenu project={project} chapter={chapter} chapters={chapterList} />
+                  <SaveMenu project={project} chapter={chapter} chapters={chapterList} />
+                </>
               )}
               {busy && (
                 <button type="button" className="btn" onClick={() => abortRef.current?.abort()}>
