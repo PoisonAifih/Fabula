@@ -28,7 +28,7 @@ import { formatSyncedAgo, gdocsUserMessage, refreshProjectFromGdoc } from '../..
 import {
   ClassedBlockquote, ClassedHeading, ClassedParagraph, ClassSpan, StyledDiv,
 } from '../../manuscript/extensions'
-import { tipTapToHtml } from '../../manuscript/html'
+import { htmlToTipTapJson, tipTapToHtml } from '../../manuscript/html'
 import { prettyPrintHtml } from '../../manuscript/prettyHtml'
 import { buildPublishedSrcdoc, type PublishedTheme } from '../../manuscript/published'
 import { classesFromSkinCss } from '../../manuscript/sanitizeCss'
@@ -385,6 +385,7 @@ function ChapterPane({
   const [toast, setToast] = useState<string | null>(null)
   const [pagePrefs, setPagePrefs] = useState<PagePrefs>(() => loadPagePrefs())
   const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.innerWidth < 700)
+  const [htmlDraft, setHtmlDraft] = useState<string | null>(null)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const latestJson = useRef(chapter.content)
   const chapterId = chapter.id
@@ -667,8 +668,30 @@ function ChapterPane({
   }, [flushSave])
 
   useEffect(() => () => {
-    if (saveTimer.current) clearTimeout(saveTimer.current)
-  }, [])
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current)
+      saveTimer.current = null
+    }
+    const json = latestJson.current
+    if (json) void updateChapter(chapterId, { content: json })
+  }, [chapterId])
+
+  useEffect(() => {
+    if (viewMode !== 'html') {
+      setHtmlDraft(null)
+      return
+    }
+    const html = tipTapToHtml(latestJson.current || chapter.content, nameById)
+    setHtmlDraft(prettyPrintHtml(html))
+  }, [viewMode, chapterId])
+
+  const applyHtmlDraft = useCallback((raw: string) => {
+    setHtmlDraft(raw)
+    const json = htmlToTipTapJson(raw)
+    latestJson.current = json
+    editor?.commands.setContent(parseDoc(json), { emitUpdate: false })
+    scheduleSave(json)
+  }, [editor, scheduleSave])
 
   const gdocError = gdocUrl.trim() && !gdocId
     ? 'Must be https://docs.google.com/document/d/<id>/…'
@@ -677,6 +700,7 @@ function ChapterPane({
   void previewTick
   const liveHtml = tipTapToHtml(latestJson.current || chapter.content, nameById)
   const prettyHtml = prettyPrintHtml(liveHtml)
+  const htmlViewText = htmlDraft ?? prettyHtml
   const published = buildPublishedSrcdoc({
     title: title || chapter.title || 'Chapter',
     chapterHtml: liveHtml,
@@ -717,7 +741,7 @@ function ChapterPane({
             aria-selected={viewMode === id}
             className={`btn ${viewMode === id ? 'on' : ''}`}
             onClick={() => {
-              if (viewMode === 'write') void flushSave()
+              if (viewMode === 'write' || viewMode === 'html') void flushSave()
               onViewMode(id)
             }}
           >
@@ -1062,11 +1086,18 @@ function ChapterPane({
             <button
               type="button"
               className="btn"
-              onClick={() => { void navigator.clipboard?.writeText(prettyHtml) }}
+              onClick={() => { void navigator.clipboard?.writeText(htmlViewText) }}
             >
               Copy
             </button>
-            <pre className="ms-html-pre">{prettyHtml || '<!-- empty -->'}</pre>
+            <p className="ms-html-hint">Unsupported tags are removed; their text is kept.</p>
+            <textarea
+              className="ms-html-pre"
+              spellCheck={false}
+              value={htmlViewText}
+              onChange={(e) => applyHtmlDraft(e.target.value)}
+              aria-label="Chapter HTML"
+            />
           </div>
         ) : viewMode === 'published' ? (
           <div

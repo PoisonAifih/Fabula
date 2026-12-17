@@ -127,11 +127,28 @@
 }
 .ms-html-view {
   display: grid;
+  grid-template-rows: auto auto 1fr;
   gap: 8px;
   min-height: 0;
+  align-content: stretch;
+}
+.ms-html-view > .btn {
+  justify-self: start;
+  align-self: start;
+  width: fit-content;
+}
+.ms-html-hint {
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--paper-muted);
 }
 .ms-html-pre {
   margin: 0;
+  min-height: 12rem;
+  height: 100%;
+  width: 100%;
+  box-sizing: border-box;
+  resize: none;
   white-space: pre-wrap;
   word-break: break-word;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -139,8 +156,8 @@
   line-height: 1.45;
   color: inherit;
   background: transparent;
-  border: none;
-  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--paper-muted) 35%, transparent);
+  padding: 8px;
 }
 .ms-published {
   display: grid;

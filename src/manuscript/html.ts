@@ -8,6 +8,13 @@ type TipNode = {
   attrs?: Record<string, unknown>
 }
 
+const PHRASING = new Set([
+  'br', 'img', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del', 'a', 'span',
+  'sup', 'sub', 'small', 'big', 'font', 'code', 'kbd', 'samp', 'var', 'mark',
+  'abbr', 'cite', 'q', 'dfn', 'time', 'bdi', 'bdo', 'ruby', 'rt', 'rp', 'wbr',
+  'nobr',
+])
+
 function esc(s: string) {
   return s
     .replace(/&/g, '&amp;')
@@ -61,7 +68,8 @@ function walkInline(nodes: TipNode[] | undefined, nameById: Map<ID, string>): st
     if (n.type === 'mention') {
       const id = String(n.attrs?.id ?? '')
       const label = nameById.get(id) ?? String(n.attrs?.label ?? id)
-      return `<span class="mention">@${esc(label)}</span>`
+      const idAttr = id ? ` data-id="${esc(id)}"` : ''
+      return `<span class="mention"${idAttr}>@${esc(label)}</span>`
     }
     if (typeof n.text === 'string') {
       let t = esc(n.text)
@@ -159,6 +167,34 @@ function blockNodeAttrs(el: Element): Record<string, unknown> | undefined {
   }
 }
 
+function trimInlineNodes(nodes: TipNode[]): TipNode[] {
+  const out = nodes.map((n) => (n.type === 'text' ? { ...n } : n))
+  while (out.length && out[0].type === 'text' && !(out[0].text ?? '').trim()) out.shift()
+  if (out.length && out[0].type === 'text' && typeof out[0].text === 'string') {
+    out[0].text = out[0].text.replace(/^\s+/, '')
+  }
+  while (out.length && out[out.length - 1].type === 'text' && !(out[out.length - 1].text ?? '').trim()) {
+    out.pop()
+  }
+  if (out.length && out[out.length - 1].type === 'text' && typeof out[out.length - 1].text === 'string') {
+    out[out.length - 1].text = out[out.length - 1].text!.replace(/\s+$/, '')
+  }
+  return out.filter((n) => n.type !== 'text' || (n.text ?? '').length > 0)
+}
+
+function plainTextParagraphs(text: string): TipNode[] {
+  const chunks = text
+    .replace(/\r\n/g, '\n')
+    .split(/\n\s*\n+/)
+    .map((c) => c.replace(/^\s+|\s+$/g, '').replace(/\s*\n\s*/g, ' '))
+    .filter((c) => c.length > 0)
+  if (!chunks.length) return []
+  return chunks.map((c) => ({
+    type: 'paragraph',
+    content: [{ type: 'text', text: c }],
+  }))
+}
+
 /** Parse HTML fragment into TipTap JSON (paragraphs, headings, class on p/span/div). */
 export function htmlToTipTapJson(html: string): string {
   if (typeof DOMParser === 'undefined') {
@@ -183,6 +219,7 @@ export function htmlToTipTapJson(html: string): string {
         out.push({ type: 'hardBreak' })
         return
       }
+      if (tag === 'script' || tag === 'style') return
       if (tag === 'img') {
         const src = safeUrl(e.getAttribute('src'), false)
         if (src) {
@@ -244,9 +281,19 @@ export function htmlToTipTapJson(html: string): string {
         return
       }
       if (tag === 'span') {
-        const cls = e.getAttribute('class')
+        const cls = e.getAttribute('class') || ''
+        const id = e.getAttribute('data-id') || ''
+        if (cls.split(/\s+/).includes('mention')) {
+          if (id) {
+            const label = (e.textContent ?? '').replace(/^@/, '')
+            out.push({ type: 'mention', attrs: { id, label } })
+          } else {
+            out.push(...inline(e))
+          }
+          return
+        }
         const inner = inline(e)
-        if (cls && cls !== 'mention') {
+        if (cls) {
           for (const n of inner) {
             out.push({
               ...n,
@@ -289,40 +336,90 @@ export function htmlToTipTapJson(html: string): string {
     flush()
   }
 
+  const pendingMeaningful = (pending: ChildNode[]) =>
+    pending.some((n) => {
+      if (n.nodeType === 3) return !!(n.textContent ?? '').trim()
+      if (n.nodeType !== 1) return false
+      const t = (n as Element).tagName.toLowerCase()
+      if (t === 'br' || t === 'img') return true
+      if (t === 'script' || t === 'style') return false
+      return !!((n as Element).textContent ?? '').trim()
+    })
+
   const block = (el: Element): TipNode[] => {
     const out: TipNode[] = []
-    Array.from(el.children).forEach((child) => {
-      const tag = child.tagName.toLowerCase()
-      const attrs = blockNodeAttrs(child)
+    let pending: ChildNode[] = []
+
+    const flushPending = () => {
+      if (!pending.length) return
+      if (!pendingMeaningful(pending)) {
+        pending = []
+        return
+      }
+      const onlyText = pending.every((n) => n.nodeType === 3)
+      if (onlyText) {
+        out.push(...plainTextParagraphs(pending.map((n) => n.textContent ?? '').join('')))
+        pending = []
+        return
+      }
+      const temp = el.ownerDocument!.createElement('div')
+      for (const n of pending) temp.appendChild(n.cloneNode(true))
+      pushParagraphish(out, undefined, trimInlineNodes(inline(temp)))
+      pending = []
+    }
+
+    Array.from(el.childNodes).forEach((child) => {
+      if (child.nodeType === 3) {
+        pending.push(child)
+        return
+      }
+      if (child.nodeType !== 1) return
+      const e = child as HTMLElement
+      const tag = e.tagName.toLowerCase()
+
+      if (tag === 'script' || tag === 'style') return
+
+      if (PHRASING.has(tag)) {
+        pending.push(child)
+        return
+      }
+
+      flushPending()
+      const attrs = blockNodeAttrs(e)
+
       if (tag === 'p') {
-        pushParagraphish(out, attrs, inline(child))
+        pushParagraphish(out, attrs, trimInlineNodes(inline(e)))
       } else if (tag === 'h2' || tag === 'h3') {
         out.push({
           type: 'heading',
           attrs: { level: tag === 'h3' ? 3 : 2, ...(attrs ?? {}) },
-          content: inline(child).filter((n) => n.type !== 'image'),
+          content: trimInlineNodes(inline(e)).filter((n) => n.type !== 'image'),
         })
       } else if (tag === 'blockquote') {
-        out.push({ type: 'blockquote', attrs, content: block(child) })
+        const inner = block(e)
+        out.push({
+          type: 'blockquote',
+          attrs,
+          content: inner.length ? inner : [{ type: 'paragraph', content: [] }],
+        })
       } else if (tag === 'div') {
+        const inner = block(e)
         out.push({
           type: 'styledDiv',
           attrs: attrs ?? {},
-          content: child.children.length ? block(child) : inline(child),
+          content: inner,
         })
       } else if (tag === 'ul' || tag === 'ol') {
         const items: TipNode[] = []
-        Array.from(child.children).forEach((li) => {
+        Array.from(e.children).forEach((li) => {
           if (li.tagName.toLowerCase() !== 'li') return
           const liAttrs = blockNodeAttrs(li)
-          const hasBlock = Array.from(li.children).some((c) => {
-            const t = c.tagName.toLowerCase()
-            return t === 'p' || t === 'ul' || t === 'ol' || t === 'blockquote' || t === 'div'
+          const content = block(li)
+          items.push({
+            type: 'listItem',
+            attrs: liAttrs,
+            content: content.length ? content : [{ type: 'paragraph', content: [] }],
           })
-          const content = hasBlock
-            ? block(li)
-            : [{ type: 'paragraph', content: inline(li) } as TipNode]
-          items.push({ type: 'listItem', attrs: liAttrs, content })
         })
         out.push({
           type: tag === 'ul' ? 'bulletList' : 'orderedList',
@@ -330,20 +427,21 @@ export function htmlToTipTapJson(html: string): string {
           content: items,
         })
       } else if (tag === 'img') {
-        const src = safeUrl(child.getAttribute('src'), false)
+        const src = safeUrl(e.getAttribute('src'), false)
         if (src) {
           out.push({
             type: 'image',
-            attrs: { src, alt: child.getAttribute('alt') || '' },
+            attrs: { src, alt: e.getAttribute('alt') || '' },
           })
         }
       } else if (tag === 'hr') {
         out.push({ type: 'horizontalRule' })
+      } else {
+        out.push(...block(e))
       }
     })
-    if (!out.length && (el.textContent ?? '').trim()) {
-      out.push({ type: 'paragraph', content: inline(el) })
-    }
+
+    flushPending()
     return out
   }
 
