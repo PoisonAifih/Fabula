@@ -356,11 +356,13 @@
   background: color-mix(in srgb, var(--gold) 35%, transparent);
 }
 .ms-editor h2 {
+  font-family: inherit;
   font-size: 1.45rem;
   margin: 1.4em 0 0.5em;
   color: var(--paper-ink);
 }
 .ms-editor h3 {
+  font-family: inherit;
   font-size: 1.2rem;
   margin: 1.2em 0 0.4em;
   color: var(--paper-ink);
