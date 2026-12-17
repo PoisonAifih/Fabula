@@ -964,8 +964,14 @@ function ChapterPane({
           </div>
         ) : viewMode === 'write' ? (
           <div
-            className={`ms-panel ms-page ${pageMode ? 'ms-page-sheet' : ''}`}
+            className={`ms-panel ms-page ${pageMode ? 'ms-page-sheet' : 'ms-pageless'}`}
             style={pageMode ? pageCss : undefined}
+            onClick={(e) => {
+              if (pageMode) return
+              const t = e.target as HTMLElement
+              if (t.closest('.ProseMirror') || t.closest('button, a, input')) return
+              editor?.chain().focus('end').run()
+            }}
           >
             {gdocId && preferLocal && (
               <p style={{ marginTop: 0, fontSize: '0.78rem', color: 'var(--paper-muted)' }}>
@@ -976,15 +982,10 @@ function ChapterPane({
               </p>
             )}
             <EditorContent editor={editor} />
-            {pageMode && (
-              <div className="ms-page-foot" aria-hidden>
-                <span>1</span>
-              </div>
-            )}
           </div>
         ) : viewMode === 'html' ? (
           <div
-            className={`ms-panel ms-html-view ${pageMode ? 'ms-page-sheet' : ''}`}
+            className={`ms-panel ms-html-view ${pageMode ? 'ms-page-sheet' : 'ms-pageless'}`}
             style={pageMode ? pageCss : undefined}
           >
             <button
@@ -995,15 +996,10 @@ function ChapterPane({
               Copy
             </button>
             <pre className="ms-html-pre">{prettyHtml || '<!-- empty -->'}</pre>
-            {pageMode && (
-              <div className="ms-page-foot" aria-hidden>
-                <span>1</span>
-              </div>
-            )}
           </div>
         ) : viewMode === 'published' ? (
           <div
-            className={`ms-panel ms-published ${pageMode ? 'ms-page-sheet' : ''}`}
+            className={`ms-panel ms-published ${pageMode ? 'ms-page-sheet' : 'ms-pageless'}`}
             style={pageMode ? pageCss : undefined}
           >
             {published.removed.length > 0 && (
@@ -1022,15 +1018,13 @@ function ChapterPane({
                   const doc = frame.contentDocument
                   const h = doc?.documentElement?.scrollHeight
                     ?? doc?.body?.scrollHeight
-                  if (h && h > 0) frame.style.height = `${h + 8}px`
+                  if (!h || h <= 0) return
+                  const fill = !frame.closest('.ms-page-sheet')
+                  const min = fill ? (frame.parentElement?.clientHeight ?? 0) : 0
+                  frame.style.height = `${Math.max(h + 8, min)}px`
                 } catch { /* */ }
               }}
             />
-            {pageMode && (
-              <div className="ms-page-foot" aria-hidden>
-                <span>1</span>
-              </div>
-            )}
           </div>
         ) : (
           <WorkSkinPanel
