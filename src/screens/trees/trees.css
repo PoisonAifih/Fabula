@@ -272,6 +272,10 @@
   position: absolute;
   z-index: 10;
   min-width: 200px;
+  max-width: min(280px, calc(100% - 16px));
+  max-height: calc(100% - 16px);
+  overflow-x: hidden;
+  overflow-y: auto;
   display: grid;
   padding: 6px;
   color: var(--paper-ink);
@@ -304,6 +308,14 @@
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   color: var(--accent);
   outline: none;
+}
+.node-menu button.danger {
+  color: var(--accent);
+  font-weight: 700;
+}
+.node-menu button.danger:hover, .node-menu button.danger:focus-visible {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
 }
 .node-menu hr { border: none; border-top: 1px dashed color-mix(in srgb, var(--paper-muted) 45%, transparent); margin: 4px 6px; }
 @keyframes node-menu-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }

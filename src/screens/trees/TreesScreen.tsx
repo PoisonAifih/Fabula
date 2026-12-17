@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
@@ -18,8 +18,8 @@ import type { Character, FamilyTree, ID, Project, Relation, RelationType } from 
 import { monogram } from '../../lib/portrait'
 import { toDisplayYear } from '../../lib/time'
 import {
-  buildFamilyGraph, TREE_GAP_H, TREE_GAP_W, TREE_NODE_H, TREE_NODE_W, TREE_UNION_SIZE,
-  type TreeGap,
+  buildFamilyGraph, planRemoveFromTree, TREE_GAP_H, TREE_GAP_W, TREE_NODE_H, TREE_NODE_W,
+  TREE_UNION_SIZE, type TreeGap,
 } from './layout'
 import './trees.css'
 
@@ -178,6 +178,7 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
   const [gapMenu, setGapMenu] = useState<{ gap: TreeGap; x: number; y: number } | null>(null)
   const [startingTree, setStartingTree] = useState<{ id: ID; name: string } | null>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
   const memberIdSet = useMemo(() => new Set(graph.members.map((m) => m.id)), [graph.members])
 
   const fitHome = useCallback((duration = 200) => {
@@ -251,6 +252,9 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
         id: m.id,
         type: 'person' as const,
         position: graph.positions.get(m.id) ?? { x: 0, y: 0 },
+        width: TREE_NODE_W,
+        height: TREE_NODE_H,
+        measured: { width: TREE_NODE_W, height: TREE_NODE_H },
         data: {
           character: m.character,
           ordinal: graph.ordinals.get(m.id),
@@ -268,6 +272,9 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
         id: u.id,
         type: 'union' as const,
         position: graph.positions.get(u.id) ?? { x: 0, y: 0 },
+        width: TREE_UNION_SIZE,
+        height: TREE_UNION_SIZE,
+        measured: { width: TREE_UNION_SIZE, height: TREE_UNION_SIZE },
         data: { coupleType: u.type },
         selectable: false,
         focusable: false,
@@ -276,6 +283,9 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
         id: gap.id,
         type: 'gap' as const,
         position: graph.positions.get(gap.id) ?? { x: 0, y: 0 },
+        width: TREE_GAP_W,
+        height: TREE_GAP_H,
+        measured: { width: TREE_GAP_W, height: TREE_GAP_H },
         data: {
           gap,
           label: gap.generations == null
@@ -343,13 +353,34 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
     return () => window.clearTimeout(t)
   }, [tree.id, graph.members.length, graph.unions.length, graph.gaps.length, rfReady, fitHome])
 
+  const menuPos = useCallback((clientX: number, clientY: number, estW = 240, estH = 420) => {
+    const box = canvasRef.current?.getBoundingClientRect()
+    if (!box) return { x: 8, y: 8 }
+    let x = clientX - box.left
+    let y = clientY - box.top
+    if (x + estW > box.width - 8) x = Math.max(8, box.width - estW - 8)
+    if (y + estH > box.height - 8) y = Math.max(8, clientY - box.top - estH)
+    if (y + estH > box.height - 8) y = Math.max(8, box.height - estH - 8)
+    return { x: Math.max(8, x), y: Math.max(8, y) }
+  }, [])
+
+  useLayoutEffect(() => {
+    if (!menu && !gapMenu) return
+    const el = menuRef.current
+    const box = canvasRef.current?.getBoundingClientRect()
+    if (!el || !box) return
+    const r = el.getBoundingClientRect()
+    let left = menu ? menu.x : gapMenu!.x
+    let top = menu ? menu.y : gapMenu!.y
+    if (left + r.width > box.width - 8) left = Math.max(8, box.width - r.width - 8)
+    if (top + r.height > box.height - 8) top = Math.max(8, box.height - r.height - 8)
+    el.style.left = `${left}px`
+    el.style.top = `${top}px`
+  }, [menu, gapMenu])
+
   const onNodeClick = useCallback((e: React.MouseEvent, node: Node) => {
     if (node.type === 'union') return
-    const box = canvasRef.current?.getBoundingClientRect()
-    if (!box) return
-    const x = Math.min(e.clientX - box.left, box.width - 210)
-    const y = Math.min(e.clientY - box.top, box.height - 280)
-    const pos = { x: Math.max(8, x), y: Math.max(8, y) }
+    const pos = menuPos(e.clientX, e.clientY)
     if (node.type === 'gap') {
       const gap = (node.data as { gap: TreeGap }).gap
       setMenu(null)
@@ -359,7 +390,7 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
     setGapMenu(null)
     setSelectedNode(node.id)
     setMenu({ id: node.id, ...pos })
-  }, [])
+  }, [menuPos])
 
   const menuChar = menu ? byId.get(menu.id) : undefined
   const isRoot = menu ? tree.rootIds.includes(menu.id) : false
@@ -478,7 +509,12 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
         </ReactFlow>
 
         {menu && menuChar && (
-          <div className="node-menu" role="menu" style={{ left: menu.x, top: menu.y }}>
+          <div
+            ref={menuRef}
+            className="node-menu"
+            role="menu"
+            style={{ left: menu.x, top: menu.y }}
+          >
             <div className="node-menu-title">{menuChar.name}</div>
             <button type="button" role="menuitem" onClick={() => navigate(`/p/${project.id}/characters/${menu.id}`)}>
               Open character details
@@ -602,6 +638,7 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
                 <button
                   type="button"
                   role="menuitem"
+                  className="danger"
                   onClick={async () => {
                     if (!confirm(`Delete placeholder "${menuChar.name}" and its relations?`)) return
                     await deleteCharacter(menu.id)
@@ -635,11 +672,73 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
             >
               {isRoot ? 'Remove from roots' : 'Make root'}
             </button>
+            <hr />
+            <button
+              type="button"
+              role="menuitem"
+              className="danger"
+              onClick={async () => {
+                const plan = planRemoveFromTree(
+                  menu.id,
+                  tree.rootIds,
+                  relations,
+                  byId,
+                  trees.filter((t) => t.id !== tree.id).map((t) => ({ id: t.id, rootIds: t.rootIds })),
+                )
+                const lines = [
+                  `Remove "${menuChar.name}" from this tree?`,
+                  plan.linksRemoved === 1
+                    ? 'This removes 1 link.'
+                    : `This removes ${plan.linksRemoved} links.`,
+                ]
+                if (plan.otherTreeCount > 0) {
+                  lines.push(
+                    plan.otherTreeCount === 1
+                      ? 'Another tree also shows these links.'
+                      : `${plan.otherTreeCount} other trees also show these links.`,
+                  )
+                }
+                if (plan.collateralLeaving > 0) {
+                  lines.push(
+                    plan.collateralLeaving === 1
+                      ? '1 other person would leave the chart.'
+                      : `${plan.collateralLeaving} other people would leave the chart.`,
+                  )
+                }
+                if (!confirm(lines.join('\n'))) return
+                for (const id of plan.relationIdsToRemove) await removeRelation(id)
+                await updateTree(tree.id, { rootIds: plan.nextRootIds })
+                setMenu(null)
+              }}
+            >
+              Remove from this tree
+            </button>
+            {!isPlaceholder(menuChar) && (
+              <button
+                type="button"
+                role="menuitem"
+                className="danger"
+                onClick={async () => {
+                  if (!confirm(
+                    `Delete "${menuChar.name}"? This removes them from the whole project.`,
+                  )) return
+                  await deleteCharacter(menu.id)
+                  setMenu(null)
+                }}
+              >
+                Delete character…
+              </button>
+            )}
           </div>
         )}
 
         {gapMenu && (
-          <div className="node-menu" role="menu" style={{ left: gapMenu.x, top: gapMenu.y }}>
+          <div
+            ref={menuRef}
+            className="node-menu"
+            role="menu"
+            style={{ left: gapMenu.x, top: gapMenu.y }}
+          >
             <div className="node-menu-title">Generation gap</div>
             <button
               type="button"

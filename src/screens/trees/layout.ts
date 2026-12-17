@@ -83,6 +83,113 @@ export function emptyRowsForGap(generations?: number) {
   return Math.min(Math.floor(generations), MAX_EMPTY_ROWS)
 }
 
+const FAMILY_TYPES: RelationType[] = [
+  'parent', 'adopted', 'spouse', 'partner', 'sibling', 'descendant',
+]
+
+export type RemoveFromTreePlan = {
+  relationIdsToRemove: ID[]
+  nextRootIds: ID[]
+  linksRemoved: number
+  otherTreeCount: number
+  peopleLeaving: number
+  collateralLeaving: number
+  promotedRootId: ID | null
+}
+
+/** Plan unlinking a character from one chart without deleting them. */
+export function planRemoveFromTree(
+  characterId: ID,
+  rootIds: ID[],
+  relations: Relation[],
+  byId: Map<ID, Character>,
+  otherTrees: { id: ID; rootIds: ID[] }[],
+): RemoveFromTreePlan {
+  const before = new Set(
+    buildFamilyGraph(rootIds, relations, byId).members.map((m) => m.id),
+  )
+  if (!before.has(characterId)) {
+    return {
+      relationIdsToRemove: [],
+      nextRootIds: [...rootIds],
+      linksRemoved: 0,
+      otherTreeCount: 0,
+      peopleLeaving: 0,
+      collateralLeaving: 0,
+      promotedRootId: null,
+    }
+  }
+
+  const incident: Relation[] = []
+  for (const r of relations) {
+    if (!FAMILY_TYPES.includes(r.type)) continue
+    const other = r.fromId === characterId ? r.toId
+      : r.toId === characterId ? r.fromId
+        : null
+    if (!other || !before.has(other)) continue
+    incident.push(r)
+  }
+  const relationIdsToRemove = incident.map((r) => r.id)
+  const removeSet = new Set(relationIdsToRemove)
+
+  const neighbors: ID[] = []
+  const seenN = new Set<ID>()
+  const spouses: ID[] = []
+  const children: ID[] = []
+  for (const r of incident) {
+    const other = r.fromId === characterId ? r.toId : r.fromId
+    if (!seenN.has(other)) {
+      seenN.add(other)
+      neighbors.push(other)
+    }
+    if (r.type === 'spouse' || r.type === 'partner') {
+      if (!spouses.includes(other)) spouses.push(other)
+    } else if (
+      (r.type === 'parent' || r.type === 'adopted') && r.fromId === characterId
+    ) {
+      if (!children.includes(other)) children.push(other)
+    }
+  }
+
+  let nextRootIds = rootIds.filter((id) => id !== characterId)
+  let promotedRootId: ID | null = null
+  if (nextRootIds.length === 0 && neighbors.length > 0) {
+    promotedRootId = spouses[0] ?? children[0] ?? neighbors[0]
+    nextRootIds = [promotedRootId]
+  }
+
+  const remaining = relations.filter((r) => !removeSet.has(r.id))
+  const after = new Set(
+    buildFamilyGraph(nextRootIds, remaining, byId).members.map((m) => m.id),
+  )
+  let peopleLeaving = 0
+  for (const id of before) {
+    if (!after.has(id)) peopleLeaving++
+  }
+  const collateralLeaving = peopleLeaving - (after.has(characterId) ? 0 : 1)
+
+  let otherTreeCount = 0
+  for (const t of otherTrees) {
+    const members = new Set(
+      buildFamilyGraph(t.rootIds, relations, byId).members.map((m) => m.id),
+    )
+    const shares = incident.some(
+      (r) => members.has(r.fromId) && members.has(r.toId),
+    )
+    if (shares) otherTreeCount++
+  }
+
+  return {
+    relationIdsToRemove,
+    nextRootIds,
+    linksRemoved: relationIdsToRemove.length,
+    otherTreeCount,
+    peopleLeaving,
+    collateralLeaving: Math.max(0, collateralLeaving),
+    promotedRootId,
+  }
+}
+
 /**
  * The tree's own family for framing: roots, everyone reachable DOWNWARD via
  * parent/adopted/descendant, then spouses/partners of that set. Never walks up.
