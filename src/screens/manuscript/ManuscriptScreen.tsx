@@ -341,7 +341,7 @@ export default function ManuscriptScreen({ project }: { project: Project }) {
           />
         ) : (
           <div className="coming" style={{ padding: '2rem' }}>
-            <h2>Manuscript</h2>
+            <h2>Editor</h2>
             <p className="hand">Pick a chapter, or start a new one.</p>
             <button type="button" className="btn" onClick={onNew}>+ New chapter</button>
           </div>
