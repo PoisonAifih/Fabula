@@ -15,7 +15,9 @@
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-fs": "^2.8.0",
+    "@tiptap/extension-image": "3.31.4",
     "@tiptap/extension-mention": "3.31.4",
+    "@tiptap/extension-text-align": "3.31.4",
     "@tiptap/pm": "3.31.4",
     "@tiptap/react": "3.31.4",
     "@tiptap/starter-kit": "3.31.4",
@@ -51,6 +53,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "fake-indexeddb": "6.2.8",
+    "linkedom": "^0.18.15",
     "sharp": "^0.35.5",
     "typescript": "^7.0.2",
     "vite": "^8.3.8"

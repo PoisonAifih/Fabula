@@ -222,6 +222,21 @@
 .ms-toolbar .btn.on {
   background: color-mix(in srgb, var(--gold) 25%, transparent);
 }
+.ms-toolbar .ms-tb-icon {
+  width: 1.7rem;
+  height: 1.7rem;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  line-height: 1;
+  flex: 0 0 auto;
+}
+.ms-toolbar .ms-tb-b { font-weight: 700; }
+.ms-toolbar .ms-tb-i { font-style: italic; }
+.ms-toolbar .ms-tb-u { text-decoration: underline; }
+.ms-toolbar .ms-tb-s { text-decoration: line-through; }
 .ms-style-wrap input {
   width: 7rem;
   padding: 0.2rem 0.4rem;
@@ -358,6 +373,16 @@
   font-style: italic;
 }
 .ms-editor ul, .ms-editor ol { padding-left: 1.4em; }
+.ms-editor img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+.ms-editor a {
+  color: inherit;
+  text-decoration: underline;
+  cursor: text;
+}
 .ms-editor hr {
   border: none;
   margin: 1.6em 0;

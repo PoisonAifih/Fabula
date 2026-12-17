@@ -16,16 +16,48 @@ function esc(s: string) {
     .replace(/"/g, '&quot;')
 }
 
+/** http/https; links may also use mailto. */
+export function safeUrl(raw: string | null | undefined, allowMailto = false): string | null {
+  if (typeof raw !== 'string') return null
+  const t = raw.trim()
+  if (!t) return null
+  try {
+    const u = new URL(t)
+    const p = u.protocol.toLowerCase()
+    if (p === 'http:' || p === 'https:') return t
+    if (allowMailto && p === 'mailto:') return t
+    return null
+  } catch {
+    return null
+  }
+}
+
 function classAttr(attrs?: Record<string, unknown>) {
   const c = attrs?.class
   if (typeof c !== 'string' || !c.trim()) return ''
   return ` class="${esc(c.trim())}"`
 }
 
+function alignAttr(attrs?: Record<string, unknown>) {
+  const a = attrs?.textAlign
+  if (a === 'center' || a === 'right' || a === 'justify') return ` align="${a}"`
+  return ''
+}
+
+function blockAttrs(attrs?: Record<string, unknown>) {
+  return `${classAttr(attrs)}${alignAttr(attrs)}`
+}
+
 function walkInline(nodes: TipNode[] | undefined, nameById: Map<ID, string>): string {
   if (!nodes) return ''
   return nodes.map((n) => {
     if (n.type === 'hardBreak') return '<br>'
+    if (n.type === 'image') {
+      const src = safeUrl(String(n.attrs?.src ?? ''), false)
+      if (!src) return ''
+      const alt = esc(String(n.attrs?.alt ?? ''))
+      return `<img src="${esc(src)}" alt="${alt}">`
+    }
     if (n.type === 'mention') {
       const id = String(n.attrs?.id ?? '')
       const label = nameById.get(id) ?? String(n.attrs?.label ?? id)
@@ -36,7 +68,12 @@ function walkInline(nodes: TipNode[] | undefined, nameById: Map<ID, string>): st
       for (const m of n.marks ?? []) {
         if (m.type === 'bold') t = `<strong>${t}</strong>`
         else if (m.type === 'italic') t = `<em>${t}</em>`
-        else if (m.type === 'classSpan' && m.attrs?.class) {
+        else if (m.type === 'underline') t = `<u>${t}</u>`
+        else if (m.type === 'strike') t = `<s>${t}</s>`
+        else if (m.type === 'link') {
+          const href = safeUrl(String(m.attrs?.href ?? ''), true)
+          if (href) t = `<a href="${esc(href)}">${t}</a>`
+        } else if (m.type === 'classSpan' && m.attrs?.class) {
           t = `<span class="${esc(String(m.attrs.class))}">${t}</span>`
         }
       }
@@ -54,28 +91,36 @@ function walk(nodes: TipNode[] | undefined, nameById: Map<ID, string>, parts: st
   if (!nodes) return
   for (const n of nodes) {
     if (n.type === 'paragraph') {
-      parts.push(`<p${classAttr(n.attrs)}>${walkInline(n.content, nameById) || '<br>'}</p>`)
+      parts.push(`<p${blockAttrs(n.attrs)}>${walkInline(n.content, nameById) || '<br>'}</p>`)
     } else if (n.type === 'heading') {
       const lv = n.attrs?.level === 3 ? 3 : 2
-      parts.push(`<h${lv}${classAttr(n.attrs)}>${walkInline(n.content, nameById)}</h${lv}>`)
+      parts.push(`<h${lv}${blockAttrs(n.attrs)}>${walkInline(n.content, nameById)}</h${lv}>`)
     } else if (n.type === 'blockquote') {
       const inner: string[] = []
       walk(n.content, nameById, inner)
       parts.push(
-        `<blockquote${classAttr(n.attrs)}>${inner.join('\n') || walkInline(n.content, nameById)}</blockquote>`,
+        `<blockquote${blockAttrs(n.attrs)}>${inner.join('\n') || walkInline(n.content, nameById)}</blockquote>`,
       )
     } else if (n.type === 'bulletList') {
-      parts.push(`<ul${classAttr(n.attrs)}>`)
+      parts.push(`<ul${blockAttrs(n.attrs)}>`)
       walk(n.content, nameById, parts)
       parts.push('</ul>')
     } else if (n.type === 'orderedList') {
-      parts.push(`<ol${classAttr(n.attrs)}>`)
+      parts.push(`<ol${blockAttrs(n.attrs)}>`)
       walk(n.content, nameById, parts)
       parts.push('</ol>')
     } else if (n.type === 'listItem') {
-      parts.push(`<li${classAttr(n.attrs)}>${walkInline(n.content, nameById)}</li>`)
+      const inner: string[] = []
+      walk(n.content, nameById, inner)
+      parts.push(`<li${blockAttrs(n.attrs)}>${inner.join('') || walkInline(n.content, nameById)}</li>`)
     } else if (n.type === 'horizontalRule') {
       parts.push('<hr>')
+    } else if (n.type === 'image') {
+      const src = safeUrl(String(n.attrs?.src ?? ''), false)
+      if (src) {
+        const alt = esc(String(n.attrs?.alt ?? ''))
+        parts.push(`<img src="${esc(src)}" alt="${alt}">`)
+      }
     } else if (n.type === 'styledDiv') {
       parts.push(`<div${classAttr(n.attrs)}>`)
       walk(n.content, nameById, parts)
@@ -95,6 +140,22 @@ export function tipTapToHtml(raw: string, nameById: Map<ID, string> = new Map())
     return parts.join('\n')
   } catch {
     return ''
+  }
+}
+
+function parseAlign(el: Element): string | undefined {
+  const a = (el.getAttribute('align') || '').toLowerCase()
+  if (a === 'left' || a === 'center' || a === 'right' || a === 'justify') return a
+  return undefined
+}
+
+function blockNodeAttrs(el: Element): Record<string, unknown> | undefined {
+  const cls = el.getAttribute('class') || undefined
+  const textAlign = parseAlign(el)
+  if (!cls && !textAlign) return undefined
+  return {
+    ...(cls ? { class: cls } : {}),
+    ...(textAlign ? { textAlign } : {}),
   }
 }
 
@@ -122,6 +183,16 @@ export function htmlToTipTapJson(html: string): string {
         out.push({ type: 'hardBreak' })
         return
       }
+      if (tag === 'img') {
+        const src = safeUrl(e.getAttribute('src'), false)
+        if (src) {
+          out.push({
+            type: 'image',
+            attrs: { src, alt: e.getAttribute('alt') || '' },
+          })
+        }
+        return
+      }
       if (tag === 'strong' || tag === 'b') {
         for (const n of inline(e)) {
           out.push({
@@ -137,6 +208,38 @@ export function htmlToTipTapJson(html: string): string {
             ...n,
             marks: [...(n.marks ?? []), { type: 'italic' }],
           })
+        }
+        return
+      }
+      if (tag === 'u') {
+        for (const n of inline(e)) {
+          out.push({
+            ...n,
+            marks: [...(n.marks ?? []), { type: 'underline' }],
+          })
+        }
+        return
+      }
+      if (tag === 's' || tag === 'strike' || tag === 'del') {
+        for (const n of inline(e)) {
+          out.push({
+            ...n,
+            marks: [...(n.marks ?? []), { type: 'strike' }],
+          })
+        }
+        return
+      }
+      if (tag === 'a') {
+        const href = safeUrl(e.getAttribute('href'), true)
+        for (const n of inline(e)) {
+          if (href) {
+            out.push({
+              ...n,
+              marks: [...(n.marks ?? []), { type: 'link', attrs: { href } }],
+            })
+          } else {
+            out.push(n)
+          }
         }
         return
       }
@@ -160,22 +263,47 @@ export function htmlToTipTapJson(html: string): string {
     return out
   }
 
+  const pushParagraphish = (
+    out: TipNode[],
+    attrs: Record<string, unknown> | undefined,
+    nodes: TipNode[],
+  ) => {
+    if (!nodes.length) {
+      out.push({ type: 'paragraph', attrs, content: [] })
+      return
+    }
+    let buf: TipNode[] = []
+    const flush = () => {
+      if (!buf.length) return
+      out.push({ type: 'paragraph', attrs, content: buf })
+      buf = []
+    }
+    for (const n of nodes) {
+      if (n.type === 'image') {
+        flush()
+        out.push(n)
+      } else {
+        buf.push(n)
+      }
+    }
+    flush()
+  }
+
   const block = (el: Element): TipNode[] => {
     const out: TipNode[] = []
     Array.from(el.children).forEach((child) => {
       const tag = child.tagName.toLowerCase()
-      const cls = child.getAttribute('class') || undefined
-      const attrs = cls ? { class: cls } : undefined
+      const attrs = blockNodeAttrs(child)
       if (tag === 'p') {
-        out.push({ type: 'paragraph', attrs, content: inline(child) })
+        pushParagraphish(out, attrs, inline(child))
       } else if (tag === 'h2' || tag === 'h3') {
         out.push({
           type: 'heading',
           attrs: { level: tag === 'h3' ? 3 : 2, ...(attrs ?? {}) },
-          content: inline(child),
+          content: inline(child).filter((n) => n.type !== 'image'),
         })
       } else if (tag === 'blockquote') {
-        out.push({ type: 'blockquote', attrs, content: inline(child) })
+        out.push({ type: 'blockquote', attrs, content: block(child) })
       } else if (tag === 'div') {
         out.push({
           type: 'styledDiv',
@@ -186,9 +314,29 @@ export function htmlToTipTapJson(html: string): string {
         const items: TipNode[] = []
         Array.from(child.children).forEach((li) => {
           if (li.tagName.toLowerCase() !== 'li') return
-          items.push({ type: 'listItem', content: inline(li) })
+          const liAttrs = blockNodeAttrs(li)
+          const hasBlock = Array.from(li.children).some((c) => {
+            const t = c.tagName.toLowerCase()
+            return t === 'p' || t === 'ul' || t === 'ol' || t === 'blockquote' || t === 'div'
+          })
+          const content = hasBlock
+            ? block(li)
+            : [{ type: 'paragraph', content: inline(li) } as TipNode]
+          items.push({ type: 'listItem', attrs: liAttrs, content })
         })
-        out.push({ type: tag === 'ul' ? 'bulletList' : 'orderedList', content: items })
+        out.push({
+          type: tag === 'ul' ? 'bulletList' : 'orderedList',
+          attrs,
+          content: items,
+        })
+      } else if (tag === 'img') {
+        const src = safeUrl(child.getAttribute('src'), false)
+        if (src) {
+          out.push({
+            type: 'image',
+            attrs: { src, alt: child.getAttribute('alt') || '' },
+          })
+        }
       } else if (tag === 'hr') {
         out.push({ type: 'horizontalRule' })
       }

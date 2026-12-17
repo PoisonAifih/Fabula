@@ -46,6 +46,7 @@ h1{font-size:1.6rem}h2{font-size:1.3rem}h3{font-size:1.15rem}
 hr{border:none;text-align:center;margin:1.6em 0}hr::after{content:"* * *";color:#888}
 .mention{background:#f0e6c8;border-radius:3px;padding:0 3px}
 blockquote{border-left:3px solid #c4a35a;padding-left:1em;color:#666;font-style:italic}
+img{max-width:100%;height:auto;display:block}
 .title-page{text-align:center;margin-bottom:3rem}
 section{page-break-before:always}section:first-of-type{page-break-before:auto}
 ${skin}

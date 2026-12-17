@@ -84,10 +84,15 @@ export function tipTapToPlain(raw: string) {
       if (!node || typeof node !== 'object') return
       const n = node as {
         type?: string; text?: string; content?: unknown[]
-        attrs?: { id?: string; label?: string }
+        attrs?: { id?: string; label?: string; alt?: string }
       }
       if (n.type === 'hardBreak') { parts.push('\n'); return }
       if (n.type === 'horizontalRule') { parts.push('\n❦\n'); return }
+      if (n.type === 'image') {
+        const alt = typeof n.attrs?.alt === 'string' ? n.attrs.alt.trim() : ''
+        if (alt) parts.push(alt)
+        return
+      }
       if (n.type === 'mention') {
         parts.push(`@${n.attrs?.label ?? n.attrs?.id ?? ''}`)
         return

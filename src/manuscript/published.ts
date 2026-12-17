@@ -12,6 +12,7 @@ body { font-family: 'Lucida Grande', 'Lucida Sans Unicode', Verdana, Helvetica, 
 #workskin .userstuff blockquote { margin: 1em 2em; border-left: 2px solid #999; padding-left: 1em; }
 #workskin .userstuff hr { border: none; border-top: 1px solid #999; margin: 1.5em 0; }
 #workskin .userstuff ul, #workskin .userstuff ol { margin: 1em 0; padding-left: 2em; }
+#workskin .userstuff img { max-width: 100%; height: auto; display: block; }
 #workskin .landmark { font-size: 1.2em; border-bottom: 1px solid #bbb; padding-bottom: 0.25em; }
 #workskin .mention { background: transparent; }
 `
@@ -26,6 +27,7 @@ body { font-family: 'Lucida Grande', 'Lucida Sans Unicode', Verdana, Helvetica, 
 #workskin .userstuff blockquote { margin: 1em 2em; border-left: 2px solid #666; padding-left: 1em; }
 #workskin .userstuff hr { border: none; border-top: 1px solid #666; margin: 1.5em 0; }
 #workskin .userstuff ul, #workskin .userstuff ol { margin: 1em 0; padding-left: 2em; }
+#workskin .userstuff img { max-width: 100%; height: auto; display: block; }
 #workskin .landmark { font-size: 1.2em; border-bottom: 1px solid #555; padding-bottom: 0.25em; }
 #workskin .mention { background: transparent; }
 `

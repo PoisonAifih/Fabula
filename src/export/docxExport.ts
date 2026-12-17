@@ -3,13 +3,43 @@ import type { Chapter, Project } from '../db/schema'
 import { sanitizeFilename } from './select'
 import type { DocxOptions } from './types'
 
-type TipTapMark = { type: string }
+type TipTapMark = { type: string; attrs?: { href?: string } }
 type TipTapNode = {
   type?: string
   text?: string
   marks?: TipTapMark[]
   content?: TipTapNode[]
-  attrs?: { level?: number; id?: string; label?: string }
+  attrs?: {
+    level?: number
+    id?: string
+    label?: string
+    textAlign?: string
+    src?: string
+    alt?: string
+  }
+}
+
+function paraAlign(
+  textAlign: string | undefined,
+  AlignmentType: typeof import('docx').AlignmentType,
+): (typeof import('docx').AlignmentType)[keyof typeof import('docx').AlignmentType] | undefined {
+  if (textAlign === 'center') return AlignmentType.CENTER
+  if (textAlign === 'right') return AlignmentType.RIGHT
+  if (textAlign === 'justify') return AlignmentType.BOTH
+  if (textAlign === 'left') return AlignmentType.LEFT
+  return undefined
+}
+
+function safeDocxHref(href: string | undefined) {
+  if (!href) return null
+  try {
+    const u = new URL(href.trim())
+    const p = u.protocol.toLowerCase()
+    if (p === 'http:' || p === 'https:' || p === 'mailto:') return href.trim()
+    return null
+  } catch {
+    return null
+  }
 }
 
 export async function buildDocxBlob(opts: {
@@ -20,8 +50,10 @@ export async function buildDocxBlob(opts: {
 }): Promise<{ filename: string; blob: Blob; bytes: Uint8Array }> {
   const {
     Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType,
-    Footer, PageNumber, PageBreak, convertInchesToTwip,
+    Footer, PageNumber, PageBreak, convertInchesToTwip, ExternalHyperlink,
   } = await import('docx')
+
+  type ParaChild = InstanceType<typeof TextRun> | InstanceType<typeof ExternalHyperlink>
 
   const double = !!opts.docx?.doubleSpacing
   const line = double ? 480 : 276
@@ -33,8 +65,8 @@ export async function buildDocxBlob(opts: {
   const run = (text: string, extra?: Record<string, unknown>) =>
     new TextRun({ text, font: 'Times New Roman', size: 24, ...(extra ?? {}) })
 
-  const inlineRuns = (nodes: TipTapNode[] | undefined): InstanceType<typeof TextRun>[] => {
-    const runs: InstanceType<typeof TextRun>[] = []
+  const inlineRuns = (nodes: TipTapNode[] | undefined): ParaChild[] => {
+    const runs: ParaChild[] = []
     for (const n of nodes ?? []) {
       if (n.type === 'hardBreak') {
         runs.push(new TextRun({ break: 1 }))
@@ -44,13 +76,27 @@ export async function buildDocxBlob(opts: {
         runs.push(run(`@${n.attrs?.label ?? n.attrs?.id ?? ''}`))
         continue
       }
+      if (n.type === 'image') {
+        const alt = n.attrs?.alt?.trim()
+        if (alt) runs.push(run(alt))
+        continue
+      }
       if (typeof n.text === 'string') {
         const set = new Set((n.marks ?? []).map((m) => m.type))
-        runs.push(run(n.text, {
+        const href = safeDocxHref(
+          (n.marks ?? []).find((m) => m.type === 'link')?.attrs?.href,
+        )
+        const textRun = run(n.text, {
           bold: set.has('bold') || undefined,
           italics: set.has('italic') || undefined,
           underline: set.has('underline') ? {} : undefined,
-        }))
+          strike: set.has('strike') || undefined,
+        })
+        if (href) {
+          runs.push(new ExternalHyperlink({ children: [textRun], link: href }))
+        } else {
+          runs.push(textRun)
+        }
         continue
       }
       if (n.content) runs.push(...inlineRuns(n.content))
@@ -66,11 +112,13 @@ export async function buildDocxBlob(opts: {
     const out: InstanceType<typeof Paragraph>[] = []
     const walk = (node: TipTapNode) => {
       if (!node?.type) return
+      const alignment = paraAlign(node.attrs?.textAlign, AlignmentType)
       if (node.type === 'paragraph') {
         const kids = inlineRuns(node.content)
         out.push(new Paragraph({
           style: 'Normal',
           spacing: { line, after: 120 },
+          alignment,
           children: kids.length ? kids : [run('')],
         }))
         return
@@ -80,6 +128,7 @@ export async function buildDocxBlob(opts: {
         out.push(new Paragraph({
           heading,
           spacing: { line, before: 200, after: 120 },
+          alignment,
           children: inlineRuns(node.content),
         }))
         return
@@ -89,6 +138,7 @@ export async function buildDocxBlob(opts: {
           style: 'Quote',
           spacing: { line, after: 120 },
           indent: { left: 720 },
+          alignment,
           children: inlineRuns(node.content),
         }))
         return
@@ -100,12 +150,22 @@ export async function buildDocxBlob(opts: {
             style: 'Normal',
             spacing: { line, after: 80 },
             indent: { left: 720 },
+            alignment: paraAlign(item.attrs?.textAlign, AlignmentType),
             children: [
               run(ordered ? `${i + 1}. ` : '• '),
               ...inlineRuns(item.content),
             ],
           }))
         })
+        return
+      }
+      if (node.type === 'image') {
+        const alt = node.attrs?.alt?.trim() || '[image]'
+        out.push(new Paragraph({
+          style: 'Normal',
+          spacing: { line, after: 120 },
+          children: [run(alt)],
+        }))
         return
       }
       if (node.type === 'horizontalRule') {

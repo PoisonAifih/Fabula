@@ -7,8 +7,11 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
+import Image from '@tiptap/extension-image'
+import TextAlign from '@tiptap/extension-text-align'
 import Mention from '@tiptap/extension-mention'
 import type { SuggestionProps } from '@tiptap/suggestion'
+import { safeUrl } from '../../manuscript/html'
 import { listCharacters } from '../../db/characters'
 import {
   chapterPlainText, countChapterWords, createChapter, deleteChapter,
@@ -540,12 +543,15 @@ function ChapterPane({
         heading: false,
         paragraph: false,
         blockquote: false,
+        link: { openOnClick: false },
       }),
       ClassedParagraph,
       ClassedHeading.configure({ levels: [2, 3] }),
       ClassedBlockquote,
       ClassSpan,
       StyledDiv,
+      Image.configure({ allowBase64: false }),
+      TextAlign.configure({ types: ['heading', 'paragraph', 'blockquote'] }),
       Mention.configure({
         HTMLAttributes: { class: 'mention' },
         renderText({ node }) {
@@ -874,22 +880,87 @@ function ChapterPane({
 
       {!showGdoc && viewMode === 'write' && (
         <div className="ms-toolbar" role="toolbar" aria-label="Formatting">
-          <button type="button" className={`btn ${editor?.isActive('bold') ? 'on' : ''}`}
-            onClick={() => editor?.chain().focus().toggleBold().run()}>Bold</button>
-          <button type="button" className={`btn ${editor?.isActive('italic') ? 'on' : ''}`}
-            onClick={() => editor?.chain().focus().toggleItalic().run()}>Italic</button>
-          <button type="button" className={`btn ${editor?.isActive('heading', { level: 2 }) ? 'on' : ''}`}
-            onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}>H2</button>
-          <button type="button" className={`btn ${editor?.isActive('heading', { level: 3 }) ? 'on' : ''}`}
-            onClick={() => editor?.chain().focus().toggleHeading({ level: 3 }).run()}>H3</button>
-          <button type="button" className={`btn ${editor?.isActive('blockquote') ? 'on' : ''}`}
-            onClick={() => editor?.chain().focus().toggleBlockquote().run()}>Quote</button>
-          <button type="button" className={`btn ${editor?.isActive('bulletList') ? 'on' : ''}`}
-            onClick={() => editor?.chain().focus().toggleBulletList().run()}>• List</button>
-          <button type="button" className={`btn ${editor?.isActive('orderedList') ? 'on' : ''}`}
-            onClick={() => editor?.chain().focus().toggleOrderedList().run()}>1. List</button>
-          <button type="button" className="btn"
-            onClick={() => editor?.chain().focus().setHorizontalRule().run()}>Scene break</button>
+          <button type="button" title="Bold" aria-label="Bold"
+            className={`btn ms-tb-icon ms-tb-b ${editor?.isActive('bold') ? 'on' : ''}`}
+            onClick={() => editor?.chain().focus().toggleBold().run()}>B</button>
+          <button type="button" title="Italic" aria-label="Italic"
+            className={`btn ms-tb-icon ms-tb-i ${editor?.isActive('italic') ? 'on' : ''}`}
+            onClick={() => editor?.chain().focus().toggleItalic().run()}>I</button>
+          <button type="button" title="Underline" aria-label="Underline"
+            className={`btn ms-tb-icon ms-tb-u ${editor?.isActive('underline') ? 'on' : ''}`}
+            onClick={() => editor?.chain().focus().toggleUnderline().run()}>U</button>
+          <button type="button" title="Strikethrough" aria-label="Strikethrough"
+            className={`btn ms-tb-icon ms-tb-s ${editor?.isActive('strike') ? 'on' : ''}`}
+            onClick={() => editor?.chain().focus().toggleStrike().run()}>S</button>
+          <button type="button" title="Link" aria-label="Link"
+            className={`btn ms-tb-icon ${editor?.isActive('link') ? 'on' : ''}`}
+            onClick={() => {
+              if (!editor) return
+              const prev = editor.getAttributes('link').href as string | undefined
+              const raw = window.prompt('Link URL', prev ?? 'https://')
+              if (raw === null) return
+              const href = raw.trim()
+              if (!href) {
+                editor.chain().focus().extendMarkRange('link').unsetLink().run()
+                return
+              }
+              const ok = safeUrl(href, true)
+              if (!ok) return
+              editor.chain().focus().extendMarkRange('link').setLink({ href: ok }).run()
+            }}>
+            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          </button>
+          <button type="button" title="Image" aria-label="Image"
+            className="btn ms-tb-icon"
+            onClick={() => {
+              if (!editor) return
+              const raw = window.prompt('Image URL', 'https://')
+              if (raw === null) return
+              const src = safeUrl(raw, false)
+              if (!src) return
+              const alt = window.prompt('Alt text', '') ?? ''
+              editor.chain().focus().setImage({ src, alt }).run()
+            }}>
+            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          </button>
+          <button type="button" title="Blockquote" aria-label="Blockquote"
+            className={`btn ms-tb-icon ${editor?.isActive('blockquote') ? 'on' : ''}`}
+            onClick={() => editor?.chain().focus().toggleBlockquote().run()}>
+            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M7 7h4v4H8.5A2.5 2.5 0 0 0 6 13.5V17H3v-3.5A6.5 6.5 0 0 1 9.5 7H11zm10 0h4v4h-2.5A2.5 2.5 0 0 0 16 13.5V17h-3v-3.5A6.5 6.5 0 0 1 19.5 7H21z"/></svg>
+          </button>
+          <button type="button" title="Em dash" aria-label="Em dash"
+            className="btn ms-tb-icon"
+            onClick={() => editor?.chain().focus().insertContent('—').run()}>—</button>
+          <button type="button" title="Bulleted list" aria-label="Bulleted list"
+            className={`btn ms-tb-icon ${editor?.isActive('bulletList') ? 'on' : ''}`}
+            onClick={() => editor?.chain().focus().toggleBulletList().run()}>
+            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="7" r="1.5"/><circle cx="5" cy="12" r="1.5"/><circle cx="5" cy="17" r="1.5"/><rect x="9" y="6" width="12" height="2" rx="1"/><rect x="9" y="11" width="12" height="2" rx="1"/><rect x="9" y="16" width="12" height="2" rx="1"/></svg>
+          </button>
+          <button type="button" title="Numbered list" aria-label="Numbered list"
+            className={`btn ms-tb-icon ${editor?.isActive('orderedList') ? 'on' : ''}`}
+            onClick={() => editor?.chain().focus().toggleOrderedList().run()}>
+            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><text x="2" y="9" fontSize="8">1</text><text x="2" y="14" fontSize="8">2</text><text x="2" y="19" fontSize="8">3</text><rect x="9" y="6" width="12" height="2" rx="1"/><rect x="9" y="11" width="12" height="2" rx="1"/><rect x="9" y="16" width="12" height="2" rx="1"/></svg>
+          </button>
+          <button type="button" title="Align left" aria-label="Align left"
+            className={`btn ms-tb-icon ${editor?.isActive({ textAlign: 'left' }) ? 'on' : ''}`}
+            onClick={() => editor?.chain().focus().setTextAlign('left').run()}>
+            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><rect x="3" y="5" width="18" height="2"/><rect x="3" y="10" width="12" height="2"/><rect x="3" y="15" width="16" height="2"/><rect x="3" y="20" width="10" height="2"/></svg>
+          </button>
+          <button type="button" title="Center" aria-label="Center"
+            className={`btn ms-tb-icon ${editor?.isActive({ textAlign: 'center' }) ? 'on' : ''}`}
+            onClick={() => editor?.chain().focus().setTextAlign('center').run()}>
+            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><rect x="3" y="5" width="18" height="2"/><rect x="6" y="10" width="12" height="2"/><rect x="4" y="15" width="16" height="2"/><rect x="7" y="20" width="10" height="2"/></svg>
+          </button>
+          <button type="button" title="Align right" aria-label="Align right"
+            className={`btn ms-tb-icon ${editor?.isActive({ textAlign: 'right' }) ? 'on' : ''}`}
+            onClick={() => editor?.chain().focus().setTextAlign('right').run()}>
+            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><rect x="3" y="5" width="18" height="2"/><rect x="9" y="10" width="12" height="2"/><rect x="5" y="15" width="16" height="2"/><rect x="11" y="20" width="10" height="2"/></svg>
+          </button>
+          <button type="button" title="Justify" aria-label="Justify"
+            className={`btn ms-tb-icon ${editor?.isActive({ textAlign: 'justify' }) ? 'on' : ''}`}
+            onClick={() => editor?.chain().focus().setTextAlign('justify').run()}>
+            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><rect x="3" y="5" width="18" height="2"/><rect x="3" y="10" width="18" height="2"/><rect x="3" y="15" width="18" height="2"/><rect x="3" y="20" width="18" height="2"/></svg>
+          </button>
           <label className="ms-style-wrap">
             <span className="sr-only">Style class</span>
             <input
