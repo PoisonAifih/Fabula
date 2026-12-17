@@ -29,7 +29,7 @@ const TABS = [
   { id: 'timetables', label: 'Timetables', glyph: '▦', phase: 2 },
   { id: 'map', label: 'Universe Map', glyph: '✧', phase: 3 },
   { id: 'references', label: 'References', glyph: '✉', phase: 4 },
-  { id: 'manuscript', label: 'Manuscript', glyph: '✎', phase: 4 },
+  { id: 'manuscript', label: 'Editor', glyph: '✎', phase: 4 },
   { id: 'archivist', label: 'Archivist', glyph: '⚜', phase: 5 },
 ] as const
 
@@ -175,7 +175,7 @@ function Overview({ project }: { project: Project }) {
       ],
     },
     {
-      heading: 'Manuscript',
+      heading: 'Editor',
       rows: [
         { label: 'Chapters', value: counts?.chapters, to: `${base}/manuscript` },
       ],
