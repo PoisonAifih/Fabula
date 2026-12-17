@@ -388,6 +388,7 @@ function ChapterPane({
   const [htmlDraft, setHtmlDraft] = useState<string | null>(null)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const latestJson = useRef(chapter.content)
+  const pendingUnsavedJson = useRef<string | null>(null)
   const chapterId = chapter.id
   const chapterIndex = chapters.findIndex((c) => c.id === chapter.id)
 
@@ -459,11 +460,13 @@ function ChapterPane({
     const json = content ?? latestJson.current
     setSaveState('saving')
     await updateChapter(chapterId, { content: json })
+    if (pendingUnsavedJson.current === json) pendingUnsavedJson.current = null
     setSaveState('saved')
   }, [chapterId])
 
   const scheduleSave = useCallback((json: string) => {
     latestJson.current = json
+    pendingUnsavedJson.current = json
     setPreviewTick((n) => n + 1)
     setSaveState('idle')
     if (saveTimer.current) clearTimeout(saveTimer.current)
@@ -619,6 +622,11 @@ function ChapterPane({
   useEffect(() => {
     if (!editor) return
     if (latestJson.current === chapter.content) return
+    if (saveTimer.current) {
+      clearTimeout(saveTimer.current)
+      saveTimer.current = null
+    }
+    pendingUnsavedJson.current = null
     const local = JSON.stringify(editor.getJSON())
     if (local === chapter.content) {
       latestJson.current = chapter.content
@@ -672,8 +680,8 @@ function ChapterPane({
       clearTimeout(saveTimer.current)
       saveTimer.current = null
     }
-    const json = latestJson.current
-    if (json) void updateChapter(chapterId, { content: json })
+    const json = pendingUnsavedJson.current
+    if (json != null) void updateChapter(chapterId, { content: json })
   }, [chapterId])
 
   useEffect(() => {
