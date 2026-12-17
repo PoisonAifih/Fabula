@@ -313,7 +313,7 @@
 }
 .ms-pageless .ms-editor {
   flex: 1;
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: 'Lucida Sans', 'Lucida Grande', 'Lucida Sans Unicode', Verdana, sans-serif;
   font-size: 1.05em;
   line-height: 1.55;
   min-height: 100%;
@@ -345,7 +345,7 @@
 }
 .ms-editor {
   outline: none;
-  font-family: var(--font-display), Georgia, 'Times New Roman', serif;
+  font-family: 'Lucida Sans', 'Lucida Grande', 'Lucida Sans Unicode', Verdana, sans-serif;
   font-size: 1.05rem;
   line-height: 1.7;
   min-height: 12rem;
