@@ -677,13 +677,14 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
       {pickingRoot && (
         <Picker
           title="Add root character"
+          projectId={project.id}
           characters={characters.filter((c) => !tree.rootIds.includes(c.id))}
           onCancel={() => setPickingRoot(false)}
           onPick={(id) => {
             updateTree(tree.id, { rootIds: [...tree.rootIds, id] })
             setPickingRoot(false)
           }}
-          empty="All characters are already roots, or none exist."
+          empty="No other characters yet."
         />
       )}
 
@@ -861,13 +862,16 @@ function AddRelativeModal({
 }) {
   const [fromId, setFromId] = useState(defaultFromId)
   const [kind, setKind] = useState<RelativeKind>(defaultKind)
-  const [mode, setMode] = useState<'existing' | 'new'>('existing')
+  const [mode, setMode] = useState<'existing' | 'new'>(() => (
+    characters.some((c) => c.id !== defaultFromId) ? 'existing' : 'new'
+  ))
   const [otherId, setOtherId] = useState(characters.find((c) => c.id !== defaultFromId)?.id ?? '')
   const [newName, setNewName] = useState('')
   const [asPlaceholder, setAsPlaceholder] = useState(false)
   const [secondParentId, setSecondParentId] = useState<ID | ''>(defaultSecondParentId || '')
   const [generations, setGenerations] = useState('')
   const [dupMsg, setDupMsg] = useState('')
+  const [busy, setBusy] = useState(false)
 
   const others = characters.filter((c) => c.id !== fromId)
   const secondOptions = characters.filter((c) => c.id !== fromId && c.id !== (mode === 'existing' ? otherId : ''))
@@ -881,80 +885,85 @@ function AddRelativeModal({
         onClick={(e) => e.stopPropagation()}
         onSubmit={async (e) => {
           e.preventDefault()
-          if (!fromId) return
-          let toId = otherId
-          if (mode === 'new') {
-            if (!asPlaceholder && !newName.trim()) return
-            const c = await createCharacter(projectId, newName.trim() || 'Unknown', {
-              placeholder: asPlaceholder,
-            })
-            toId = c.id
-          }
-          if (!toId) return
+          if (!fromId || busy) return
+          setBusy(true)
+          try {
+            let toId = otherId
+            if (mode === 'new') {
+              if (!asPlaceholder && !newName.trim()) return
+              const c = await createCharacter(projectId, newName.trim() || 'Unknown', {
+                placeholder: asPlaceholder,
+              })
+              toId = c.id
+            }
+            if (!toId) return
 
-          const gensRaw = generations.trim()
-          const gens = gensRaw === '' ? undefined : Number(gensRaw)
-          if (gensRaw !== '' && (!Number.isFinite(gens) || (gens as number) < 0)) {
-            setDupMsg('Generations must be a non-negative number.')
-            return
-          }
+            const gensRaw = generations.trim()
+            const gens = gensRaw === '' ? undefined : Number(gensRaw)
+            if (gensRaw !== '' && (!Number.isFinite(gens) || (gens as number) < 0)) {
+              setDupMsg('Generations must be a non-negative number.')
+              return
+            }
 
-          const existing = await listRelations(projectId)
-          const addIfNew = async (input: {
-            fromId: ID
-            toId: ID
-            type: RelationType
-            generations?: number
-          }) => {
-            if (isDuplicateRelation(existing, input.fromId, input.toId, input.type)) return false
-            await addRelation({ projectId, ...input })
-            existing.push({
-              id: 'pending',
-              projectId,
-              fromId: input.fromId,
-              toId: input.toId,
-              type: input.type,
-              generations: input.generations,
-              createdAt: 0,
-              updatedAt: 0,
-            })
-            return true
-          }
+            const existing = await listRelations(projectId)
+            const addIfNew = async (input: {
+              fromId: ID
+              toId: ID
+              type: RelationType
+              generations?: number
+            }) => {
+              if (isDuplicateRelation(existing, input.fromId, input.toId, input.type)) return false
+              await addRelation({ projectId, ...input })
+              existing.push({
+                id: 'pending',
+                projectId,
+                fromId: input.fromId,
+                toId: input.toId,
+                type: input.type,
+                generations: input.generations,
+                createdAt: 0,
+                updatedAt: 0,
+              })
+              return true
+            }
 
-          if (kind === 'parent') {
-            if (!(await addIfNew({ fromId: toId, toId: fromId, type: 'parent' }))) {
-              setDupMsg('That bond is already recorded.')
-              return
+            if (kind === 'parent') {
+              if (!(await addIfNew({ fromId: toId, toId: fromId, type: 'parent' }))) {
+                setDupMsg('That bond is already recorded.')
+                return
+              }
+            } else if (kind === 'child') {
+              let linked = await addIfNew({ fromId, toId, type: 'parent' })
+              if (!linked) {
+                setDupMsg('That bond is already recorded.')
+                return
+              }
+              if (secondParentId && secondParentId !== toId) {
+                linked = await addIfNew({ fromId: secondParentId, toId, type: 'parent' })
+                if (!linked) setDupMsg('Second parent bond was already recorded.')
+              }
+            } else if (kind === 'descendant') {
+              if (!(await addIfNew({ fromId, toId, type: 'descendant', generations: gens }))) {
+                setDupMsg('That bond is already recorded.')
+                return
+              }
+            } else if (kind === 'ancestor') {
+              if (!(await addIfNew({ fromId: toId, toId: fromId, type: 'descendant', generations: gens }))) {
+                setDupMsg('That bond is already recorded.')
+                return
+              }
+            } else {
+              const type: RelationType = kind === 'spouse' ? 'spouse' : 'sibling'
+              if (!(await addIfNew({ fromId, toId, type }))) {
+                setDupMsg('That bond is already recorded.')
+                return
+              }
             }
-          } else if (kind === 'child') {
-            let linked = await addIfNew({ fromId, toId, type: 'parent' })
-            if (!linked) {
-              setDupMsg('That bond is already recorded.')
-              return
-            }
-            if (secondParentId && secondParentId !== toId) {
-              linked = await addIfNew({ fromId: secondParentId, toId, type: 'parent' })
-              if (!linked) setDupMsg('Second parent bond was already recorded.')
-            }
-          } else if (kind === 'descendant') {
-            if (!(await addIfNew({ fromId, toId, type: 'descendant', generations: gens }))) {
-              setDupMsg('That bond is already recorded.')
-              return
-            }
-          } else if (kind === 'ancestor') {
-            if (!(await addIfNew({ fromId: toId, toId: fromId, type: 'descendant', generations: gens }))) {
-              setDupMsg('That bond is already recorded.')
-              return
-            }
-          } else {
-            const type: RelationType = kind === 'spouse' ? 'spouse' : 'sibling'
-            if (!(await addIfNew({ fromId, toId, type }))) {
-              setDupMsg('That bond is already recorded.')
-              return
-            }
-          }
 
-          onDone()
+            onDone()
+          } finally {
+            setBusy(false)
+          }
         }}
       >
         <h2>Add relative</h2>
@@ -1042,7 +1051,7 @@ function AddRelativeModal({
           <button
             type="submit"
             className="btn primary"
-            disabled={mode === 'existing' ? !otherId || !fromId : (!asPlaceholder && !newName.trim()) || !fromId}
+            disabled={busy || (mode === 'existing' ? !otherId || !fromId : (!asPlaceholder && !newName.trim()) || !fromId)}
           >
             Link
           </button>
@@ -1052,17 +1061,53 @@ function AddRelativeModal({
   )
 }
 
-function Picker({ title, characters, onCancel, onPick, empty }: {
+function Picker({ title, projectId, characters, onCancel, onPick, empty }: {
   title: string
+  projectId: ID
   characters: Character[]
   onCancel: () => void
   onPick: (id: ID) => void
   empty: string
 }) {
+  const [newName, setNewName] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const createAndAdd = async () => {
+    const name = newName.trim()
+    if (!name || busy) return
+    setBusy(true)
+    try {
+      const c = await createCharacter(projectId, name)
+      onPick(c.id)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div className="veil" onClick={onCancel}>
       <div className="parchment-card" onClick={(e) => e.stopPropagation()}>
         <h2>{title}</h2>
+        <form
+          className="picker-create"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void createAndAdd()
+          }}
+        >
+          <label className="field">
+            <span>New character</span>
+            <input
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="Name"
+              autoFocus={characters.length === 0}
+            />
+          </label>
+          <button type="submit" className="btn primary" disabled={!newName.trim() || busy}>
+            Create and add
+          </button>
+        </form>
         {characters.length === 0 ? (
           <p className="hand empty-hint">{empty}</p>
         ) : (

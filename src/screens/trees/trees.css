@@ -223,6 +223,8 @@
 }
 .trees .parchment-card h2 { font-size: 1.7rem; text-align: center; }
 .trees .card-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.picker-create { display: grid; gap: 10px; }
+.picker-create .btn { width: 100%; }
 .picker-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .picker-list .btn { width: 100%; text-align: left; text-transform: none; letter-spacing: 0.02em; }
 
