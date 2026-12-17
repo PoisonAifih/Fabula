@@ -13,6 +13,7 @@ import type {
   Character, Entity, ID, Project, Reference, StoryEvent,
 } from '../../db/schema'
 import { isPlaceholder } from '../../lib/checks'
+import { clippingStyleFor } from './clipping'
 import './references.css'
 
 function hostOf(url: string) {
@@ -129,8 +130,9 @@ export default function ReferencesScreen({ project }: { project: Project }) {
                 <Link
                   to={`/p/${project.id}/references/${r.id}`}
                   className={`refs-item ${r.id === refId ? 'on' : ''}`}
+                  title={r.url}
                 >
-                  {r.title}
+                  <span className="refs-item-title">{r.title}</span>
                   <span className="refs-item-meta">{hostOf(r.url)}</span>
                 </Link>
               </li>
@@ -157,38 +159,53 @@ export default function ReferencesScreen({ project }: { project: Project }) {
                 <h2>References</h2>
                 <p className="hand">Paste a URL to pin a clipping.</p>
               </div>
-            ) : filtered.map((r, i) => (
-              <Link
-                key={r.id}
-                to={`/p/${project.id}/references/${r.id}`}
-                className={`ref-card ${r.id === refId ? 'on' : ''}`}
-                style={{ ['--tilt' as string]: String(((i * 3) % 7) - 3) }}
-              >
-                <div className="ref-card-head">
-                  <Favicon url={r.url} />
-                  <div>
-                    <strong>{r.title}</strong>
-                    <div className="domain">{hostOf(r.url)}</div>
+            ) : filtered.map((r) => {
+              const clip = clippingStyleFor(r.id)
+              return (
+                <Link
+                  key={r.id}
+                  to={`/p/${project.id}/references/${r.id}`}
+                  className={`ref-card ${r.id === refId ? 'on' : ''} fastener-${clip.fastener}`}
+                  title={r.url}
+                  style={{
+                    ['--tilt' as string]: String(clip.tilt),
+                    ['--fastener-angle' as string]: `${clip.fastenerAngle}deg`,
+                  }}
+                >
+                  <span className={`ref-fastener ref-fastener-${clip.fastener}`} aria-hidden="true" />
+                  <div className="ref-card-drop">
+                    <div
+                      className={`ref-card-paper tone-${clip.tone}`}
+                      style={{ clipPath: clip.clipPath }}
+                    >
+                      <div className="ref-card-head">
+                        <Favicon url={r.url} />
+                        <div className="ref-card-meta">
+                          <strong className="ref-card-title" title={r.url}>{r.title}</strong>
+                          <div className="domain" title={r.url}>{hostOf(r.url)}</div>
+                        </div>
+                      </div>
+                      {r.note && <p className="ref-note">{r.note}</p>}
+                      {r.tags.length > 0 && (
+                        <div className="ref-tags">
+                          {r.tags.map((t) => <span key={t} className="ref-tag">{t}</span>)}
+                        </div>
+                      )}
+                      {r.linkedIds.length > 0 && (
+                        <div className="ref-links">
+                          {r.linkedIds.map((id) => {
+                            const hit = labelById.get(id)
+                            return hit
+                              ? <span key={id} className="ref-chip">{hit.label}</span>
+                              : null
+                          })}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-                {r.note && <p className="ref-note">{r.note}</p>}
-                {r.tags.length > 0 && (
-                  <div className="ref-tags">
-                    {r.tags.map((t) => <span key={t} className="ref-tag">{t}</span>)}
-                  </div>
-                )}
-                {r.linkedIds.length > 0 && (
-                  <div className="ref-links">
-                    {r.linkedIds.map((id) => {
-                      const hit = labelById.get(id)
-                      return hit
-                        ? <span key={id} className="ref-chip">{hit.label}</span>
-                        : null
-                    })}
-                  </div>
-                )}
-              </Link>
-            ))}
+                </Link>
+              )
+            })}
           </div>
         )}
       </div>

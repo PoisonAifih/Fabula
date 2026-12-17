@@ -381,6 +381,7 @@
 .strip-lane-gutter span {
   font-family: var(--font-display); font-size: 0.82rem; font-weight: 600;
   color: var(--lane-color, var(--paper-ink));
+  min-width: 0;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   max-width: 100%;
 }
@@ -752,7 +753,7 @@
   overflow: auto;
 }
 .tl-editor {
-  width: 100%; display: grid; gap: 14px; padding: 22px 20px 18px;
+  width: 100%; min-width: 0; display: grid; gap: 14px; padding: 22px 20px 18px;
   color: var(--paper-ink);
   background:
     radial-gradient(ellipse at 20% 10%, rgba(255,255,255,0.35), transparent 50%),
@@ -784,9 +785,14 @@
   background: color-mix(in srgb, var(--accent) 10%, transparent);
   color: var(--paper-ink); border-radius: 999px;
   padding: 0.2rem 0.55rem; font-family: var(--font-display); font-size: 0.8rem;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.tl-char-pick { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 160px; overflow: auto; }
-.tl-char-pick .btn { width: 100%; text-align: left; text-transform: none; letter-spacing: 0.02em; }
+.tl-char-pick { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 160px; overflow: auto; min-width: 0; }
+.tl-char-pick > li { min-width: 0; }
+.tl-char-pick .btn {
+  width: 100%; text-align: left; text-transform: none; letter-spacing: 0.02em;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .tl-char-pick .btn.tl-char-placeholder {
   color: var(--paper-muted); font-style: italic; opacity: 0.85;
 }

@@ -35,8 +35,10 @@
   padding: 12px 12px 16px;
   border-right: 1px solid color-mix(in srgb, var(--paper-muted) 30%, transparent);
   background: color-mix(in srgb, var(--paper) 92%, var(--paper-2));
+  min-width: 0;
   min-height: 0;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 .map-rail-head {
   display: flex;
@@ -46,14 +48,18 @@
 }
 .map-rail-head .section-label { flex: 1; margin: 0; }
 .map-rail .btn { padding: 0.25rem 0.55rem; font-size: 0.72rem; }
-.map-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.map-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; min-width: 0; }
+.map-list > li { min-width: 0; }
 .map-item {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   padding: 8px 10px;
   border-radius: 6px;
   color: inherit;
   text-decoration: none;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .map-item:hover { background: rgba(255,255,255,0.25); }
 .map-item.on {
@@ -63,6 +69,10 @@
 .map-meta {
   font-size: 0.7rem;
   color: var(--paper-muted);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .map-main {
   min-width: 0;
@@ -352,7 +362,14 @@ body.theme-dark .map-board-shell {
   background: color-mix(in srgb, var(--paper-2) 55%, transparent);
 }
 .map-drawer-row.on-board { opacity: 0.45; }
-.map-drawer-row .grow { flex: 1; min-width: 0; font-size: 0.78rem; }
+.map-drawer-row .grow {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.78rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .map-drawer-row .btn { padding: 0.15rem 0.4rem; font-size: 0.65rem; }
 .map-drawer-empty {
   font-size: 0.72rem;

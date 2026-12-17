@@ -1,11 +1,12 @@
 .trees {
   display: grid;
-  grid-template-columns: minmax(160px, 220px) 1fr;
+  grid-template-columns: minmax(160px, 220px) minmax(0, 1fr);
   gap: 24px;
   align-items: start;
   min-height: 50vh;
 }
 
+.trees-rail { min-width: 0; }
 .trees-rail-head {
   display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px;
   margin-bottom: 14px;
@@ -13,11 +14,14 @@
 .trees-rail-head .section-label { flex: 1; margin: 0; }
 .trees-rail .btn { padding: 0.25rem 0.55rem; font-size: 0.72rem; }
 
-.trees-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.trees-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; min-width: 0; }
+.trees-list > li { min-width: 0; }
 .trees-item {
   display: block; padding: 8px 10px; border-radius: var(--radius);
   text-decoration: none; color: var(--paper-ink);
   font-family: var(--font-display); font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .trees-item:hover { background: rgba(255,255,255,0.25); }
 .trees-item.on {
@@ -32,6 +36,10 @@
   font-weight: 400;
   color: var(--paper-muted);
   letter-spacing: 0.02em;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .empty-hint { margin: 12px 0 0; }
 
