@@ -225,22 +225,14 @@
   grid-template-columns: 1fr 1fr;
   width: min(980px, 100%);
   min-height: min(640px, calc(100vh - 100px));
+  overflow: visible;
   background:
-    repeating-linear-gradient(
-      0deg,
-      transparent,
-      transparent 27px,
-      color-mix(in srgb, var(--paper-muted) 14%, transparent) 27px,
-      color-mix(in srgb, var(--paper-muted) 14%, transparent) 28px
-    ),
     radial-gradient(ellipse at 50% 50%, transparent 40%, rgba(80, 55, 25, 0.08) 100%),
-    linear-gradient(105deg, var(--paper) 0 49.4%, color-mix(in srgb, var(--paper-muted) 35%, #5a4030) 49.4% 50.6%, var(--paper-2) 50.6% 100%);
+    linear-gradient(90deg, var(--paper) 0 50%, var(--paper-2) 50% 100%);
   border: 1px solid color-mix(in srgb, var(--paper-muted) 40%, transparent);
   box-shadow:
     var(--shadow),
-    inset 0 0 60px rgba(120, 85, 40, 0.12),
-    inset 12px 0 28px rgba(0, 0, 0, 0.06),
-    inset -12px 0 28px rgba(0, 0, 0, 0.05);
+    inset 0 0 60px rgba(120, 85, 40, 0.12);
   color: var(--paper-ink);
 }
 .nb-spread::before {
@@ -248,51 +240,57 @@
   position: absolute;
   inset: 0 50% 0 0;
   pointer-events: none;
+  z-index: 0;
   background:
-    linear-gradient(90deg, transparent 70%, rgba(0, 0, 0, 0.07)),
-    radial-gradient(ellipse at 100% 30%, rgba(255, 255, 255, 0.22), transparent 45%);
+    linear-gradient(90deg, transparent 88%, rgba(0, 0, 0, 0.1)),
+    radial-gradient(ellipse at 100% 30%, rgba(255, 255, 255, 0.18), transparent 45%);
 }
 .nb-spread::after {
   content: '';
   position: absolute;
   inset: 0 0 0 50%;
   pointer-events: none;
+  z-index: 0;
   background:
-    linear-gradient(270deg, transparent 70%, rgba(0, 0, 0, 0.07)),
-    radial-gradient(ellipse at 0% 70%, rgba(255, 255, 255, 0.16), transparent 45%);
+    linear-gradient(270deg, transparent 88%, rgba(0, 0, 0, 0.1)),
+    radial-gradient(ellipse at 0% 70%, rgba(255, 255, 255, 0.14), transparent 45%);
 }
 .nb-clip {
   position: absolute;
-  top: -6px;
-  left: 42%;
+  top: -8px;
+  left: calc(50% - 14px);
   width: 28px;
   height: 48px;
   color: color-mix(in srgb, var(--paper-muted) 70%, #5a4a35);
-  z-index: 3;
+  z-index: 4;
+  pointer-events: none;
   filter: drop-shadow(1px 2px 1px rgba(0, 0, 0, 0.25));
 }
 .nb-tape {
   position: absolute;
-  top: 18px;
-  right: 36px;
-  width: 72px;
-  height: 18px;
-  z-index: 3;
+  top: 10px;
+  right: 28px;
+  width: 64px;
+  height: 16px;
+  z-index: 4;
+  pointer-events: none;
   background: color-mix(in srgb, var(--gold) 35%, rgba(255, 250, 230, 0.55));
   border: 1px solid color-mix(in srgb, var(--gold-dim) 45%, transparent);
-  transform: rotate(8deg);
+  transform: rotate(6deg);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
-  opacity: 0.85;
+  opacity: 0.8;
 }
 .nb-page {
   position: relative;
   z-index: 1;
-  padding: 28px 34px 36px;
+  padding: 32px 36px 36px;
   display: flex;
   flex-direction: column;
   gap: 14px;
   min-width: 0;
 }
+.nb-left { padding-right: 40px; }
+.nb-right { padding-left: 40px; padding-top: 36px; }
 .nb-page-label {
   margin: 0;
   font-family: var(--font-display);
@@ -422,7 +420,6 @@
   align-items: baseline;
   gap: 8px;
   padding: 7px 0;
-  border-bottom: 1px solid var(--nb-rule);
   text-decoration: none;
   color: var(--paper-ink);
 }
@@ -493,19 +490,14 @@ a.nb-toc-row:focus-visible {
   .nb-spread {
     grid-template-columns: 1fr;
     background:
-      repeating-linear-gradient(
-        0deg,
-        transparent,
-        transparent 27px,
-        color-mix(in srgb, var(--paper-muted) 14%, transparent) 27px,
-        color-mix(in srgb, var(--paper-muted) 14%, transparent) 28px
-      ),
       radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.2), transparent 50%),
       linear-gradient(var(--paper), var(--paper-2));
   }
   .nb-spread::before,
   .nb-spread::after { display: none; }
-  .nb-clip { left: auto; right: 24px; }
+  .nb-clip { display: none; }
+  .nb-left,
+  .nb-right { padding-left: 28px; padding-right: 28px; }
   .nb-left { border-bottom: 1px solid color-mix(in srgb, var(--paper-muted) 35%, transparent); }
 }
 
