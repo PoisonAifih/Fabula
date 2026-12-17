@@ -122,6 +122,9 @@
   border: 1px solid #5a3a22;
   overflow: hidden;
 }
+.map-board-shell.drawer-open .react-flow__controls {
+  left: 284px;
+}
 .map-board-shell .react-flow__controls-button {
   background: #d4b48a;
   border-bottom-color: #5a3a22;
@@ -351,6 +354,16 @@ body.theme-dark .map-board-shell {
 .map-drawer-row.on-board { opacity: 0.45; }
 .map-drawer-row .grow { flex: 1; min-width: 0; font-size: 0.78rem; }
 .map-drawer-row .btn { padding: 0.15rem 0.4rem; font-size: 0.65rem; }
+.map-drawer-empty {
+  font-size: 0.72rem;
+  color: var(--paper-muted);
+  padding: 4px 2px;
+  line-height: 1.35;
+}
+.map-drawer-empty a {
+  color: var(--paper-ink);
+  text-decoration: underline;
+}
 .map-create-mini {
   display: grid;
   gap: 6px;
@@ -455,5 +468,9 @@ body.theme-dark .map-board-shell {
     right: 12px;
     width: auto;
     max-height: 45vh;
+  }
+  .map-board-shell.drawer-open .react-flow__controls {
+    left: 12px;
+    bottom: calc(45vh + 24px);
   }
 }

@@ -10,7 +10,7 @@ import {
   type OnSelectionChangeParams, type Viewport,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { listCharacters, listRelations } from '../../db/characters'
+import { createCharacter, listCharacters, listRelations } from '../../db/characters'
 import {
   PIN_COLORS, YARN_COLORS, addNode, connectNodes, createBoard, deleteBoard, listBoards,
   moveNodes, removeEdge, removeNode, removeNodes, updateBoard, updateBoardEdge, updateBoardNode,
@@ -20,7 +20,9 @@ import {
   createEntity, deleteEntity, listEntities, updateEntity,
 } from '../../db/entities'
 import { listReferences, parseSafeHttpUrl } from '../../db/references'
-import { isBlockEvent, listEvents, listTimelines } from '../../db/timelines'
+import {
+  createEvent, createTimeline, isBlockEvent, listEvents, listTimelines,
+} from '../../db/timelines'
 import type {
   Board, BoardEdgeStyle, BoardNode, Character, Entity, EntityKind, ID, Project,
   Reference, StoryEvent, Timeline, WorldEntityKind,
@@ -719,7 +721,7 @@ function BoardView({
         <span className="hint">Shift-drag to box-select · Delete removes pins from the board</span>
       </div>
 
-      <div className="map-board-shell" ref={canvasRef}>
+      <div className={`map-board-shell${drawerOpen ? ' drawer-open' : ''}`} ref={canvasRef}>
         <ReactFlow
           nodes={rfNodes}
           edges={rfEdges}
@@ -753,9 +755,11 @@ function BoardView({
         {drawerOpen && (
           <PinDrawer
             projectId={project.id}
+            presentTime={project.presentTime}
             board={board}
             characters={characters}
             events={events}
+            timelines={timelines}
             entities={entities}
             references={references}
             onPin={(kind, refId) => void pinItem(kind, refId)}
@@ -903,12 +907,15 @@ function BoardView({
 }
 
 function PinDrawer({
-  projectId, board, characters, events, entities, references, onPin, onCreatedEntity,
+  projectId, presentTime, board, characters, events, timelines, entities, references,
+  onPin, onCreatedEntity,
 }: {
   projectId: ID
+  presentTime: number
   board: Board
   characters: Character[]
   events: StoryEvent[]
+  timelines: Timeline[]
   entities: Entity[]
   references: Reference[]
   onPin: (kind: EntityKind, refId: ID) => void
@@ -918,6 +925,7 @@ function PinDrawer({
   const [q, setQ] = useState('')
   const [name, setName] = useState('')
   const [body, setBody] = useState('')
+  const [busy, setBusy] = useState(false)
   const onBoard = useMemo(() => {
     const s = new Set(board.nodes.map((n) => `${n.kind}:${n.refId}`))
     return s
@@ -970,7 +978,21 @@ function PinDrawer({
       }))
   }, [tab, q, characters, events, entities, references, onBoard])
 
-  const canCreate = tab === 'location' || tab === 'faction' || tab === 'item' || tab === 'note'
+  const canCreateEntity = tab === 'location' || tab === 'faction' || tab === 'item' || tab === 'note'
+  const canCreateCharacter = tab === 'character'
+  const canCreateEvent = tab === 'event'
+
+  const emptyHint = (() => {
+    if (rows.length > 0) return null
+    if (tab === 'character') return 'No characters yet. Add them in Characters, or create one below.'
+    if (tab === 'event') return 'No events yet. Events come from your Timelines, or create one below.'
+    if (tab === 'reference') return null
+    if (tab === 'location') return 'No places yet. Create one below.'
+    if (tab === 'faction') return 'No factions yet. Create one below.'
+    if (tab === 'item') return 'No items yet. Create one below.'
+    if (tab === 'note') return 'No notes yet. Create one below.'
+    return null
+  })()
 
   return (
     <div className="map-drawer">
@@ -981,7 +1003,7 @@ function PinDrawer({
             key={t.id}
             type="button"
             className={tab === t.id ? 'on' : ''}
-            onClick={() => setTab(t.id)}
+            onClick={() => { setTab(t.id); setName(''); setBody('') }}
           >
             {t.label}
           </button>
@@ -1003,8 +1025,80 @@ function PinDrawer({
             )}
           </li>
         ))}
+        {emptyHint && <li className="map-drawer-empty">{emptyHint}</li>}
+        {tab === 'reference' && (
+          <li className="map-drawer-empty">
+            Add references in the <Link to={`/p/${projectId}/references`}>References</Link> section.
+          </li>
+        )}
       </ul>
-      {canCreate && (
+      {canCreateCharacter && (
+        <div className="map-create-mini">
+          <input
+            placeholder="New character name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <button
+            type="button"
+            className="btn primary"
+            disabled={!name.trim() || busy}
+            onClick={async () => {
+              const trimmed = name.trim()
+              if (!trimmed || busy) return
+              setBusy(true)
+              try {
+                const c = await createCharacter(projectId, trimmed)
+                setName('')
+                onPin('character', c.id)
+              } finally {
+                setBusy(false)
+              }
+            }}
+          >
+            Create & pin
+          </button>
+        </div>
+      )}
+      {canCreateEvent && (
+        <div className="map-create-mini">
+          <input
+            placeholder="New event name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <button
+            type="button"
+            className="btn primary"
+            disabled={!name.trim() || busy}
+            onClick={async () => {
+              const trimmed = name.trim()
+              if (!trimmed || busy) return
+              setBusy(true)
+              try {
+                let tid = timelines[0]?.id
+                if (!tid) {
+                  const created = await createTimeline(projectId, 'Timeline 1')
+                  tid = created.id
+                }
+                const ev = await createEvent({
+                  projectId,
+                  timelineId: tid,
+                  title: trimmed,
+                  storyTime: presentTime,
+                })
+                setName('')
+                onPin('event', ev.id)
+              } finally {
+                setBusy(false)
+              }
+            }}
+          >
+            Create & pin
+          </button>
+        </div>
+      )}
+      {canCreateEntity && (
         <div className="map-create-mini">
           <input
             placeholder={`New ${tab} name`}
@@ -1020,12 +1114,19 @@ function PinDrawer({
           <button
             type="button"
             className="btn primary"
-            disabled={!name.trim()}
+            disabled={!name.trim() || busy}
             onClick={async () => {
-              const ent = await createEntity(projectId, tab, name, body)
-              setName('')
-              setBody('')
-              onCreatedEntity(ent)
+              const trimmed = name.trim()
+              if (!trimmed || busy) return
+              setBusy(true)
+              try {
+                const ent = await createEntity(projectId, tab, trimmed, body)
+                setName('')
+                setBody('')
+                onCreatedEntity(ent)
+              } finally {
+                setBusy(false)
+              }
             }}
           >
             Create & pin
