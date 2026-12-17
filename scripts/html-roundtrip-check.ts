@@ -285,4 +285,47 @@ function roundTripThroughPretty(html: string): string {
   assert.ok(mentionBack.includes('@Paris'))
 }
 
+// prettyPrint must not change text next to inline marks
+{
+  const srcJson = JSON.stringify({
+    type: 'doc',
+    content: [
+      {
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: 'loose text ' },
+          { type: 'text', text: 'bold', marks: [{ type: 'bold' }] },
+          { type: 'text', text: ' and ' },
+          { type: 'text', text: 'italic', marks: [{ type: 'italic' }] },
+          { type: 'text', text: ' ' },
+          {
+            type: 'text',
+            text: ' link ',
+            marks: [{ type: 'link', attrs: { href: 'https://example.com' } }],
+          },
+          { type: 'text', text: ' ' },
+          { type: 'mention', attrs: { id: 'm1', label: 'Ada' } },
+          { type: 'text', text: ' end' },
+        ],
+      },
+      {
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: 'before' },
+          {
+            type: 'text',
+            text: ' nested ',
+            marks: [{ type: 'bold' }, { type: 'italic' }],
+          },
+          { type: 'text', text: 'after' },
+        ],
+      },
+    ],
+  })
+  const names = new Map([['m1', 'Ada']])
+  const once = tipTapToHtml(srcJson, names)
+  const twice = tipTapToHtml(htmlToTipTapJson(prettyPrintHtml(once)), names)
+  assert.equal(twice, once)
+}
+
 console.log('html-roundtrip checks ok')

@@ -1,42 +1,75 @@
-const BLOCK = new Set([
-  'p', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-  'ul', 'ol', 'li', 'blockquote', 'hr', 'section', 'article', 'pre',
-])
+const LEAF = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'])
+const CONTAINER = new Set(['div', 'ul', 'ol', 'li', 'blockquote', 'section', 'article', 'pre'])
+const SELF_BLOCK = new Set(['hr', 'img'])
 
-/** Indent block-level HTML; leave inline runs alone. */
+/** Indent between block tags only; keep leaf content byte-for-byte. */
 export function prettyPrintHtml(html: string): string {
-  const raw = (html ?? '').trim()
-  if (!raw) return ''
-  const tokens = raw
-    .replace(/>\s+</g, '><')
-    .split(/(<[^>]+>)/g)
-    .filter((t) => t.length)
+  const raw = html ?? ''
+  if (!raw.trim()) return ''
+  const tokens = raw.split(/(<[^>]+>)/g).filter((t) => t.length)
 
   const lines: string[] = []
   let depth = 0
+  let leafDepth = 0
+  let buf = ''
+
+  const flushLeaf = () => {
+    if (!buf) return
+    lines.push(`${'  '.repeat(depth)}${buf}`)
+    buf = ''
+  }
+
   for (const tok of tokens) {
     if (!tok.startsWith('<')) {
-      const text = tok.trim()
-      if (text) lines.push(`${'  '.repeat(depth)}${text}`)
+      if (leafDepth > 0) {
+        buf += tok
+        continue
+      }
+      if (/^\s*$/.test(tok)) continue
+      lines.push(`${'  '.repeat(depth)}${tok}`)
       continue
     }
-    const close = /^<\//.test(tok)
-    const self = /\/>$/.test(tok) || /^<hr\b/i.test(tok) || /^<br\b/i.test(tok)
-    const openMatch = tok.match(/^<([a-zA-Z0-9]+)/)
-    const tag = openMatch?.[1]?.toLowerCase() ?? ''
-    const isBlock = BLOCK.has(tag) || tag === ''
 
-    if (close && isBlock) depth = Math.max(0, depth - 1)
-    if (isBlock) lines.push(`${'  '.repeat(depth)}${tok}`)
-    else {
-      // attach inline tags to previous line when possible
-      if (lines.length && !lines[lines.length - 1].endsWith('>')) {
-        lines[lines.length - 1] += tok
+    const close = /^<\//.test(tok)
+    const openMatch = tok.match(/^<\/?([a-zA-Z0-9]+)/)
+    const tag = openMatch?.[1]?.toLowerCase() ?? ''
+
+    if (leafDepth > 0) {
+      buf += tok
+      if (!close && LEAF.has(tag)) leafDepth++
+      else if (close && LEAF.has(tag)) {
+        leafDepth--
+        if (leafDepth === 0) flushLeaf()
+      }
+      continue
+    }
+
+    if (SELF_BLOCK.has(tag)) {
+      lines.push(`${'  '.repeat(depth)}${tok}`)
+      continue
+    }
+
+    if (LEAF.has(tag)) {
+      if (close) continue
+      buf = tok
+      leafDepth = 1
+      continue
+    }
+
+    if (CONTAINER.has(tag)) {
+      if (close) {
+        depth = Math.max(0, depth - 1)
+        lines.push(`${'  '.repeat(depth)}${tok}`)
       } else {
         lines.push(`${'  '.repeat(depth)}${tok}`)
+        depth++
       }
+      continue
     }
-    if (!close && !self && isBlock && !/^<(hr|br)\b/i.test(tok)) depth++
+
+    // inline / br outside leaf
+    lines.push(`${'  '.repeat(depth)}${tok}`)
   }
+  flushLeaf()
   return lines.join('\n')
 }
