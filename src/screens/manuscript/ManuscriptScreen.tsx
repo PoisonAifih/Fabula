@@ -1,6 +1,6 @@
 import {
   useCallback, useEffect, useMemo, useRef, useState,
-  type CSSProperties, type MutableRefObject,
+  type CSSProperties, type MutableRefObject, type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
@@ -186,6 +186,344 @@ function MentionList({
   )
 }
 
+const DRAG_THRESHOLD = 6
+const LONG_PRESS_MS = 420
+
+function ChapterList({
+  projectId, chapters, selectedId, isPaste, chapterWords, onOpen, onOpenPaste,
+}: {
+  projectId: ID
+  chapters: Chapter[]
+  selectedId: ID | null
+  isPaste: boolean
+  chapterWords: Map<ID, number>
+  onOpen: (id: ID) => void
+  onOpenPaste: () => void
+}) {
+  const listRef = useRef<HTMLUListElement>(null)
+  const railRef = useRef<HTMLElement | null>(null)
+  const [orderIds, setOrderIds] = useState<ID[]>(() => chapters.map((c) => c.id))
+  const [draggingId, setDraggingId] = useState<ID | null>(null)
+  const [insertAt, setInsertAt] = useState<number | null>(null)
+  const [liveMsg, setLiveMsg] = useState('')
+  const dragRef = useRef<{
+    id: ID
+    startX: number
+    startY: number
+    active: boolean
+    pointerId: number
+    fromIndex: number
+    insertAt: number
+    longPress?: ReturnType<typeof setTimeout>
+    didDrag: boolean
+  } | null>(null)
+  const orderRef = useRef(orderIds)
+  orderRef.current = orderIds
+  const scrollRaf = useRef<number | null>(null)
+  const suppressClickRef = useRef(false)
+
+  useEffect(() => {
+    if (dragRef.current?.active) return
+    setOrderIds(chapters.map((c) => c.id))
+  }, [chapters])
+
+  useEffect(() => {
+    railRef.current = listRef.current?.closest('.ms-rail') as HTMLElement | null
+  }, [])
+
+  const ordered = useMemo(() => {
+    const byId = new Map(chapters.map((c) => [c.id, c]))
+    const out: Chapter[] = []
+    const seen = new Set<ID>()
+    for (const id of orderIds) {
+      const c = byId.get(id)
+      if (!c || seen.has(id)) continue
+      seen.add(id)
+      out.push(c)
+    }
+    for (const c of chapters) {
+      if (!seen.has(c.id)) out.push(c)
+    }
+    return out
+  }, [chapters, orderIds])
+
+  const announce = (msg: string) => {
+    setLiveMsg('')
+    requestAnimationFrame(() => setLiveMsg(msg))
+  }
+
+  const commitOrder = async (ids: ID[], movedTitle?: string) => {
+    setOrderIds(ids)
+    try {
+      await reorderChapters(projectId, ids)
+      if (movedTitle) announce(`Moved ${movedTitle}`)
+    } catch {
+      setOrderIds(chapters.map((c) => c.id))
+      announce('Reorder failed')
+    }
+  }
+
+  const moveByKeyboard = async (id: ID, dir: -1 | 1) => {
+    const ids = [...orderRef.current]
+    const i = ids.indexOf(id)
+    const j = i + dir
+    if (i < 0 || j < 0 || j >= ids.length) return
+    ;[ids[i], ids[j]] = [ids[j], ids[i]]
+    const title = chapters.find((c) => c.id === id)?.title || 'Untitled'
+    await commitOrder(ids, title)
+  }
+
+  const clearDrag = () => {
+    const d = dragRef.current
+    if (d?.longPress) clearTimeout(d.longPress)
+    dragRef.current = null
+    setDraggingId(null)
+    setInsertAt(null)
+    if (scrollRaf.current != null) {
+      cancelAnimationFrame(scrollRaf.current)
+      scrollRaf.current = null
+    }
+  }
+
+  const indexFromY = (clientY: number) => {
+    const list = listRef.current
+    if (!list) return 0
+    const items = [...list.querySelectorAll<HTMLElement>('.ms-item[data-chapter-id]')]
+    if (!items.length) return 0
+    for (let i = 0; i < items.length; i++) {
+      const r = items[i].getBoundingClientRect()
+      const mid = r.top + r.height / 2
+      if (clientY < mid) return i
+    }
+    return items.length
+  }
+
+  const autoScroll = (clientY: number) => {
+    const rail = railRef.current
+    if (!rail) return
+    const r = rail.getBoundingClientRect()
+    const edge = 36
+    let dy = 0
+    if (clientY < r.top + edge) dy = -10
+    else if (clientY > r.bottom - edge) dy = 10
+    if (!dy) {
+      if (scrollRaf.current != null) {
+        cancelAnimationFrame(scrollRaf.current)
+        scrollRaf.current = null
+      }
+      return
+    }
+    const tick = () => {
+      rail.scrollTop += dy
+      scrollRaf.current = requestAnimationFrame(tick)
+    }
+    if (scrollRaf.current == null) scrollRaf.current = requestAnimationFrame(tick)
+  }
+
+  const detachWin = useRef<(() => void) | null>(null)
+
+  const stopWin = () => {
+    detachWin.current?.()
+    detachWin.current = null
+  }
+
+  const applyDrop = async (id: ID, at: number) => {
+    const ids = [...orderRef.current]
+    const from = ids.indexOf(id)
+    if (from < 0) return
+    let to = at
+    if (to > from) to -= 1
+    if (to === from || to < 0 || to >= ids.length) return
+    ids.splice(from, 1)
+    ids.splice(to, 0, id)
+    const title = chapters.find((c) => c.id === id)?.title || 'Untitled'
+    await commitOrder(ids, title)
+  }
+
+  const bindWin = (pointerId: number) => {
+    stopWin()
+    const onMove = (e: PointerEvent) => {
+      const d = dragRef.current
+      if (!d || d.pointerId !== pointerId || e.pointerId !== pointerId) return
+      const dx = e.clientX - d.startX
+      const dy = e.clientY - d.startY
+      if (!d.active) {
+        if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return
+        if (d.longPress) {
+          clearTimeout(d.longPress)
+          d.longPress = undefined
+        }
+        if (e.pointerType === 'touch') {
+          stopWin()
+          clearDrag()
+          return
+        }
+        d.active = true
+        d.didDrag = true
+        suppressClickRef.current = true
+        setDraggingId(d.id)
+        announce('Dragging chapter. Move to reorder, release to drop.')
+      }
+      e.preventDefault()
+      const at = indexFromY(e.clientY)
+      d.insertAt = at
+      setInsertAt(at)
+      autoScroll(e.clientY)
+    }
+    const onUp = (e: PointerEvent) => {
+      if (e.pointerId !== pointerId) return
+      const d = dragRef.current
+      stopWin()
+      if (!d || d.pointerId !== pointerId) return
+      const { id, insertAt: at, didDrag, active } = d
+      clearDrag()
+      if (!active || !didDrag) return
+      void applyDrop(id, at)
+    }
+    const onCancel = (e: PointerEvent) => {
+      if (e.pointerId !== pointerId) return
+      stopWin()
+      clearDrag()
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onCancel)
+    detachWin.current = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onCancel)
+    }
+  }
+
+  const onPointerDown = (e: ReactPointerEvent, id: ID, index: number) => {
+    if (e.button !== 0) return
+    const isTouch = e.pointerType === 'touch'
+    const target = e.currentTarget as HTMLElement
+    stopWin()
+    dragRef.current = {
+      id,
+      startX: e.clientX,
+      startY: e.clientY,
+      active: false,
+      pointerId: e.pointerId,
+      fromIndex: index,
+      insertAt: index,
+      didDrag: false,
+    }
+    bindWin(e.pointerId)
+    if (isTouch) {
+      dragRef.current.longPress = setTimeout(() => {
+        const d = dragRef.current
+        if (!d || d.id !== id) return
+        d.active = true
+        d.didDrag = true
+        suppressClickRef.current = true
+        setDraggingId(id)
+        setInsertAt(index)
+        try { target.setPointerCapture(e.pointerId) } catch { /* */ }
+        announce('Dragging chapter. Move to reorder, release to drop.')
+      }, LONG_PRESS_MS)
+    }
+  }
+
+  useEffect(() => () => { stopWin() }, [])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      if (!dragRef.current) return
+      suppressClickRef.current = true
+      stopWin()
+      clearDrag()
+      announce('Reorder cancelled')
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  return (
+    <>
+      <ul
+        className="ms-list"
+        ref={listRef}
+        aria-label="Chapter list"
+      >
+        {ordered.map((c, i) => {
+          const title = c.title || 'Untitled'
+          const showLine = draggingId != null && insertAt === i
+          return (
+            <li key={c.id} className="ms-item-slot">
+              {showLine && <div className="ms-drop-line" aria-hidden />}
+              <div
+                className={[
+                  'ms-item',
+                  selectedId === c.id ? 'on' : '',
+                  draggingId === c.id ? 'dragging' : '',
+                ].filter(Boolean).join(' ')}
+                data-chapter-id={c.id}
+                tabIndex={0}
+                aria-grabbed={draggingId === c.id}
+                aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                aria-label={`${title}. Alt+ArrowUp or Alt+ArrowDown to reorder.`}
+                onPointerDown={(e) => onPointerDown(e, c.id, i)}
+                onKeyDown={(e) => {
+                  if (!e.altKey) return
+                  if (e.key === 'ArrowUp') {
+                    e.preventDefault()
+                    void moveByKeyboard(c.id, -1)
+                  } else if (e.key === 'ArrowDown') {
+                    e.preventDefault()
+                    void moveByKeyboard(c.id, 1)
+                  }
+                }}
+              >
+                <span className="ms-item-grip" aria-hidden>⠿</span>
+                <a
+                  className="ms-item-link"
+                  href={`#/p/${projectId}/manuscript/${c.id}`}
+                  title={title}
+                  onClick={(e) => {
+                    e.preventDefault()
+                    if (suppressClickRef.current) {
+                      suppressClickRef.current = false
+                      return
+                    }
+                    onOpen(c.id)
+                  }}
+                >
+                  <strong>{title}</strong>
+                  <span className="ms-item-meta">
+                    {chapterWords.get(c.id) ?? 0} words
+                    {c.review ? ` · ${chapterStatus(c)}` : ''}
+                    {c.googleDocTabMissing ? ' · tab missing' : ''}
+                  </span>
+                </a>
+              </div>
+            </li>
+          )
+        })}
+        {draggingId != null && insertAt === ordered.length && (
+          <li className="ms-item-slot" aria-hidden>
+            <div className="ms-drop-line" />
+          </li>
+        )}
+        <li className={`ms-item ms-item-paste ${isPaste ? 'on' : ''}`}>
+          <button
+            type="button"
+            className="ms-item-link"
+            style={{ background: 'transparent', border: 'none', font: 'inherit', color: 'inherit', textAlign: 'left', cursor: 'pointer', width: '100%' }}
+            onClick={onOpenPaste}
+          >
+            <strong>Paste text</strong>
+            <span className="ms-item-meta">check only</span>
+          </button>
+        </li>
+      </ul>
+      <div className="sr-only" aria-live="polite">{liveMsg}</div>
+    </>
+  )
+}
+
 export default function ManuscriptScreen({ project }: { project: Project }) {
   const { entityId: chapterId } = useParams()
   const navigate = useNavigate()
@@ -271,15 +609,6 @@ export default function ManuscriptScreen({ project }: { project: Project }) {
     }
   }
 
-  const moveChapter = async (id: ID, dir: -1 | 1) => {
-    const ids = chapters.map((c) => c.id)
-    const i = ids.indexOf(id)
-    const j = i + dir
-    if (i < 0 || j < 0 || j >= ids.length) return
-    ;[ids[i], ids[j]] = [ids[j], ids[i]]
-    await reorderChapters(project.id, ids)
-  }
-
   useEffect(() => {
     if (!getLinkedFileConfig(project.id)) return
     void writeLinkedNow(project.id, () => ({ project, chapters }))
@@ -325,50 +654,15 @@ export default function ManuscriptScreen({ project }: { project: Project }) {
         {linkOpen && (
           <LinkGoogleDocDialog project={project} onClose={() => setLinkOpen(false)} />
         )}
-        <ul className="ms-list">
-          {chapters.map((c, i) => (
-            <li key={c.id} className={`ms-item ${selected?.id === c.id ? 'on' : ''}`}>
-              <a
-                className="ms-item-link"
-                href={`#/p/${project.id}/manuscript/${c.id}`}
-                onClick={(e) => {
-                  e.preventDefault()
-                  navigate(`/p/${project.id}/manuscript/${c.id}`)
-                }}
-              >
-                <strong>{c.title || 'Untitled'}</strong>
-                <span className="ms-item-meta">
-                  {chapterWords.get(c.id) ?? 0} words
-                  {c.review ? ` · ${chapterStatus(c)}` : ''}
-                  {c.googleDocTabMissing ? ' · tab missing' : ''}
-                </span>
-              </a>
-              <div className="ms-item-moves">
-                <button
-                  type="button" className="btn" aria-label="Move up"
-                  disabled={i === 0}
-                  onClick={() => moveChapter(c.id, -1)}
-                >↑</button>
-                <button
-                  type="button" className="btn" aria-label="Move down"
-                  disabled={i === chapters.length - 1}
-                  onClick={() => moveChapter(c.id, 1)}
-                >↓</button>
-              </div>
-            </li>
-          ))}
-          <li className={`ms-item ${isPaste ? 'on' : ''}`}>
-            <button
-              type="button"
-              className="ms-item-link"
-              style={{ background: 'transparent', border: 'none', font: 'inherit', color: 'inherit', textAlign: 'left', cursor: 'pointer', width: '100%' }}
-              onClick={() => navigate(`/p/${project.id}/manuscript/${PASTE_ID}`)}
-            >
-              <strong>Paste text</strong>
-              <span className="ms-item-meta">check only</span>
-            </button>
-          </li>
-        </ul>
+        <ChapterList
+          projectId={project.id}
+          chapters={chapters}
+          selectedId={selected?.id ?? null}
+          isPaste={isPaste}
+          chapterWords={chapterWords}
+          onOpen={(id) => navigate(`/p/${project.id}/manuscript/${id}`)}
+          onOpenPaste={() => navigate(`/p/${project.id}/manuscript/${PASTE_ID}`)}
+        />
         {chapters.length === 0 && !isPaste && (
           <p className="hand" style={{ margin: 0, fontSize: '0.85rem' }}>
             No chapters yet. Start writing.
