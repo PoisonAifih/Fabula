@@ -1,6 +1,6 @@
 import {
   DRIVE_APPDATA_SCOPE, ensureAppDataToken, getGoogleAccessToken, hasGoogleScope,
-  isGoogleConnected,
+  isGoogleSessionKnown,
 } from '../gdocs/auth'
 import { MANIFEST_KEY } from './manifest'
 import type { PutFileOpts, SyncProvider } from './provider'
@@ -125,7 +125,7 @@ export function createGoogleDriveProvider(): SyncProvider {
   const provider: SyncProvider = {
     id: 'gdrive',
     label: 'Google Drive',
-    isConfigured: () => isGoogleConnected() && hasGoogleScope(DRIVE_APPDATA_SCOPE),
+    isConfigured: () => isGoogleSessionKnown() && hasGoogleScope(DRIVE_APPDATA_SCOPE),
     async connect() {
       await ensureAppDataToken({ interactive: true })
     },

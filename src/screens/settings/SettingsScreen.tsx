@@ -31,8 +31,9 @@ import {
 } from '../../editor/nlp/settings'
 import {
   connectGoogleDocs, disconnectGoogleDocs, DRIVE_APPDATA_SCOPE, DRIVE_FILE_SCOPE,
-  ensureAppDataToken, getGoogleClientId, grantedGoogleScopes, isGoogleConnected,
-  isTauriShell, setGoogleClientId, subscribeGoogleAuth,
+  ensureAppDataToken, getGoogleClientId, getGoogleRemembered, googleNeedsReconnect,
+  grantedGoogleScopes, isGoogleConnected, isGoogleSessionKnown, isTauriShell,
+  setGoogleClientId, subscribeGoogleAuth,
 } from '../../gdocs/auth'
 import { useTheme } from '../../theme/useTheme'
 import './settings.css'
@@ -462,8 +463,12 @@ function StorageSyncSettings() {
   const [s3, setS3] = useState<S3Credentials>(() => getS3Credentials())
   const [msg, setMsg] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [authTick, setAuthTick] = useState(0)
   const [backupWarn] = useState(() => needsBackupWarning())
   const lastBackup = getLastBackupAt()
+
+  useEffect(() => subscribeGoogleAuth(() => setAuthTick((n) => n + 1)), [])
+  void authTick
 
   const select = (id: ProviderId) => {
     setStorageProviderId(id)
@@ -567,10 +572,18 @@ function StorageSyncSettings() {
                 .finally(() => setBusy(false))
             }}
           >
-            Connect Google Drive sync
+            {googleNeedsReconnect() && grantedGoogleScopes().includes(DRIVE_APPDATA_SCOPE)
+              ? (busy ? 'Reconnecting…' : 'Reconnect Google Drive sync')
+              : (busy ? 'Connecting…' : 'Connect Google Drive sync')}
           </button>
-          {grantedGoogleScopes().includes(DRIVE_APPDATA_SCOPE) && (
-            <p className="hand">drive.appdata granted</p>
+          {isGoogleConnected() && grantedGoogleScopes().includes(DRIVE_APPDATA_SCOPE) && (
+            <p className="hand">
+              Google Drive: connected
+              {getGoogleRemembered()?.loginHint ? ` as ${getGoogleRemembered()!.loginHint}` : ''}
+            </p>
+          )}
+          {googleNeedsReconnect() && grantedGoogleScopes().includes(DRIVE_APPDATA_SCOPE) && (
+            <p className="hand">Connected (reconnect needed)</p>
           )}
         </div>
       )}
@@ -637,13 +650,27 @@ function StorageSyncSettings() {
 
 function GoogleDocsSettings() {
   const [clientId, setClientIdState] = useState(() => getGoogleClientId())
-  const [connected, setConnected] = useState(() => isGoogleConnected())
+  const [live, setLive] = useState(() => isGoogleConnected())
+  const [known, setKnown] = useState(() => isGoogleSessionKnown())
+  const [needsReconnect, setNeedsReconnect] = useState(() => googleNeedsReconnect())
+  const [hint, setHint] = useState(() => getGoogleRemembered()?.loginHint)
   const [msg, setMsg] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const envId = typeof import.meta.env.VITE_GOOGLE_CLIENT_ID === 'string'
     && !!import.meta.env.VITE_GOOGLE_CLIENT_ID.trim()
 
-  useEffect(() => subscribeGoogleAuth(() => setConnected(isGoogleConnected())), [])
+  useEffect(() => subscribeGoogleAuth(() => {
+    setLive(isGoogleConnected())
+    setKnown(isGoogleSessionKnown())
+    setNeedsReconnect(googleNeedsReconnect())
+    setHint(getGoogleRemembered()?.loginHint)
+  }), [])
+
+  const statusLabel = live
+    ? `Connected${hint ? ` as ${hint}` : ''} · documents.readonly`
+    : needsReconnect
+      ? `Connected (reconnect needed)${hint ? ` · ${hint}` : ''}`
+      : 'Not connected'
 
   return (
     <section className="settings-section">
@@ -668,13 +695,12 @@ function GoogleDocsSettings() {
         />
       </label>
       <div className="settings-row">
-        {connected ? (
+        {live ? (
           <button
             type="button"
             className="btn"
             onClick={() => {
               disconnectGoogleDocs()
-              setConnected(false)
               setMsg('Disconnected.')
             }}
           >
@@ -691,8 +717,7 @@ function GoogleDocsSettings() {
               setMsg(null)
               void connectGoogleDocs({ interactive: true })
                 .then(() => {
-                  setConnected(true)
-                  setMsg('Connected (read-only).')
+                  setMsg(needsReconnect || known ? 'Reconnected (read-only).' : 'Connected (read-only).')
                 })
                 .catch((e) => {
                   setMsg(e instanceof Error ? e.message : 'Connect failed.')
@@ -700,12 +725,12 @@ function GoogleDocsSettings() {
                 .finally(() => setBusy(false))
             }}
           >
-            {busy ? 'Connecting…' : 'Connect'}
+            {busy
+              ? (needsReconnect ? 'Reconnecting…' : 'Connecting…')
+              : (needsReconnect ? 'Reconnect' : 'Connect')}
           </button>
         )}
-        <span className="hand settings-note">
-          {connected ? 'Connected · documents.readonly' : 'Not connected'}
-        </span>
+        <span className="hand settings-note">{statusLabel}</span>
       </div>
       {isTauriShell() && (
         <p className="settings-note">
@@ -719,8 +744,14 @@ function GoogleDocsSettings() {
 
 function GoogleDriveSettings() {
   const [scopes, setScopes] = useState(() => grantedGoogleScopes())
+  const [live, setLive] = useState(() => isGoogleConnected())
+  const [needsReconnect, setNeedsReconnect] = useState(() => googleNeedsReconnect())
 
-  useEffect(() => subscribeGoogleAuth(() => setScopes(grantedGoogleScopes())), [])
+  useEffect(() => subscribeGoogleAuth(() => {
+    setScopes(grantedGoogleScopes())
+    setLive(isGoogleConnected())
+    setNeedsReconnect(googleNeedsReconnect())
+  }), [])
 
   const hasFile = scopes.includes(DRIVE_FILE_SCOPE)
 
@@ -738,9 +769,11 @@ function GoogleDriveSettings() {
         readable by you — Fabula does not encrypt sync files in v1.
       </p>
       <p className="hand settings-note">
-        {hasFile
+        {hasFile && live
           ? 'Drive export scope: drive.file'
-          : 'Drive export not connected yet (requested on first Save to Drive).'}
+          : hasFile && needsReconnect
+            ? 'Drive export: Connected (reconnect needed)'
+            : 'Drive export not connected yet (requested on first Save to Drive).'}
       </p>
     </section>
   )

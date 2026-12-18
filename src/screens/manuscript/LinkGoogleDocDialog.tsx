@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { Project } from '../../db/schema'
 import {
-  connectGoogleDocs, getGoogleClientId, isGoogleConnected, isTauriShell,
-  subscribeGoogleAuth,
+  connectGoogleDocs, getGoogleClientId, googleNeedsReconnect, isGoogleConnected,
+  isGoogleSessionKnown, isTauriShell, subscribeGoogleAuth,
 } from '../../gdocs/auth'
 import { fetchGoogleDocument, GDocsApiError, gdocsUserMessage } from '../../gdocs/api'
 import { applyTabImport, type TabChoice } from '../../gdocs/import'
@@ -34,9 +34,15 @@ export default function LinkGoogleDocDialog({
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [connected, setConnected] = useState(isGoogleConnected())
+  const [sessionKnown, setSessionKnown] = useState(isGoogleSessionKnown())
+  const [needsReconnect, setNeedsReconnect] = useState(googleNeedsReconnect())
   const clientId = getGoogleClientId()
 
-  useEffect(() => subscribeGoogleAuth(() => setConnected(isGoogleConnected())), [])
+  useEffect(() => subscribeGoogleAuth(() => {
+    setConnected(isGoogleConnected())
+    setSessionKnown(isGoogleSessionKnown())
+    setNeedsReconnect(googleNeedsReconnect())
+  }), [])
 
   const loadTabs = async () => {
     setErr(null)
@@ -142,8 +148,11 @@ export default function LinkGoogleDocDialog({
                 )
               }}
             >
-              Connect Google
+              {needsReconnect || sessionKnown ? 'Reconnect Google' : 'Connect Google'}
             </button>
+          )}
+          {needsReconnect && (
+            <span className="hand" style={{ fontSize: '0.8rem' }}>Connected (reconnect needed)</span>
           )}
         </div>
 
