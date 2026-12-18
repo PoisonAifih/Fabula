@@ -170,15 +170,16 @@
   padding: clamp(20px, 3.5vw, 40px);
   color: var(--paper-ink);
   background-color: var(--paper);
-  background-image: linear-gradient(var(--paper), var(--paper-2));
+  background-image: none;
+  background-repeat: no-repeat;
+  background-attachment: local;
   border-radius: 0;
   box-shadow: none;
 }
 :root[data-theme='light'] .workspace.page {
   background-image:
     radial-gradient(ellipse at 15% 0%, rgba(255,255,255,0.35), transparent 50%),
-    radial-gradient(ellipse at 100% 100%, rgba(120, 85, 40, 0.2), transparent 55%),
-    linear-gradient(var(--paper), var(--paper-2));
+    radial-gradient(ellipse at 100% 100%, rgba(120, 85, 40, 0.2), transparent 55%);
 }
 .workspace.page:has(.timelines),
 .workspace.page:has(.ms),
@@ -192,13 +193,12 @@
 .workspace.page:has(.ms) {
   color: var(--paper-ink);
   background-color: var(--paper);
-  background-image: linear-gradient(var(--paper), var(--paper-2));
+  background-image: none;
 }
 :root[data-theme='light'] .workspace.page:has(.ms) {
   background-image:
     radial-gradient(ellipse at 15% 0%, rgba(255,255,255,0.35), transparent 50%),
-    radial-gradient(ellipse at 100% 100%, rgba(120, 85, 40, 0.2), transparent 55%),
-    linear-gradient(var(--paper), var(--paper-2));
+    radial-gradient(ellipse at 100% 100%, rgba(120, 85, 40, 0.2), transparent 55%);
 }
 .workspace.page .section-label { color: var(--accent); border-color: var(--paper-muted); }
 .workspace.page .section-label em { color: var(--paper-muted); }

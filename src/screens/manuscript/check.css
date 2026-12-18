@@ -6,7 +6,7 @@
   gap: 8px;
   align-content: start;
   color: var(--paper-ink);
-  background: color-mix(in srgb, var(--paper) 80%, transparent);
+  background-color: var(--paper);
 }
 .ms-check-summary {
   position: sticky;
