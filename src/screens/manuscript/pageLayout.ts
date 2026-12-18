@@ -62,11 +62,12 @@ export function pageInnerPx(prefs: PagePrefs, dpi = 96) {
 }
 
 /** Rough words-per-page from content area (serif ~12pt, ~1.7 line height). */
-export function estimateWordsPerPage(prefs: PagePrefs): number {
+export function estimateWordsPerPage(prefs: PagePrefs, zoom = 1): number {
+  const z = Math.min(2, Math.max(0.5, zoom))
   const inner = pageInnerPx(prefs)
-  const lineH = 20
+  const lineH = 20 * z
   const lines = Math.max(1, Math.floor(inner.height / lineH))
-  const charsPerLine = Math.max(20, Math.floor(inner.width / 7.2))
+  const charsPerLine = Math.max(20, Math.floor(inner.width / (7.2 * z)))
   const wordsPerLine = charsPerLine / 5
   return Math.round(lines * wordsPerLine)
 }

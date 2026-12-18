@@ -37,12 +37,15 @@ export function buildPublishedSrcdoc(opts: {
   chapterHtml: string
   workSkinCss?: string
   theme: PublishedTheme
+  zoom?: number
 }): { srcdoc: string; removed: string[] } {
   const sanitized = sanitizeWorkSkinCss(opts.workSkinCss ?? '')
   const base = opts.theme === 'dark' ? BASE_DARK : BASE_LIGHT
+  const zoom = Math.min(2, Math.max(0.5, opts.zoom ?? 1))
   const title = opts.title.replace(/</g, '&lt;').replace(/>/g, '&gt;')
   const srcdoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
 ${base}
+#workskin .userstuff { font-size: calc(1.05em * ${zoom}); }
 ${sanitized.css}
 </style></head><body>
 <div id="workskin"><div class="userstuff">

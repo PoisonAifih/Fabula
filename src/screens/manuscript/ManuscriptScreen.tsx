@@ -85,6 +85,33 @@ function loadViewMode(projectId: ID): ViewMode {
   return 'write'
 }
 
+const ZOOM_KEY = 'fabula.editor.zoom'
+const ZOOM_PRESETS = [50, 75, 90, 100, 110, 125, 150, 200] as const
+const ZOOM_MIN = 50
+const ZOOM_MAX = 200
+const ZOOM_STEP = 10
+
+function clampZoom(n: number) {
+  const stepped = Math.round(n / ZOOM_STEP) * ZOOM_STEP
+  return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, stepped))
+}
+
+function loadZoom(): number {
+  try {
+    const raw = localStorage.getItem(ZOOM_KEY)
+    if (!raw) return 100
+    const n = Number(raw)
+    if (!Number.isFinite(n)) return 100
+    return clampZoom(n)
+  } catch {
+    return 100
+  }
+}
+
+function saveZoom(n: number) {
+  try { localStorage.setItem(ZOOM_KEY, String(n)) } catch { /* */ }
+}
+
 type MentionItem = { id: ID; label: string; kind: 'character' | 'place' }
 
 function emptyDoc() {
@@ -416,8 +443,11 @@ function ChapterPane({
   const [checkOpen, setCheckOpen] = useState(() => loadCheckOpen(project.id))
   const [toast, setToast] = useState<string | null>(null)
   const [pagePrefs, setPagePrefs] = useState<PagePrefs>(() => loadPagePrefs())
+  const [zoom, setZoomState] = useState(() => loadZoom())
+  const [zoomMenuOpen, setZoomMenuOpen] = useState(false)
   const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.innerWidth < 700)
   const [htmlDraft, setHtmlDraft] = useState<string | null>(null)
+  const pageWrapRef = useRef<HTMLDivElement>(null)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const latestJson = useRef(chapter.content)
   const pendingUnsavedJson = useRef<string | null>(null)
@@ -463,11 +493,52 @@ function ChapterPane({
     })
   }
 
+  const setZoom = useCallback((next: number | ((prev: number) => number)) => {
+    setZoomState((prev) => {
+      const raw = typeof next === 'function' ? next(prev) : next
+      const value = clampZoom(raw)
+      saveZoom(value)
+      return value
+    })
+  }, [])
+
   useEffect(() => {
     const onResize = () => setNarrow(window.innerWidth < 700)
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return
+      const t = e.target as HTMLElement | null
+      if (!t?.closest?.('.ms-page-wrap, .ProseMirror, .ms-html-pre, .ms-published-frame')) return
+      if (e.key === '=' || e.key === '+') {
+        e.preventDefault()
+        setZoom((z) => z + ZOOM_STEP)
+      } else if (e.key === '-' || e.key === '_') {
+        e.preventDefault()
+        setZoom((z) => z - ZOOM_STEP)
+      } else if (e.key === '0') {
+        e.preventDefault()
+        setZoom(100)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [setZoom])
+
+  useEffect(() => {
+    const el = pageWrapRef.current
+    if (!el) return
+    const onWheel = (e: WheelEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return
+      e.preventDefault()
+      setZoom((z) => z + (e.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP))
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [setZoom, viewMode, chapterId])
 
   const pageMode = !narrow && pagePrefs.mode === 'page'
   const pageCss = useMemo(() => {
@@ -477,9 +548,10 @@ function ChapterPane({
       ['--ms-page-w' as string]: `${outer.width}px`,
       ['--ms-page-h' as string]: `${outer.height}px`,
       ['--ms-page-m' as string]: `${m}px`,
+      ['--ms-zoom' as string]: String(zoom / 100),
     } as CSSProperties
-  }, [pagePrefs])
-  const wordsPerPage = estimateWordsPerPage(pagePrefs)
+  }, [pagePrefs, zoom])
+  const wordsPerPage = estimateWordsPerPage(pagePrefs, zoom / 100)
 
   const hrefForMention = useCallback((id: ID) => {
     if (characters.some((c) => c.id === id)) return `/p/${project.id}/characters/${id}`
@@ -762,6 +834,7 @@ function ChapterPane({
     chapterHtml: liveHtml,
     workSkinCss: skinCss,
     theme: pubTheme,
+    zoom: zoom / 100,
   })
 
   const applyStyleClass = () => {
@@ -869,6 +942,64 @@ function ChapterPane({
                 <span className="ms-check-hint">~{wordsPerPage} words/page</span>
               </>
             )}
+            <div className="ms-zoom" role="group" aria-label="Zoom">
+              <span className="ms-check-hint">Zoom</span>
+              <button
+                type="button"
+                className="btn ms-zoom-btn"
+                aria-label="Zoom out"
+                disabled={zoom <= ZOOM_MIN}
+                onClick={() => setZoom((z) => z - ZOOM_STEP)}
+              >
+                −
+              </button>
+              <button
+                type="button"
+                className="btn ms-zoom-pct"
+                aria-label={`Zoom ${zoom} percent. Reset to 100 percent`}
+                title="Reset to 100%"
+                onClick={() => setZoom(100)}
+              >
+                {zoom}%
+              </button>
+              <button
+                type="button"
+                className="btn ms-zoom-btn"
+                aria-label="Zoom in"
+                disabled={zoom >= ZOOM_MAX}
+                onClick={() => setZoom((z) => z + ZOOM_STEP)}
+              >
+                +
+              </button>
+              <div className="ms-zoom-presets">
+                <button
+                  type="button"
+                  className="btn ms-zoom-btn"
+                  aria-label="Zoom presets"
+                  aria-expanded={zoomMenuOpen}
+                  onClick={() => setZoomMenuOpen((o) => !o)}
+                >
+                  ▾
+                </button>
+                {zoomMenuOpen && (
+                  <ul className="ms-zoom-menu" role="listbox" aria-label="Zoom presets">
+                    {ZOOM_PRESETS.map((p) => (
+                      <li key={p}>
+                        <button
+                          type="button"
+                          role="option"
+                          aria-selected={zoom === p}
+                          className={zoom === p ? 'on' : ''}
+                          onClick={() => { setZoom(p); setZoomMenuOpen(false) }}
+                        >
+                          {p}%
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
           </div>
         )}
       </div>
@@ -1091,7 +1222,7 @@ function ChapterPane({
       )}
 
       <div className={checkOpen ? 'ms-check-layout' : 'ms-check-layout-off'}>
-      <div className="ms-page-wrap">
+      <div className="ms-page-wrap" ref={pageWrapRef} style={{ ['--ms-zoom' as string]: String(zoom / 100) }}>
         {showGdoc && viewMode === 'write' ? (
           <div className="ms-gdoc">
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -1120,12 +1251,12 @@ function ChapterPane({
         ) : viewMode === 'write' ? (
           <div
             className={`ms-panel ms-page ${pageMode ? 'ms-page-sheet' : 'ms-pageless'}`}
-            style={pageMode ? pageCss : undefined}
+            style={pageCss}
             onClick={(e) => {
               if (pageMode) return
               const t = e.target as HTMLElement
               if (t.closest('.ProseMirror') || t.closest('button, a, input')) return
-              editor?.chain().focus('end').run()
+              withLiveEditor(editor, (ed) => { ed.chain().focus('end').run() })
             }}
           >
             {gdocId && preferLocal && (
@@ -1141,7 +1272,7 @@ function ChapterPane({
         ) : viewMode === 'html' ? (
           <div
             className={`ms-panel ms-html-view ${pageMode ? 'ms-page-sheet' : 'ms-pageless'}`}
-            style={pageMode ? pageCss : undefined}
+            style={pageCss}
           >
             <button
               type="button"
@@ -1162,8 +1293,9 @@ function ChapterPane({
         ) : viewMode === 'published' ? (
           <div
             className={`ms-panel ms-published ${pageMode ? 'ms-page-sheet' : 'ms-pageless'}`}
-            style={pageMode ? pageCss : undefined}
+            style={pageCss}
           >
+            <p className="ms-html-hint">Work skin CSS can override this zoom.</p>
             {published.removed.length > 0 && (
               <ul className="ms-skin-removed">
                 {published.removed.map((r) => <li key={r}>{r}</li>)}

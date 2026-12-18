@@ -149,7 +149,7 @@
   white-space: pre-wrap;
   word-break: break-word;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.78rem;
+  font-size: calc(0.78rem * var(--ms-zoom, 1));
   line-height: 1.45;
   color: inherit;
   background: transparent;
@@ -298,6 +298,57 @@
   border: 1px solid color-mix(in srgb, var(--paper-muted) 40%, transparent);
   padding: 0.15rem 0.35rem;
 }
+.ms-zoom {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  align-items: center;
+  margin-left: 6px;
+  position: relative;
+}
+.ms-zoom-btn,
+.ms-zoom-pct {
+  padding: 0.15rem 0.4rem;
+  font-size: 0.72rem;
+  min-width: 1.6rem;
+}
+.ms-zoom-pct {
+  min-width: 2.6rem;
+  font-variant-numeric: tabular-nums;
+}
+.ms-zoom-presets { position: relative; }
+.ms-zoom-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 12;
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  min-width: 4.5rem;
+  background: var(--paper);
+  border: 1px solid color-mix(in srgb, var(--paper-muted) 35%, transparent);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
+  display: grid;
+  gap: 2px;
+}
+.ms-zoom-menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-size: 0.75rem;
+  color: var(--paper-ink);
+  padding: 4px 8px;
+  cursor: pointer;
+  border-radius: 3px;
+}
+.ms-zoom-menu button.on,
+.ms-zoom-menu button:hover {
+  background: color-mix(in srgb, var(--gold) 22%, transparent);
+}
 .ms-pageless {
   width: 100%;
   max-width: none;
@@ -330,7 +381,7 @@
 .ms-pageless .ms-editor {
   flex: 1;
   font-family: 'Lucida Sans', 'Lucida Grande', 'Lucida Sans Unicode', Verdana, sans-serif;
-  font-size: 1.05em;
+  font-size: calc(1.05em * var(--ms-zoom, 1));
   line-height: 1.55;
   min-height: 100%;
 }
@@ -362,7 +413,7 @@
 .ms-editor {
   outline: none;
   font-family: 'Lucida Sans', 'Lucida Grande', 'Lucida Sans Unicode', Verdana, sans-serif;
-  font-size: 1.05rem;
+  font-size: calc(1.05rem * var(--ms-zoom, 1));
   line-height: 1.7;
   min-height: 12rem;
   color: var(--paper-ink);
@@ -373,13 +424,13 @@
 }
 .ms-editor h2 {
   font-family: inherit;
-  font-size: 1.45rem;
+  font-size: 1.38em;
   margin: 1.4em 0 0.5em;
   color: var(--paper-ink);
 }
 .ms-editor h3 {
   font-family: inherit;
-  font-size: 1.2rem;
+  font-size: 1.14em;
   margin: 1.2em 0 0.4em;
   color: var(--paper-ink);
 }
