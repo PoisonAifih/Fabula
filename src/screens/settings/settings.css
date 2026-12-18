@@ -19,11 +19,14 @@
 .settings-stack { display: grid; gap: 10px; }
 .settings-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .settings-err {
-  color: var(--accent);
+  color: #e08a72;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+}
+:root[data-theme='light'] .settings-err {
+  color: var(--accent);
 }
 .settings-note {
   font-size: 0.9rem;
@@ -32,6 +35,9 @@
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+}
+.settings .field span {
+  color: var(--muted);
 }
 .device-flow { display: grid; gap: 10px; }
 .device-code {
