@@ -3,8 +3,8 @@ import { backLabelForPath, resolveBackTarget, settingsLinkState } from '../src/l
 
 {
   assert.equal(backLabelForPath('/'), 'Library')
-  assert.equal(backLabelForPath('/p/abc/editor/ch1'), 'Manuscript')
-  assert.equal(backLabelForPath('/p/abc/manuscript'), 'Manuscript')
+  assert.equal(backLabelForPath('/p/abc/editor/ch1'), 'Editor')
+  assert.equal(backLabelForPath('/p/abc/manuscript'), 'Editor')
   assert.equal(backLabelForPath('/p/abc/overview'), 'Overview')
   assert.equal(backLabelForPath('/weird'), 'Back')
 }
@@ -14,7 +14,7 @@ import { backLabelForPath, resolveBackTarget, settingsLinkState } from '../src/l
   assert.equal(withFrom.kind, 'path')
   if (withFrom.kind === 'path') {
     assert.equal(withFrom.path, '/p/x/editor/c1')
-    assert.equal(withFrom.label, 'Manuscript')
+    assert.equal(withFrom.label, 'Editor')
   }
 }
 
