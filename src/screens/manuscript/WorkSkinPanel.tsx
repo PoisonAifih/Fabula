@@ -46,8 +46,8 @@ export default function WorkSkinPanel({
   return (
     <div className="ms-panel ms-skin-view">
       <p className="hand" style={{ margin: 0, fontSize: '0.85rem' }}>
-        Like AO3: CSS scoped under <code>#workskin</code>. No @import, no external url(), no scripts,
-        no position:fixed/absolute layout hacks.
+        Like AO3: CSS scoped under <code>#workskin</code>. No @import, no scripts, no
+        position:fixed. Absolute/relative, floats, and https/data image urls are allowed.
       </p>
       <label className="field">
         <span>Name</span>

@@ -3,6 +3,18 @@ export type SanitizeCssResult = {
   removed: string[]
 }
 
+function isAllowedCssUrl(href: string): boolean {
+  const h = href.trim()
+  if (!h) return false
+  if (/^(javascript|vbscript):/i.test(h)) return false
+  if (/^data:image\//i.test(h)) return true
+  if (/^data:/i.test(h)) return false
+  if (/^(https?:|\/\/)/i.test(h)) return true
+  // relative path (no scheme)
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(h)) return true
+  return false
+}
+
 /** Strip CSS AO3 / Fabula preview does not allow. */
 export function sanitizeWorkSkinCss(raw: string): SanitizeCssResult {
   const removed: string[] = []
@@ -19,19 +31,25 @@ export function sanitizeWorkSkinCss(raw: string): SanitizeCssResult {
   strip(/@import\b[^;]*;?/gi, 'Removed @import (AO3 doesn\'t allow it)')
   strip(/expression\s*\(/gi, 'Removed expression()')
   strip(/behavior\s*:/gi, 'Removed behavior')
-  strip(/javascript\s*:/gi, 'Removed javascript:')
   strip(/-moz-binding\s*:/gi, 'Removed -moz-binding')
 
-  // url(...) except data:
   css = css.replace(/url\s*\(\s*(['"]?)([^)'"]+)\1\s*\)/gi, (full, _q, href: string) => {
-    const h = href.trim()
-    if (/^data:/i.test(h)) return full
-    if (!removed.includes('Removed external url()')) removed.push('Removed external url()')
+    if (isAllowedCssUrl(href)) return full
+    if (/javascript\s*:/i.test(href)) {
+      if (!removed.includes('Removed javascript:')) removed.push('Removed javascript:')
+    } else if (!removed.includes('Removed blocked url()')) {
+      removed.push('Removed blocked url()')
+    }
     return 'url()'
   })
 
-  // Conservative: strip fixed/absolute positioning declarations
-  strip(/\bposition\s*:\s*(fixed|absolute)\s*;?/gi, 'Removed position:fixed/absolute')
+  strip(/javascript\s*:/gi, 'Removed javascript:')
+
+  // fixed escapes the frame; keep absolute/relative for letter skins
+  css = css.replace(/\bposition\s*:\s*fixed\s*;?/gi, () => {
+    if (!removed.includes('Neutralized position:fixed')) removed.push('Neutralized position:fixed')
+    return 'position: absolute;'
+  })
 
   return { css: css.trim(), removed }
 }

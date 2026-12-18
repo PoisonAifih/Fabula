@@ -203,6 +203,7 @@
   border: none;
   background: transparent;
   display: block;
+  overflow: hidden;
 }
 .ms-skin-view {
   display: grid;

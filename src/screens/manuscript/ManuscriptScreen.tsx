@@ -30,7 +30,9 @@ import {
 } from '../../manuscript/extensions'
 import { htmlToTipTapJson, tipTapToHtml } from '../../manuscript/html'
 import { prettyPrintHtml } from '../../manuscript/prettyHtml'
-import { buildPublishedSrcdoc, type PublishedTheme } from '../../manuscript/published'
+import {
+  attachPublishedFrameFit, buildPublishedSrcdoc, type PublishedTheme,
+} from '../../manuscript/published'
 import { classesFromSkinCss } from '../../manuscript/sanitizeCss'
 import { getGrammarSettings } from '../../editor/nlp/settings'
 import { hashPlain } from '../../editor/paragraphs'
@@ -742,6 +744,7 @@ function ChapterPane({
   const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.innerWidth < 700)
   const [htmlDraft, setHtmlDraft] = useState<string | null>(null)
   const pageWrapRef = useRef<HTMLDivElement>(null)
+  const publishedFitStop = useRef<(() => void) | null>(null)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const latestJson = useRef(chapter.content)
   const pendingUnsavedJson = useRef<string | null>(null)
@@ -753,6 +756,11 @@ function ChapterPane({
     setSkinCss(project.workSkinCss ?? '')
     setSkinName(project.workSkinName ?? '')
   }, [project.id, project.workSkinCss, project.workSkinName])
+
+  useEffect(() => () => {
+    publishedFitStop.current?.()
+    publishedFitStop.current = null
+  }, [])
 
   const skinClasses = useMemo(
     () => classesFromSkinCss(skinCss),
@@ -1599,18 +1607,11 @@ function ChapterPane({
               title="As published"
               className="ms-published-frame"
               srcDoc={published.srcdoc}
-              sandbox=""
+              sandbox="allow-same-origin"
+              referrerPolicy="no-referrer"
               onLoad={(e) => {
-                const frame = e.currentTarget
-                try {
-                  const doc = frame.contentDocument
-                  const h = doc?.documentElement?.scrollHeight
-                    ?? doc?.body?.scrollHeight
-                  if (!h || h <= 0) return
-                  const fill = !frame.closest('.ms-page-sheet')
-                  const min = fill ? (frame.parentElement?.clientHeight ?? 0) : 0
-                  frame.style.height = `${Math.max(h + 8, min)}px`
-                } catch { /* */ }
+                publishedFitStop.current?.()
+                publishedFitStop.current = attachPublishedFrameFit(e.currentTarget)
               }}
             />
           </div>

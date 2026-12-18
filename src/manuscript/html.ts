@@ -23,11 +23,12 @@ function esc(s: string) {
     .replace(/"/g, '&quot;')
 }
 
-/** http/https; links may also use mailto. */
+/** http/https; images may use data:; links may also use mailto. */
 export function safeUrl(raw: string | null | undefined, allowMailto = false): string | null {
   if (typeof raw !== 'string') return null
   const t = raw.trim()
   if (!t) return null
+  if (/^data:image\//i.test(t)) return t
   try {
     const u = new URL(t)
     const p = u.protocol.toLowerCase()
@@ -63,7 +64,7 @@ function walkInline(nodes: TipNode[] | undefined, nameById: Map<ID, string>): st
       const src = safeUrl(String(n.attrs?.src ?? ''), false)
       if (!src) return ''
       const alt = esc(String(n.attrs?.alt ?? ''))
-      return `<img src="${esc(src)}" alt="${alt}">`
+      return `<img src="${esc(src)}" alt="${alt}" referrerpolicy="no-referrer">`
     }
     if (n.type === 'mention') {
       const id = String(n.attrs?.id ?? '')
@@ -127,7 +128,7 @@ function walk(nodes: TipNode[] | undefined, nameById: Map<ID, string>, parts: st
       const src = safeUrl(String(n.attrs?.src ?? ''), false)
       if (src) {
         const alt = esc(String(n.attrs?.alt ?? ''))
-        parts.push(`<img src="${esc(src)}" alt="${alt}">`)
+        parts.push(`<img src="${esc(src)}" alt="${alt}" referrerpolicy="no-referrer">`)
       }
     } else if (n.type === 'styledDiv') {
       parts.push(`<div${classAttr(n.attrs)}>`)
