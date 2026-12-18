@@ -5,7 +5,7 @@ import {
 import { createRoot, type Root } from 'react-dom/client'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { EditorContent, useEditor } from '@tiptap/react'
+import { EditorContent, useEditor, type Editor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Image from '@tiptap/extension-image'
 import TextAlign from '@tiptap/extension-text-align'
@@ -97,6 +97,38 @@ function parseDoc(raw: string) {
   } catch {
     return JSON.parse(emptyDoc())
   }
+}
+
+function editorIsLive(editor: Editor | null | undefined): editor is Editor {
+  if (!editor || editor.isDestroyed) return false
+  try {
+    void editor.view
+    return true
+  } catch {
+    return false
+  }
+}
+
+function withLiveEditor(editor: Editor | null | undefined, fn: (ed: Editor) => void) {
+  if (!editorIsLive(editor)) return
+  fn(editor)
+}
+
+function applySpellcheckAttr(editor: Editor) {
+  if (editor.isDestroyed) return
+  const value = getGrammarSettings().browserSpellcheck ? 'true' : 'false'
+  const prev = editor.options.editorProps ?? {}
+  const prevAttrs = (prev.attributes as Record<string, string> | undefined) ?? {}
+  editor.setOptions({
+    editorProps: {
+      ...prev,
+      attributes: { ...prevAttrs, class: 'ms-editor', spellcheck: value },
+    },
+  })
+  if (!editorIsLive(editor)) return
+  try {
+    editor.view.dom.setAttribute('spellcheck', value)
+  } catch { /* view gone */ }
 }
 
 function MentionList({
@@ -602,7 +634,11 @@ function ChapterPane({
         return false
       },
     },
+    onCreate: ({ editor: ed }) => {
+      applySpellcheckAttr(ed)
+    },
     onUpdate: ({ editor: ed }) => {
+      if (ed.isDestroyed) return
       scheduleSave(JSON.stringify(ed.getJSON()))
     },
   }, [chapterId, scheduleSave, suggestionRender, navigate])
@@ -610,8 +646,8 @@ function ChapterPane({
   useEffect(() => {
     if (!editor) return
     const apply = () => {
-      const on = getGrammarSettings().browserSpellcheck
-      editor.view.dom.setAttribute('spellcheck', on ? 'true' : 'false')
+      if (editor.isDestroyed) return
+      applySpellcheckAttr(editor)
     }
     apply()
     const onStorage = (e: StorageEvent) => {
@@ -622,7 +658,7 @@ function ChapterPane({
   }, [editor])
 
   useEffect(() => {
-    if (!editor) return
+    if (!editorIsLive(editor)) return
     if (latestJson.current === chapter.content) return
     if (ownWriteJson.current === chapter.content) return
     if (saveTimer.current) {
@@ -630,13 +666,15 @@ function ChapterPane({
       saveTimer.current = null
     }
     pendingUnsavedJson.current = null
-    const local = JSON.stringify(editor.getJSON())
-    if (local === chapter.content) {
+    try {
+      const local = JSON.stringify(editor.getJSON())
+      if (local === chapter.content) {
+        latestJson.current = chapter.content
+        return
+      }
+      editor.commands.setContent(parseDoc(chapter.content), { emitUpdate: false })
       latestJson.current = chapter.content
-      return
-    }
-    editor.commands.setContent(parseDoc(chapter.content), { emitUpdate: false })
-    latestJson.current = chapter.content
+    } catch { /* destroyed mid-switch */ }
   }, [chapter.content, editor])
 
   useEffect(() => {
@@ -647,23 +685,25 @@ function ChapterPane({
 
   // rename-safe: refresh mention DOM labels when names change
   useEffect(() => {
-    if (!editor) return
-    const { state, view } = editor
-    let tr = state.tr
-    let changed = false
-    state.doc.descendants((node, pos) => {
-      if (node.type.name !== 'mention') return
-      const id = node.attrs.id as string
-      const label = nameById.get(id)
-      if (label && label !== node.attrs.label) {
-        tr = tr.setNodeMarkup(pos, undefined, { ...node.attrs, label })
-        changed = true
+    if (!editorIsLive(editor)) return
+    try {
+      const { state, view } = editor
+      let tr = state.tr
+      let changed = false
+      state.doc.descendants((node, pos) => {
+        if (node.type.name !== 'mention') return
+        const id = node.attrs.id as string
+        const label = nameById.get(id)
+        if (label && label !== node.attrs.label) {
+          tr = tr.setNodeMarkup(pos, undefined, { ...node.attrs, label })
+          changed = true
+        }
+      })
+      if (changed) {
+        tr.setMeta('addToHistory', false)
+        view.dispatch(tr)
       }
-    })
-    if (changed) {
-      tr.setMeta('addToHistory', false)
-      view.dispatch(tr)
-    }
+    } catch { /* view unavailable */ }
   }, [editor, nameById])
 
   useEffect(() => {
@@ -703,7 +743,9 @@ function ChapterPane({
     setHtmlDraft(raw)
     const json = htmlToTipTapJson(raw)
     latestJson.current = json
-    editor?.commands.setContent(parseDoc(json), { emitUpdate: false })
+    withLiveEditor(editor, (ed) => {
+      ed.commands.setContent(parseDoc(json), { emitUpdate: false })
+    })
     scheduleSave(json)
   }, [editor, scheduleSave])
 
@@ -724,13 +766,15 @@ function ChapterPane({
 
   const applyStyleClass = () => {
     const cls = styleClass.trim()
-    if (!cls || !editor) return
-    const { empty } = editor.state.selection
-    if (empty) {
-      editor.chain().focus().updateAttributes('paragraph', { class: cls }).run()
-    } else {
-      editor.chain().focus().setMark('classSpan', { class: cls }).run()
-    }
+    if (!cls) return
+    withLiveEditor(editor, (ed) => {
+      const { empty } = ed.state.selection
+      if (empty) {
+        ed.chain().focus().updateAttributes('paragraph', { class: cls }).run()
+      } else {
+        ed.chain().focus().setMark('classSpan', { class: cls }).run()
+      }
+    })
   }
 
   const goChapter = (dir: -1 | 1) => {
@@ -933,31 +977,33 @@ function ChapterPane({
           <button type="button" title="Link" aria-label="Link"
             className={`btn ms-tb-icon ${editor?.isActive('link') ? 'on' : ''}`}
             onClick={() => {
-              if (!editor) return
-              const prev = editor.getAttributes('link').href as string | undefined
-              const raw = window.prompt('Link URL', prev ?? 'https://')
-              if (raw === null) return
-              const href = raw.trim()
-              if (!href) {
-                editor.chain().focus().extendMarkRange('link').unsetLink().run()
-                return
-              }
-              const ok = safeUrl(href, true)
-              if (!ok) return
-              editor.chain().focus().extendMarkRange('link').setLink({ href: ok }).run()
+              withLiveEditor(editor, (ed) => {
+                const prev = ed.getAttributes('link').href as string | undefined
+                const raw = window.prompt('Link URL', prev ?? 'https://')
+                if (raw === null) return
+                const href = raw.trim()
+                if (!href) {
+                  ed.chain().focus().extendMarkRange('link').unsetLink().run()
+                  return
+                }
+                const ok = safeUrl(href, true)
+                if (!ok) return
+                ed.chain().focus().extendMarkRange('link').setLink({ href: ok }).run()
+              })
             }}>
             <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
           </button>
           <button type="button" title="Image" aria-label="Image"
             className="btn ms-tb-icon"
             onClick={() => {
-              if (!editor) return
-              const raw = window.prompt('Image URL', 'https://')
-              if (raw === null) return
-              const src = safeUrl(raw, false)
-              if (!src) return
-              const alt = window.prompt('Alt text', '') ?? ''
-              editor.chain().focus().setImage({ src, alt }).run()
+              withLiveEditor(editor, (ed) => {
+                const raw = window.prompt('Image URL', 'https://')
+                if (raw === null) return
+                const src = safeUrl(raw, false)
+                if (!src) return
+                const alt = window.prompt('Alt text', '') ?? ''
+                ed.chain().focus().setImage({ src, alt }).run()
+              })
             }}>
             <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
           </button>
@@ -1169,8 +1215,9 @@ function ChapterPane({
           onSelectIssue={(id) => {
             check.setActiveId(id)
             const iss = check.visibleIssues.find((x) => x.id === id)
-            if (iss && editor && !showGdoc) {
-              const { doc } = editor.state
+            if (!iss || showGdoc) return
+            withLiveEditor(editor, (ed) => {
+              const { doc } = ed.state
               let found: number | null = null
               doc.descendants((node, pos) => {
                 if (found != null || !node.isText || !node.text) return
@@ -1178,9 +1225,9 @@ function ChapterPane({
                 if (i >= 0) found = pos + i
               })
               if (found != null) {
-                editor.chain().focus().setTextSelection({ from: found, to: found + iss.quote.length }).run()
+                ed.chain().focus().setTextSelection({ from: found, to: found + iss.quote.length }).run()
               }
-            }
+            })
           }}
           onAccept={(iss) => void check.acceptIssue(iss)}
           onIgnore={(iss) => void check.ignoreIssue(iss)}
