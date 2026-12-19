@@ -5,6 +5,7 @@ import {
   isGoogleSessionKnown, isTauriShell, subscribeGoogleAuth,
 } from '../../gdocs/auth'
 import { fetchGoogleDocument, GDocsApiError, gdocsUserMessage } from '../../gdocs/api'
+import { friendlyGoogleError } from '../../gdocs/friendlyError'
 import { applyTabImport, type TabChoice } from '../../gdocs/import'
 import { applyRememberedRoles, type GDocTabRole } from '../../gdocs/tabs'
 import { parseGoogleDocUrl } from '../../gdocs/url'
@@ -52,7 +53,7 @@ export default function LinkGoogleDocDialog({
       return
     }
     if (!clientId) {
-      setErr('Set a Google OAuth client ID in Settings → Google Docs first.')
+      setErr("Google sign-in isn't available on this copy of Fabula yet. You can still download a backup.")
       return
     }
     if (isTauriShell()) {
@@ -72,7 +73,7 @@ export default function LinkGoogleDocDialog({
         }
       }))
     } catch (e) {
-      setErr(gdocsUserMessage(e))
+      setErr(friendlyGoogleError(e).headline)
       if (e instanceof GDocsApiError && e.status === 401) setConnected(false)
     } finally {
       setBusy(false)
@@ -144,7 +145,7 @@ export default function LinkGoogleDocDialog({
               onClick={() => {
                 void connectGoogleDocs({ interactive: true }).then(
                   () => setConnected(true),
-                  (e) => setErr(gdocsUserMessage(e)),
+                  (e) => setErr(friendlyGoogleError(e).headline),
                 )
               }}
             >

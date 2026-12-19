@@ -8,6 +8,7 @@ import {
 import { apiEnabled } from '../../api/config'
 import { syncEngine } from '../../sync/engine'
 import { inspectGoogleDriveSync } from '../../sync/gdriveProvider'
+import { friendlyGoogleError, type FriendlyGoogleError } from '../../gdocs/friendlyError'
 import {
   getLastBackupAt, getStorageProviderId, needsBackupWarning, setLastBackupAt,
   setStorageProviderId,
@@ -33,8 +34,8 @@ import {
 import {
   connectGoogleDocs, disconnectGoogleDocs, DRIVE_APPDATA_SCOPE, DRIVE_FILE_SCOPE,
   ensureAppDataToken, getGoogleClientId, getGoogleRemembered, googleNeedsReconnect,
-  grantedGoogleScopes, isGoogleConnected, isGoogleSessionKnown, isTauriShell,
-  setGoogleClientId, subscribeGoogleAuth,
+  grantedGoogleScopes, hasBuiltInGoogleClientId, isGoogleConnected, isGoogleSessionKnown,
+  isTauriShell, setGoogleClientId, subscribeGoogleAuth,
 } from '../../gdocs/auth'
 import { useTheme } from '../../theme/useTheme'
 import './settings.css'
@@ -463,10 +464,12 @@ function StorageSyncSettings() {
   const [provider, setProvider] = useState<ProviderId>(() => getStorageProviderId())
   const [s3, setS3] = useState<S3Credentials>(() => getS3Credentials())
   const [msg, setMsg] = useState<string | null>(null)
+  const [friendly, setFriendly] = useState<FriendlyGoogleError | null>(null)
   const [busy, setBusy] = useState(false)
   const [authTick, setAuthTick] = useState(0)
   const [backupWarn] = useState(() => needsBackupWarning())
   const [driveCheck, setDriveCheck] = useState<string | null>(null)
+  const [clientId, setClientIdState] = useState(() => getGoogleClientId())
   const lastBackup = getLastBackupAt()
 
   useEffect(() => subscribeGoogleAuth(() => setAuthTick((n) => n + 1)), [])
@@ -475,8 +478,47 @@ function StorageSyncSettings() {
   const select = (id: ProviderId) => {
     setStorageProviderId(id)
     setProvider(id)
+    setFriendly(null)
+    if (id === 'gdrive' && isGoogleConnected() && grantedGoogleScopes().includes(DRIVE_APPDATA_SCOPE)) {
+      syncEngine.startForProvider()
+      return
+    }
     syncEngine.startForProvider()
   }
+
+  const downloadBackupNow = async () => {
+    try {
+      const data = await exportAll()
+      downloadBackup(data, backupFilename('fabula-library', data.exportedAt))
+      setLastBackupAt(Date.now())
+      setMsg('Backup downloaded.')
+      setFriendly(null)
+    } catch (e) {
+      setMsg(e instanceof BackupError ? e.message : 'Backup failed.')
+    }
+  }
+
+  const connectDrive = () => {
+    setBusy(true)
+    setFriendly(null)
+    setStorageProviderId('gdrive')
+    setProvider('gdrive')
+    void ensureAppDataToken({ interactive: true })
+      .then(() => {
+        setMsg('Google Drive is connected. Your work is uploading.')
+        syncEngine.startForProvider()
+      })
+      .catch((e) => {
+        setFriendly(friendlyGoogleError(e))
+        setMsg(null)
+      })
+      .finally(() => setBusy(false))
+  }
+
+  const googleOk = isGoogleConnected() && grantedGoogleScopes().includes(DRIVE_APPDATA_SCOPE)
+  const lastSynced = sync.kind === 'idle' && sync.lastAt
+    ? new Date(sync.lastAt).toLocaleString()
+    : 'Nothing yet'
 
   const corsSnippet = `[
   {
@@ -493,35 +535,60 @@ function StorageSyncSettings() {
 
   return (
     <section className="settings-section">
-      <h2 className="section-label"><em>01</em> Storage & sync</h2>
-      <p className="settings-note">
-        Dexie stays the working copy on this device. Sync runs in the background.
-        Stored in your own Drive/bucket, readable by you — not encrypted in v1.
-      </p>
+      <h2 className="section-label"><em>01</em> Save your work</h2>
+      <div className="save-guide">
+        <h3>Where is my work saved?</h3>
+        <p>On this device, in this browser. Clearing browser data or switching device loses it unless you sync or back up.</p>
+        <p className="settings-note">
+          Google asks you to confirm about once an hour in browsers. Staying signed in to Google in this browser makes it automatic.
+        </p>
+        <div className="save-guide-cards">
+          <button
+            type="button"
+            className={`save-guide-card ${provider === 'gdrive' ? 'on' : ''}`}
+            onClick={() => select('gdrive')}
+          >
+            <strong>Sync with Google Drive (recommended)</strong>
+            <span>Works across your devices. Stored in a hidden Fabula folder in YOUR Drive. Fabula can't see your other files.</span>
+          </button>
+          <button
+            type="button"
+            className="save-guide-card"
+            onClick={() => void downloadBackupNow()}
+          >
+            <strong>Download a backup file</strong>
+            <span>Manual. Works offline. Keep the file somewhere safe.</span>
+          </button>
+          <button
+            type="button"
+            className={`save-guide-card ${provider === 'local' ? 'on' : ''}`}
+            onClick={() => select('local')}
+          >
+            <strong>Keep on this device only</strong>
+            <span>No copy anywhere else. Fine for trying Fabula. Risky for a real story.</span>
+          </button>
+        </div>
+        {provider === 'gdrive' && (
+          <ol className="save-guide-steps">
+            <li>Choose Google Drive.</li>
+            <li>Press Connect and approve in the Google window.</li>
+            <li>Done: your work uploads. On another device open Fabula, choose Google Drive, press Connect with the SAME Google account, and your stories appear.</li>
+          </ol>
+        )}
+        <p className="save-guide-check">
+          Storage chosen ✓
+          {' · '}
+          Google connected {googleOk ? '✓' : '✗'}
+          {' · '}
+          Last synced {lastSynced}
+        </p>
+      </div>
       {backupWarn && (
         <p className="settings-err">
-          This library has not synced or exported a backup in over 7 days.
+          This library has not been backed up in over 7 days.
           {lastBackup ? ` Last backup: ${new Date(lastBackup).toLocaleString()}.` : ''}
         </p>
       )}
-      <div className="settings-stack">
-        {([
-          ['local', 'Local only'],
-          ['gdrive', 'Google Drive'],
-          ['s3', 'My own bucket'],
-          ...(apiEnabled() ? [['owner', 'Owner server']] as const : []),
-        ] as const).map(([id, label]) => (
-          <label key={id} className="settings-note" style={{ display: 'flex', gap: 8 }}>
-            <input
-              type="radio"
-              name="storage-provider"
-              checked={provider === id}
-              onChange={() => select(id)}
-            />
-            <span>{label}</span>
-          </label>
-        ))}
-      </div>
 
       <p className="hand settings-note">
         {sync.kind === 'syncing' && (sync.detail || 'Syncing…')}
@@ -532,84 +599,138 @@ function StorageSyncSettings() {
               ? `Last synced ${new Date(sync.lastAt).toLocaleString()}`
               : 'All changes synced (or local only)')
         )}
-        {sync.kind === 'offline' && 'Offline — changes saved locally'}
-        {sync.kind === 'needs-sign-in' && 'Sign in to keep syncing'}
-        {sync.kind === 'error' && `Sync error: ${sync.message}`}
+        {sync.kind === 'offline' && 'You appear to be offline. Changes stay on this device.'}
+        {sync.kind === 'needs-sign-in' && 'Press Connect to keep saving to Google Drive.'}
+        {sync.kind === 'error' && friendlyGoogleError(new Error(sync.message)).headline}
       </p>
+      {sync.kind === 'error' && (
+        <details className="settings-details">
+          <summary>Details</summary>
+          <p>{sync.message}</p>
+        </details>
+      )}
       <div className="settings-row">
         <button type="button" className="btn" disabled={busy || provider === 'local'} onClick={() => void syncEngine.syncNow()}>
           Sync now
         </button>
-        <button
-          type="button"
-          className="btn"
-          onClick={async () => {
-            try {
-              const data = await exportAll()
-              downloadBackup(data, backupFilename('fabula-library', data.exportedAt))
-              setLastBackupAt(Date.now())
-              setMsg('Backup downloaded.')
-            } catch (e) {
-              setMsg(e instanceof BackupError ? e.message : 'Backup failed.')
-            }
-          }}
-        >
-          Download a full backup (.json)
+        <button type="button" className="btn" onClick={() => void downloadBackupNow()}>
+          Download a backup file
         </button>
       </div>
 
       {provider === 'gdrive' && (
         <div className="settings-stack" style={{ marginTop: 8 }}>
-          <p className="settings-note">
-            Default: hidden app folder (<code>drive.appdata</code>). No full Drive access.
-          </p>
           <button
             type="button"
             className="btn primary"
             disabled={busy}
-            onClick={() => {
-              setBusy(true)
-              void ensureAppDataToken({ interactive: true })
-                .then(() => {
-                  setMsg('Google Drive sync connected.')
-                  syncEngine.startForProvider()
-                })
-                .catch((e) => setMsg(e instanceof Error ? e.message : 'Connect failed'))
-                .finally(() => setBusy(false))
-            }}
+            onClick={connectDrive}
           >
             {googleNeedsReconnect() && grantedGoogleScopes().includes(DRIVE_APPDATA_SCOPE)
-              ? (busy ? 'Reconnecting…' : 'Reconnect Google Drive sync')
-              : (busy ? 'Connecting…' : 'Connect Google Drive sync')}
+              ? (busy ? 'Reconnecting…' : 'Reconnect')
+              : (busy ? 'Connecting…' : 'Connect')}
           </button>
-          {isGoogleConnected() && grantedGoogleScopes().includes(DRIVE_APPDATA_SCOPE) && (
+          {googleOk && (
             <p className="hand">
               Google Drive: connected
               {getGoogleRemembered()?.loginHint ? ` as ${getGoogleRemembered()!.loginHint}` : ''}
             </p>
           )}
           {googleNeedsReconnect() && grantedGoogleScopes().includes(DRIVE_APPDATA_SCOPE) && (
-            <p className="hand">Connected (reconnect needed)</p>
-          )}
-          <button
-            type="button"
-            className="btn"
-            disabled={busy}
-            onClick={() => {
-              setBusy(true)
-              void inspectGoogleDriveSync()
-                .then((r) => setDriveCheck(r.text))
-                .catch((e) => setDriveCheck(e instanceof Error ? e.message : 'Check failed'))
-                .finally(() => setBusy(false))
-            }}
-          >
-            Check what's on Drive
-          </button>
-          {driveCheck && (
-            <pre className="settings-drive-check">{driveCheck}</pre>
+            <p className="hand">Press Reconnect — it takes one click.</p>
           )}
         </div>
       )}
+
+      {friendly && (
+        <div className="settings-stack">
+          <p className="settings-err">{friendly.headline}</p>
+          <div className="settings-row">
+            {friendly.action === 'backup' && (
+              <button type="button" className="btn" onClick={() => void downloadBackupNow()}>
+                {friendly.actionLabel}
+              </button>
+            )}
+            {friendly.action === 'reconnect' && (
+              <button type="button" className="btn primary" disabled={busy} onClick={connectDrive}>
+                {friendly.actionLabel}
+              </button>
+            )}
+            {friendly.action === 'retry' && (
+              <button type="button" className="btn primary" disabled={busy} onClick={connectDrive}>
+                {friendly.actionLabel}
+              </button>
+            )}
+          </div>
+          <details className="settings-details">
+            <summary>Details</summary>
+            <p>{friendly.detail}</p>
+          </details>
+        </div>
+      )}
+
+      <details className="settings-advanced">
+        <summary>Advanced</summary>
+        <div className="settings-stack" style={{ marginTop: 8 }}>
+          <label className="settings-note" style={{ display: 'flex', gap: 8 }}>
+            <input
+              type="radio"
+              name="storage-provider-advanced"
+              checked={provider === 's3'}
+              onChange={() => select('s3')}
+            />
+            <span>My own bucket</span>
+          </label>
+          {apiEnabled() && (
+            <label className="settings-note" style={{ display: 'flex', gap: 8 }}>
+              <input
+                type="radio"
+                name="storage-provider-advanced"
+                checked={provider === 'owner'}
+                onChange={() => select('owner')}
+              />
+              <span>Owner server</span>
+            </label>
+          )}
+          {!hasBuiltInGoogleClientId() && (
+            <>
+              <p className="settings-note">
+                This copy of Fabula needs a Google client ID before Connect can work.
+                Paste it below.
+              </p>
+              <label className="field">
+                <span>Google client ID</span>
+                <input
+                  value={clientId}
+                  placeholder="….apps.googleusercontent.com"
+                  onChange={(e) => setClientIdState(e.target.value)}
+                  onBlur={() => setGoogleClientId(clientId)}
+                />
+              </label>
+            </>
+          )}
+          {provider === 'gdrive' && (
+            <>
+              <button
+                type="button"
+                className="btn"
+                disabled={busy}
+                onClick={() => {
+                  setBusy(true)
+                  void inspectGoogleDriveSync()
+                    .then((r) => setDriveCheck(r.text))
+                    .catch((e) => setDriveCheck(friendlyGoogleError(e).headline))
+                    .finally(() => setBusy(false))
+                }}
+              >
+                Check what's on Drive
+              </button>
+              {driveCheck && (
+                <pre className="settings-drive-check">{driveCheck}</pre>
+              )}
+            </>
+          )}
+        </div>
 
       {provider === 's3' && (
         <div className="settings-stack" style={{ marginTop: 8 }}>
@@ -666,6 +787,7 @@ function StorageSyncSettings() {
           </div>
         </div>
       )}
+      </details>
       {msg && <p className="settings-note">{msg}</p>}
     </section>
   )
@@ -679,8 +801,7 @@ function GoogleDocsSettings() {
   const [hint, setHint] = useState(() => getGoogleRemembered()?.loginHint)
   const [msg, setMsg] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const envId = typeof import.meta.env.VITE_GOOGLE_CLIENT_ID === 'string'
-    && !!import.meta.env.VITE_GOOGLE_CLIENT_ID.trim()
+  const envId = hasBuiltInGoogleClientId()
 
   useEffect(() => subscribeGoogleAuth(() => {
     setLive(isGoogleConnected())
@@ -690,7 +811,7 @@ function GoogleDocsSettings() {
   }), [])
 
   const statusLabel = live
-    ? `Connected${hint ? ` as ${hint}` : ''} · documents.readonly`
+    ? `Connected${hint ? ` as ${hint}` : ''}`
     : needsReconnect
       ? `Connected (reconnect needed)${hint ? ` · ${hint}` : ''}`
       : 'Not connected'
@@ -698,25 +819,26 @@ function GoogleDocsSettings() {
   return (
     <section className="settings-section">
       <h2 className="section-label"><em>02</em> Google Docs</h2>
-      {!clientId && (
-        <div className="settings-stack">
-          <p className="settings-note">
-            Create an OAuth client of type Web in Google Cloud, enable the Google Docs API,
-            and add your Pages origin plus http://localhost:5173 as authorised JavaScript origins.
-            Then paste the client ID below (or set VITE_GOOGLE_CLIENT_ID).
-          </p>
-        </div>
+      {!envId && (
+        <details className="settings-advanced">
+          <summary>Advanced</summary>
+          {!clientId && (
+            <p className="settings-note">
+              This copy of Fabula needs a Google client ID before Connect can work.
+              Paste it below.
+            </p>
+          )}
+          <label className="field">
+            <span>Google client ID</span>
+            <input
+              value={clientId}
+              placeholder="….apps.googleusercontent.com"
+              onChange={(e) => setClientIdState(e.target.value)}
+              onBlur={() => setGoogleClientId(clientId)}
+            />
+          </label>
+        </details>
       )}
-      <label className="field">
-        <span>Google OAuth client ID{envId ? ' (env overrides localStorage)' : ''}</span>
-        <input
-          value={clientId}
-          placeholder="….apps.googleusercontent.com"
-          onChange={(e) => setClientIdState(e.target.value)}
-          onBlur={() => setGoogleClientId(clientId)}
-          disabled={envId}
-        />
-      </label>
       <div className="settings-row">
         {live ? (
           <button
@@ -743,7 +865,7 @@ function GoogleDocsSettings() {
                   setMsg(needsReconnect || known ? 'Reconnected (read-only).' : 'Connected (read-only).')
                 })
                 .catch((e) => {
-                  setMsg(e instanceof Error ? e.message : 'Connect failed.')
+                  setMsg(friendlyGoogleError(e).headline)
                 })
                 .finally(() => setBusy(false))
             }}
@@ -782,21 +904,15 @@ function GoogleDriveSettings() {
     <section className="settings-section">
       <h2 className="section-label"><em>03</em> Google Drive export</h2>
       <p className="settings-note">
-        One-off chapter .txt download and “Save .txt to Drive” use the <code>drive.file</code> scope only
-        (folders Fabula creates, or folders you pick). Pasted folder links only work for folders this app
-        created or that you chose in the Google Picker — not arbitrary Drive URLs.
-      </p>
-      <p className="settings-note">
-        Enable the <strong>Google Drive API</strong> in Google Cloud. Consent screen scopes:
-        <code>drive.appdata</code> (sync) and <code>drive.file</code> (exports). Stored in your own Drive,
-        readable by you — Fabula does not encrypt sync files in v1.
+        Save a chapter as a text file in a Fabula folder on your Drive. Fabula can only use folders
+        it created or that you pick. Your other Drive files stay private.
       </p>
       <p className="hand settings-note">
         {hasFile && live
-          ? 'Drive export scope: drive.file'
+          ? 'Drive export is ready.'
           : hasFile && needsReconnect
-            ? 'Drive export: Connected (reconnect needed)'
-            : 'Drive export not connected yet (requested on first Save to Drive).'}
+            ? 'Drive export: reconnect needed. Press Reconnect in Save your work.'
+            : 'Drive export is asked for the first time you Save to Drive.'}
       </p>
     </section>
   )

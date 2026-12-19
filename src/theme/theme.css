@@ -230,3 +230,10 @@ select option {
   padding-bottom: 0.25rem;
 }
 .section-label em { font-style: normal; font-size: 1.4rem; color: var(--gold-dim); }
+.google-reconnect-chip {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  z-index: 40;
+  font-size: 0.75rem;
+}

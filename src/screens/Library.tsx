@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { createProject, db, deleteProject } from '../db/db'
 import type { CoverColor, Project } from '../db/schema'
@@ -19,6 +19,9 @@ export default function Library() {
   const [creating, setCreating] = useState(false)
   const [backupOpen, setBackupOpen] = useState(false)
   const [backupMsg, setBackupMsg] = useState<string | null>(null)
+  const [saveBanner, setSaveBanner] = useState(() => {
+    try { return localStorage.getItem('fabula.saveGuide.bannerDismissed') !== '1' } catch { return true }
+  })
   const fileRef = useRef<HTMLInputElement>(null)
   const importMode = useRef<'merge' | 'copy'>('copy')
 
@@ -96,6 +99,25 @@ export default function Library() {
           }}
         />
       </header>
+
+      {saveBanner && (
+        <div className="library-save-banner">
+          <p>Your stories live only in this browser. Back them up or sync them.</p>
+          <div className="library-save-banner-actions">
+            <Link to="/settings" className="btn primary">Save your work</Link>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                try { localStorage.setItem('fabula.saveGuide.bannerDismissed', '1') } catch { /* */ }
+                setSaveBanner(false)
+              }}
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
 
       <section className="shelf">
         {projects?.map((p) => (

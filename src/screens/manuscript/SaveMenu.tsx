@@ -4,6 +4,7 @@ import { updateChapter } from '../../db/chapters'
 import { updateProject } from '../../db/db'
 import type { Chapter, Project } from '../../db/schema'
 import { ensureDriveToken, getGoogleClientId, isTauriShell } from '../../gdocs/auth'
+import { friendlyGoogleError } from '../../gdocs/friendlyError'
 import {
   createFabulaProjectFolder, gdocsUserMessage, uploadTxtToDrive,
 } from '../../gdocs/drive'
@@ -61,7 +62,7 @@ export default function SaveMenu({
     setBusy(true)
     setErr(null)
     try {
-      if (!getGoogleClientId()) throw new Error('Set a Google OAuth client ID in Settings first.')
+      if (!getGoogleClientId()) throw new Error("Google sign-in isn't available on this copy of Fabula yet. You can still download a backup.")
       if (isTauriShell()) throw new Error('Connect from the web version, or download .txt instead.')
       await ensureDriveToken({ interactive: true })
       const folder = await createFabulaProjectFolder(project.title)
@@ -69,7 +70,7 @@ export default function SaveMenu({
       setNeedFolder(false)
       setToast({ text: 'Fabula folder ready — Open', href: folder.webViewLink })
     } catch (e) {
-      setErr(gdocsUserMessage(e))
+      setErr(friendlyGoogleError(e).headline)
     } finally {
       setBusy(false)
     }
@@ -81,7 +82,7 @@ export default function SaveMenu({
     setErr(null)
     setToast(null)
     try {
-      if (!getGoogleClientId()) throw new Error('Set a Google OAuth client ID in Settings first.')
+      if (!getGoogleClientId()) throw new Error("Google sign-in isn't available on this copy of Fabula yet. You can still download a backup.")
       if (isTauriShell()) throw new Error('Connect from the web version, or download .txt instead.')
       await ensureDriveToken({ interactive: true })
       const folderId = await ensureFolder()
@@ -100,9 +101,11 @@ export default function SaveMenu({
       setOpen(false)
     } catch (e) {
       const msg = gdocsUserMessage(e)
-      setErr(msg)
       if (msg.includes('Pick a Drive folder') || msg.includes("isn't allowed")) {
+        setErr(msg)
         setNeedFolder(true)
+      } else {
+        setErr(friendlyGoogleError(e).headline)
       }
     } finally {
       setBusy(false)
@@ -114,7 +117,7 @@ export default function SaveMenu({
     setErr(null)
     setToast(null)
     try {
-      if (!getGoogleClientId()) throw new Error('Set a Google OAuth client ID in Settings first.')
+      if (!getGoogleClientId()) throw new Error("Google sign-in isn't available on this copy of Fabula yet. You can still download a backup.")
       if (isTauriShell()) throw new Error('Connect from the web version, or download .txt instead.')
       await ensureDriveToken({ interactive: true })
       const folderId = await ensureFolder()
@@ -145,9 +148,11 @@ export default function SaveMenu({
       setOpen(false)
     } catch (e) {
       const msg = gdocsUserMessage(e)
-      setErr(msg)
       if (msg.includes('Pick a Drive folder') || msg.includes("isn't allowed")) {
+        setErr(msg)
         setNeedFolder(true)
+      } else {
+        setErr(friendlyGoogleError(e).headline)
       }
     } finally {
       setBusy(false)

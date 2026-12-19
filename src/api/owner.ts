@@ -157,7 +157,7 @@ export function formatSyncPill(
   if (sync.kind === 'syncing') return 'Syncing…'
   if (sync.kind === 'offline') return 'Offline — changes saved locally'
   if (sync.kind === 'needs-sign-in') return 'Sign in to keep syncing'
-  if (sync.kind === 'error') return `Sync error (${sync.message})`
+  if (sync.kind === 'error') return 'Could not sync. Open Settings for details.'
   if (owner.status === 'signed_in' || sync.lastAt) {
     if (sync.lastAt) {
       const mins = Math.max(0, Math.round((Date.now() - sync.lastAt) / 60000))

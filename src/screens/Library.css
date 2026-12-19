@@ -36,6 +36,15 @@
   margin: 12px auto 0; max-width: 36rem;
   font-size: 0.9rem; color: var(--gold);
 }
+.library-save-banner {
+  margin: 0 auto 28px; max-width: 40rem;
+  padding: 14px 16px;
+  display: grid; gap: 10px;
+  border: 1px solid var(--gold-dim);
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+}
+.library-save-banner p { margin: 0; }
+.library-save-banner-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .shelf {
   display: grid;

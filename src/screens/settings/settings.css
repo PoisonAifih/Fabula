@@ -57,3 +57,23 @@
   background: color-mix(in srgb, var(--paper) 80%, transparent);
   border-radius: 4px;
 }
+.save-guide { display: grid; gap: 10px; }
+.save-guide h3 { font-size: 1.15rem; }
+.save-guide p { margin: 0; }
+.save-guide-cards { display: grid; gap: 8px; }
+.save-guide-card {
+  text-align: left;
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--gold-dim);
+  background: transparent;
+  color: inherit;
+  border-radius: var(--radius);
+}
+.save-guide-card.on { border-color: var(--gold); }
+.save-guide-card span { font-size: 0.88rem; color: var(--muted); font-weight: 400; text-transform: none; letter-spacing: 0; }
+.save-guide-steps { margin: 0; padding-left: 1.2rem; display: grid; gap: 4px; }
+.save-guide-check { font-size: 0.9rem; }
+.settings-advanced { margin-top: 8px; }
+.settings-details { font-size: 0.8rem; color: var(--muted); }

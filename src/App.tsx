@@ -1,10 +1,13 @@
+import { useEffect } from 'react'
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Library from './screens/Library'
 import ProjectShell from './screens/ProjectShell'
 import SettingsScreen from './screens/settings/SettingsScreen'
 import NotFoundScreen from './screens/NotFoundScreen'
+import GoogleReconnectChip from './components/GoogleReconnectChip'
 import { useOwnerBootstrap } from './api/owner'
 import { settingsLinkState } from './lib/navBack'
+import { syncEngine } from './sync/engine'
 import { useTheme } from './theme/useTheme'
 
 export default function App() {
@@ -13,8 +16,12 @@ export default function App() {
   const location = useLocation()
   const path = location.pathname
   const onLibrary = path === '/'
+  useEffect(() => {
+    syncEngine.startIfSignedIn()
+  }, [])
   return (
     <>
+      <GoogleReconnectChip />
       {onLibrary && (
         <div className="library-top-actions">
           <Link

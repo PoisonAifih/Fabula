@@ -26,6 +26,9 @@ let grantedScopes = new Set<string>()
 const listeners = new Set<() => void>()
 let refreshTimer: ReturnType<typeof setTimeout> | null = null
 let hintFetch: Promise<void> | null = null
+let silentRefreshFailed = false
+let silentRefreshInFlight: Promise<boolean> | null = null
+const REFRESH_AHEAD_MS = 5 * 60_000
 
 type GoogleTokenClient = {
   requestAccessToken: (override?: {
@@ -70,11 +73,21 @@ export function isTauriShell() {
   return typeof window !== 'undefined' && !!window.__TAURI__
 }
 
-export function getGoogleClientId(): string {
+export function builtInGoogleClientId(): string {
   try {
     const env = import.meta?.env?.VITE_GOOGLE_CLIENT_ID
     if (typeof env === 'string' && env.trim()) return env.trim()
   } catch { /* */ }
+  return ''
+}
+
+export function hasBuiltInGoogleClientId() {
+  return !!builtInGoogleClientId()
+}
+
+export function getGoogleClientId(): string {
+  const builtIn = builtInGoogleClientId()
+  if (builtIn) return builtIn
   try {
     return localStorage.getItem(CLIENT_KEY)?.trim() ?? ''
   } catch {
@@ -173,7 +186,7 @@ function clearRemembered() {
 function restoreSessionFromStore() {
   const v = readSession()
   if (!v) return
-  if (Date.now() > v.expiry - 60_000) {
+  if (Date.now() > v.expiry) {
     clearSessionStore()
     return
   }
@@ -199,6 +212,20 @@ export function isGoogleSessionKnown() {
 
 export function googleNeedsReconnect() {
   return !isGoogleConnected() && !!getGoogleRemembered()
+}
+
+export function googleSilentRefreshFailed() {
+  return silentRefreshFailed && !!getGoogleRemembered()
+}
+
+export function googleNeedsSilentRefresh() {
+  if (!getGoogleRemembered() && !grantedScopes.size && !accessToken) return false
+  if (!accessToken) return !!getGoogleRemembered()
+  return Date.now() > tokenExpiry - REFRESH_AHEAD_MS
+}
+
+export function googleTokenExpiry() {
+  return tokenExpiry
 }
 
 export function hasGoogleScope(scope: string) {
@@ -313,12 +340,37 @@ async function silentRefreshKnownScopes() {
   const scopes = grantedScopes.size
     ? [...grantedScopes]
     : (getGoogleRemembered()?.scopes ?? [])
-  if (!scopes.length) return
+  if (!scopes.length) return false
   try {
     await requestToken({ scopes, interactive: false })
-  } catch {
+    silentRefreshFailed = false
     emit()
+    return true
+  } catch {
+    silentRefreshFailed = true
+    emit()
+    return false
   }
+}
+
+export async function trySilentGoogleRefresh(): Promise<boolean> {
+  if (silentRefreshInFlight) return silentRefreshInFlight
+  if (!googleNeedsSilentRefresh()) return !!getGoogleAccessToken()
+  if (!getGoogleClientId()) return false
+  silentRefreshInFlight = silentRefreshKnownScopes().finally(() => {
+    silentRefreshInFlight = null
+  })
+  return silentRefreshInFlight
+}
+
+export async function reconnectGoogleOnce(): Promise<string> {
+  const scopes = grantedScopes.size
+    ? [...grantedScopes]
+    : (getGoogleRemembered()?.scopes ?? [DOCS_SCOPE])
+  const tok = await requestToken({ scopes, interactive: true })
+  silentRefreshFailed = false
+  emit()
+  return tok
 }
 
 function applyToken(token: string, expiresIn: number | undefined, scopeStr: string | undefined, requested: string[]) {
@@ -327,6 +379,7 @@ function applyToken(token: string, expiresIn: number | undefined, scopeStr: stri
   rememberScopes(scopeStr, requested)
   writeSession()
   writeRemembered({ scopes: [...grantedScopes], at: Date.now() })
+  silentRefreshFailed = false
   scheduleHintFetch()
   scheduleProactiveRefresh()
   emit()
@@ -341,7 +394,7 @@ async function requestToken(opts: {
   }
   await loadGisScript()
   const clientId = getGoogleClientId()
-  if (!clientId) throw new Error('Google OAuth client ID is not configured.')
+  if (!clientId) throw new Error('Google sign-in is not available on this copy of Fabula yet.')
   if (!window.google?.accounts?.oauth2) throw new Error('Google Identity Services not loaded.')
 
   const scope = opts.scopes.join(' ')
@@ -372,10 +425,13 @@ async function requestToken(opts: {
       hint,
       callback: (resp) => {
         if (resp.error || !resp.access_token) {
-          accessToken = null
-          tokenExpiry = 0
-          clearSessionStore()
-          clearProactiveRefresh()
+          const stillLive = !opts.interactive && !!accessToken && Date.now() < tokenExpiry
+          if (!stillLive) {
+            accessToken = null
+            tokenExpiry = 0
+            clearSessionStore()
+            clearProactiveRefresh()
+          }
           emit()
           finish(false, new Error(resp.error || 'Google sign-in failed.'))
           return
@@ -385,7 +441,7 @@ async function requestToken(opts: {
       },
     })
 
-    const timer = setTimeout(() => finish(false), 120_000)
+    const timer = setTimeout(() => finish(false), opts.interactive ? 120_000 : 25_000)
     try {
       client.requestAccessToken({
         prompt,
@@ -431,6 +487,11 @@ export async function ensureAppDataToken(opts?: { interactive?: boolean }): Prom
   const interactive = opts?.interactive !== false
   const existing = getGoogleAccessToken()
   if (existing && hasLiveGoogleScope(DRIVE_APPDATA_SCOPE)) return existing
+  if (!interactive) {
+    const refreshed = await trySilentGoogleRefresh()
+    const live = getGoogleAccessToken()
+    if (refreshed && live && hasLiveGoogleScope(DRIVE_APPDATA_SCOPE)) return live
+  }
   const scopes = [DRIVE_APPDATA_SCOPE]
   try {
     return await requestToken({ scopes, interactive: false })
@@ -448,6 +509,7 @@ export function disconnectGoogleDocs() {
   clearSessionStore()
   clearRemembered()
   clearProactiveRefresh()
+  silentRefreshFailed = false
   emit()
   if (tok && window.google?.accounts?.oauth2) {
     try {
@@ -475,8 +537,11 @@ export const __googleAuthTest = {
     accessToken = null
     tokenExpiry = 0
     grantedScopes = new Set()
+    silentRefreshFailed = false
     clearProactiveRefresh()
   },
+  googleNeedsSilentRefresh,
+  trySilentGoogleRefresh,
   getMemory() {
     return { accessToken, tokenExpiry, scopes: [...grantedScopes] }
   },
@@ -488,10 +553,12 @@ if (typeof window !== 'undefined') {
     if (getGoogleAccessToken()) {
       scheduleProactiveRefresh()
       scheduleHintFetch()
-      return
     }
-    if (getGoogleRemembered()) {
-      void silentRefreshKnownScopes()
-    }
+    void trySilentGoogleRefresh()
   })
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') void trySilentGoogleRefresh()
+    })
+  }
 }

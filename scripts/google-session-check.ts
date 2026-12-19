@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { friendlyGoogleError } from '../src/gdocs/friendlyError.ts'
 
 type Store = Map<string, string>
 
@@ -69,9 +70,12 @@ const {
   getGoogleAccessToken,
   getGoogleRemembered,
   googleNeedsReconnect,
+  googleNeedsSilentRefresh,
+  googleSilentRefreshFailed,
   isGoogleConnected,
   isGoogleSessionKnown,
   pickGooglePrompt,
+  trySilentGoogleRefresh,
 } = auth
 
 __googleAuthTest.resetMemory()
@@ -145,6 +149,62 @@ localMap.set('fabula.googleClientId', 'test-client.apps.googleusercontent.com')
   lastHint = undefined
   await connectGoogleDocs({ interactive: true })
   assert.equal(lastHint, 'writer@example.com')
+}
+
+{
+  __googleAuthTest.resetMemory()
+  __googleAuthTest.applyTokenForTest('fresh', Date.now() + 50 * 60_000, [DOCS_SCOPE])
+  assert.equal(googleNeedsSilentRefresh(), false)
+}
+
+{
+  __googleAuthTest.resetMemory()
+  __googleAuthTest.applyTokenForTest('soon', Date.now() + 2 * 60_000, [DOCS_SCOPE])
+  assert.equal(googleNeedsSilentRefresh(), true)
+  lastPrompt = undefined
+  const ok = await trySilentGoogleRefresh()
+  assert.equal(ok, true)
+  assert.equal(lastPrompt, '')
+  assert.equal(googleSilentRefreshFailed(), false)
+}
+
+{
+  __googleAuthTest.resetMemory()
+  localMap.set(__googleAuthTest.REMEMBER_KEY, JSON.stringify({
+    scopes: [DOCS_SCOPE],
+    loginHint: 'writer@example.com',
+    at: Date.now(),
+  }))
+  shouldFail = true
+  lastPrompt = undefined
+  const ok = await trySilentGoogleRefresh()
+  shouldFail = false
+  assert.equal(ok, false)
+  assert.equal(lastPrompt, '')
+  assert.equal(googleSilentRefreshFailed(), true)
+}
+
+{
+  __googleAuthTest.resetMemory()
+  __googleAuthTest.applyTokenForTest('keep-me', Date.now() + 2 * 60_000, [DOCS_SCOPE])
+  shouldFail = true
+  const ok = await trySilentGoogleRefresh()
+  shouldFail = false
+  assert.equal(ok, false)
+  assert.equal(getGoogleAccessToken(), 'keep-me')
+  assert.equal(googleSilentRefreshFailed(), true)
+}
+
+{
+  const noId = friendlyGoogleError(new Error('Google sign-in is not available on this copy of Fabula yet.'))
+  assert.match(noId.headline, /isn't available on this copy/)
+  assert.equal(noId.action, 'backup')
+  const popup = friendlyGoogleError(new Error('popup_failed_to_open'))
+  assert.match(popup.headline, /blocked the Google window/)
+  const reconnect = friendlyGoogleError(new Error('Silent re-auth failed.'))
+  assert.match(reconnect.headline, /Reconnect/)
+  const drive = friendlyGoogleError(new Error('missing permission'))
+  assert.match(drive.headline, /Drive did not allow/)
 }
 
 {
