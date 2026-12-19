@@ -47,7 +47,11 @@ import {
   estimateWordsPerPage, loadPagePrefs, pageMarginPx, pageOuterPx,
   savePagePrefs, type PagePrefs,
 } from './pageLayout'
-import SaveMenu from './SaveMenu'
+import SaveMenu, { saveChapterToDriveFile, type SaveMenuHandle } from './SaveMenu'
+import { saveShortcutKind } from './saveShortcut'
+import { friendlyGoogleError } from '../../gdocs/friendlyError'
+import { syncEngine } from '../../sync/engine'
+import { getStorageProviderId } from '../../sync/settings'
 import { useChapterCheck } from './useChapterCheck'
 import WorkSkinPanel from './WorkSkinPanel'
 import './manuscript.css'
@@ -746,6 +750,7 @@ function ChapterPane({
   const pageWrapRef = useRef<HTMLDivElement>(null)
   const publishedFitStop = useRef<(() => void) | null>(null)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const saveMenuRef = useRef<SaveMenuHandle>(null)
   const latestJson = useRef(chapter.content)
   const pendingUnsavedJson = useRef<string | null>(null)
   const ownWriteJson = useRef<string | null>(null)
@@ -1082,15 +1087,68 @@ function ChapterPane({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-        e.preventDefault()
-        if (saveTimer.current) clearTimeout(saveTimer.current)
-        void flushSave()
+      const kind = saveShortcutKind(e)
+      if (!kind) return
+      e.preventDefault()
+      if (saveTimer.current) clearTimeout(saveTimer.current)
+      if (kind === 'local') {
+        void flushSave().then(() => setToast('Saved'))
+        return
       }
+      void (async () => {
+        try {
+          await flushSave()
+          const provider = getStorageProviderId()
+          const remote = provider === 'gdrive' || provider === 's3' || provider === 'owner'
+          const folder = !!project.driveFolderId
+          if (!remote && !folder) {
+            setToast('Saved on this device — connect Google Drive to sync')
+            saveMenuRef.current?.open()
+            return
+          }
+          if (remote) {
+            await syncEngine.syncNow()
+            for (let i = 0; i < 80 && syncEngine.getStatus().kind === 'syncing'; i++) {
+              await new Promise((r) => setTimeout(r, 250))
+            }
+            const st = syncEngine.getStatus()
+            if (st.kind === 'needs-sign-in') {
+              setToast('Saved on this device — connect Google Drive to sync')
+              navigate('/settings')
+              return
+            }
+            if (st.kind === 'offline') {
+              setToast('You appear to be offline. Changes stay on this device.')
+              return
+            }
+            if (st.kind === 'error') {
+              setToast(friendlyGoogleError(new Error(st.message)).headline)
+              return
+            }
+          }
+          if (folder) {
+            const fresh = await db.chapters.get(chapterId)
+            if (!fresh) throw new Error('Chapter is missing.')
+            await saveChapterToDriveFile(project, {
+              ...fresh,
+              content: latestJson.current || fresh.content,
+            })
+          }
+          setToast('Saved and synced')
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err)
+          if (msg.includes('Pick a Drive folder')) {
+            setToast(msg)
+            saveMenuRef.current?.open()
+            return
+          }
+          setToast(friendlyGoogleError(err).headline)
+        }
+      })()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [flushSave])
+  }, [flushSave, project, chapterId, navigate])
 
   useEffect(() => () => {
     if (saveTimer.current) {
@@ -1502,7 +1560,7 @@ function ChapterPane({
           >
             Check
           </button>
-          <SaveMenu project={project} chapter={chapter} chapters={chapters} />
+          <SaveMenu ref={saveMenuRef} project={project} chapter={chapter} chapters={chapters} />
           <span className="ms-save">
             {saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'Saved' : ''}
             {toast ? ` · ${toast}` : ''}
@@ -1519,7 +1577,11 @@ function ChapterPane({
           >
             Check
           </button>
-          <SaveMenu project={project} chapter={chapter} chapters={chapters} />
+          <SaveMenu ref={saveMenuRef} project={project} chapter={chapter} chapters={chapters} />
+          <span className="ms-save">
+            {saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'Saved' : ''}
+            {toast ? ` · ${toast}` : ''}
+          </span>
         </div>
       )}
 

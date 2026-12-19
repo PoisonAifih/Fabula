@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { updateChapter } from '../../db/chapters'
 import { updateProject } from '../../db/db'
@@ -14,15 +14,36 @@ import {
   sanitizeFilename,
 } from '../../gdocs/txt'
 
-export default function SaveMenu({
-  project,
-  chapter,
-  chapters,
-}: {
+export type SaveMenuHandle = { open: () => void }
+
+export async function saveChapterToDriveFile(project: Project, chapter: Chapter) {
+  if (!getGoogleClientId()) {
+    throw new Error("Google sign-in isn't available on this copy of Fabula yet. You can still download a backup.")
+  }
+  if (isTauriShell()) throw new Error('Connect from the web version, or download .txt instead.')
+  await ensureDriveToken({ interactive: true })
+  if (!project.driveFolderId) throw new Error('Pick a Drive folder first.')
+  const file = await uploadTxtToDrive({
+    name: chapterTxtFilename(chapter),
+    text: chapterToPlainTxt(chapter),
+    folderId: project.driveFolderId,
+    existingFileId: chapter.driveFileId,
+  })
+  if (file.id !== chapter.driveFileId) {
+    await updateChapter(chapter.id, { driveFileId: file.id })
+  }
+  return file
+}
+
+const SaveMenu = forwardRef<SaveMenuHandle, {
   project: Project
   chapter: Chapter | null
   chapters: Chapter[]
-}) {
+}>(function SaveMenu({
+  project,
+  chapter,
+  chapters,
+}, ref) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [toast, setToast] = useState<{ text: string; href?: string } | null>(null)
@@ -30,6 +51,8 @@ export default function SaveMenu({
   const [folderDraft, setFolderDraft] = useState('')
   const [needFolder, setNeedFolder] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
+
+  useImperativeHandle(ref, () => ({ open: () => setOpen(true) }), [])
 
   useEffect(() => {
     if (!open) return
@@ -82,21 +105,11 @@ export default function SaveMenu({
     setErr(null)
     setToast(null)
     try {
-      if (!getGoogleClientId()) throw new Error("Google sign-in isn't available on this copy of Fabula yet. You can still download a backup.")
-      if (isTauriShell()) throw new Error('Connect from the web version, or download .txt instead.')
-      await ensureDriveToken({ interactive: true })
-      const folderId = await ensureFolder()
-      const name = chapterTxtFilename(chapter)
-      const text = chapterToPlainTxt(chapter)
-      const file = await uploadTxtToDrive({
-        name,
-        text,
-        folderId,
-        existingFileId: chapter.driveFileId,
-      })
-      if (file.id !== chapter.driveFileId) {
-        await updateChapter(chapter.id, { driveFileId: file.id })
+      if (!project.driveFolderId) {
+        await ensureFolder()
+        return
       }
+      const file = await saveChapterToDriveFile(project, chapter)
       setToast({ text: 'Saved to Drive — Open', href: file.webViewLink })
       setOpen(false)
     } catch (e) {
@@ -181,6 +194,7 @@ export default function SaveMenu({
           >
             {busy ? 'Saving…' : 'Save to Google Drive'}
           </button>
+          <p className="ed-hint" style={{ margin: '4px 6px' }}>Ctrl+Shift+S</p>
           <button
             type="button"
             role="menuitem"
@@ -239,4 +253,6 @@ export default function SaveMenu({
       )}
     </div>
   )
-}
+})
+
+export default SaveMenu
