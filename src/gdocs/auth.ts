@@ -207,6 +207,11 @@ export function hasGoogleScope(scope: string) {
   return !!rem?.scopes.includes(scope)
 }
 
+/** Live token actually carries this scope (ignores remembered-only grants). */
+export function hasLiveGoogleScope(scope: string) {
+  return !!getGoogleAccessToken() && grantedScopes.has(scope)
+}
+
 export function grantedGoogleScopes(): string[] {
   if (grantedScopes.size) return [...grantedScopes]
   return getGoogleRemembered()?.scopes ?? []
@@ -399,7 +404,7 @@ export async function connectGoogleDocs(opts?: { interactive?: boolean }): Promi
 
 export async function ensureGoogleToken(): Promise<string> {
   const existing = getGoogleAccessToken()
-  if (existing && hasGoogleScope(DOCS_SCOPE)) return existing
+  if (existing && hasLiveGoogleScope(DOCS_SCOPE)) return existing
   try {
     return await requestToken({ scopes: [DOCS_SCOPE], interactive: false })
   } catch {
@@ -411,7 +416,7 @@ export async function ensureGoogleToken(): Promise<string> {
 export async function ensureDriveToken(opts?: { interactive?: boolean }): Promise<string> {
   const interactive = opts?.interactive !== false
   const existing = getGoogleAccessToken()
-  if (existing && hasGoogleScope(DRIVE_FILE_SCOPE)) return existing
+  if (existing && hasLiveGoogleScope(DRIVE_FILE_SCOPE)) return existing
   const scopes = [DOCS_SCOPE, DRIVE_FILE_SCOPE]
   try {
     return await requestToken({ scopes, interactive: false })
@@ -425,7 +430,7 @@ export async function ensureDriveToken(opts?: { interactive?: boolean }): Promis
 export async function ensureAppDataToken(opts?: { interactive?: boolean }): Promise<string> {
   const interactive = opts?.interactive !== false
   const existing = getGoogleAccessToken()
-  if (existing && hasGoogleScope(DRIVE_APPDATA_SCOPE)) return existing
+  if (existing && hasLiveGoogleScope(DRIVE_APPDATA_SCOPE)) return existing
   const scopes = [DRIVE_APPDATA_SCOPE]
   try {
     return await requestToken({ scopes, interactive: false })

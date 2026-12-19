@@ -103,7 +103,7 @@ function roundTripThroughPretty(html: string): string {
   assert.ok(html.includes('align="right"'))
   assert.ok(html.includes('<ul>'))
   assert.ok(html.includes('class="note"'))
-  assert.ok(html.includes('<img src="https://cdn.example/x.png" alt="Cover">'))
+  assert.ok(html.includes('<img src="https://cdn.example/x.png" alt="Cover" referrerpolicy="no-referrer">'))
   assert.ok(!html.includes('javascript:'))
   assert.ok(html.includes('>bad<') || html.includes('bad'))
 
@@ -116,7 +116,7 @@ function roundTripThroughPretty(html: string): string {
   assert.ok(again.includes('class="letter"'))
   assert.ok(again.includes('align="right"'))
   assert.ok(again.includes('class="note"'))
-  assert.ok(again.includes('<img src="https://cdn.example/x.png" alt="Cover">'))
+  assert.ok(again.includes('<img src="https://cdn.example/x.png" alt="Cover" referrerpolicy="no-referrer">'))
   assert.ok(!again.includes('javascript:'))
 }
 

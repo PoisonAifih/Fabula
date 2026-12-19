@@ -89,6 +89,24 @@ export function parseManifest(raw: string | null): SyncManifest {
   }
 }
 
+/** Like parseManifest, but a present unreadable body is a failure, not empty. */
+export function parseManifestStrict(raw: string | null): SyncManifest {
+  if (raw == null) return emptyManifest()
+  try {
+    const j = JSON.parse(raw) as SyncManifest
+    if (!j || typeof j !== 'object' || !j.records) {
+      throw new Error('Drive manifest is unreadable')
+    }
+    return {
+      schemaVersion: j.schemaVersion ?? MANIFEST_SCHEMA,
+      records: j.records,
+    }
+  } catch (e) {
+    if (e instanceof Error && e.message === 'Drive manifest is unreadable') throw e
+    throw new Error('Drive manifest is unreadable')
+  }
+}
+
 export function isSyncTable(name: string): name is SyncTable {
   return (SYNC_TABLES as readonly string[]).includes(name)
 }

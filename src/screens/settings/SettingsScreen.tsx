@@ -7,6 +7,7 @@ import {
 } from '../../api/owner'
 import { apiEnabled } from '../../api/config'
 import { syncEngine } from '../../sync/engine'
+import { inspectGoogleDriveSync } from '../../sync/gdriveProvider'
 import {
   getLastBackupAt, getStorageProviderId, needsBackupWarning, setLastBackupAt,
   setStorageProviderId,
@@ -465,6 +466,7 @@ function StorageSyncSettings() {
   const [busy, setBusy] = useState(false)
   const [authTick, setAuthTick] = useState(0)
   const [backupWarn] = useState(() => needsBackupWarning())
+  const [driveCheck, setDriveCheck] = useState<string | null>(null)
   const lastBackup = getLastBackupAt()
 
   useEffect(() => subscribeGoogleAuth(() => setAuthTick((n) => n + 1)), [])
@@ -522,10 +524,14 @@ function StorageSyncSettings() {
       </div>
 
       <p className="hand settings-note">
-        {sync.kind === 'syncing' && 'Syncing…'}
-        {sync.kind === 'idle' && (sync.lastAt
-          ? `Last synced ${new Date(sync.lastAt).toLocaleString()}`
-          : 'All changes synced (or local only)')}
+        {sync.kind === 'syncing' && (sync.detail || 'Syncing…')}
+        {sync.kind === 'idle' && (
+          sync.detail
+            ? `${sync.detail}${sync.lastAt ? ` · Last synced ${new Date(sync.lastAt).toLocaleString()}` : ''}`
+            : (sync.lastAt
+              ? `Last synced ${new Date(sync.lastAt).toLocaleString()}`
+              : 'All changes synced (or local only)')
+        )}
         {sync.kind === 'offline' && 'Offline — changes saved locally'}
         {sync.kind === 'needs-sign-in' && 'Sign in to keep syncing'}
         {sync.kind === 'error' && `Sync error: ${sync.message}`}
@@ -584,6 +590,23 @@ function StorageSyncSettings() {
           )}
           {googleNeedsReconnect() && grantedGoogleScopes().includes(DRIVE_APPDATA_SCOPE) && (
             <p className="hand">Connected (reconnect needed)</p>
+          )}
+          <button
+            type="button"
+            className="btn"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true)
+              void inspectGoogleDriveSync()
+                .then((r) => setDriveCheck(r.text))
+                .catch((e) => setDriveCheck(e instanceof Error ? e.message : 'Check failed'))
+                .finally(() => setBusy(false))
+            }}
+          >
+            Check what's on Drive
+          </button>
+          {driveCheck && (
+            <pre className="settings-drive-check">{driveCheck}</pre>
           )}
         </div>
       )}

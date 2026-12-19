@@ -146,4 +146,130 @@ async function seedChapter(
   assert.equal(man.schemaVersion, 1)
 }
 
+// Fresh device B pulls A's library (projects before chapters)
+{
+  store.clear()
+  await dbA.chapters.clear()
+  await dbA.projects.clear()
+  await dbA.characters.clear()
+  await dbA.dirty.clear()
+  await dbA.sync_state.clear()
+
+  await seedChapter(dbA, 'c-new', 'Restored', '{"ok":true}', 50)
+  await dbA.characters.put({
+    id: 'ch1',
+    projectId: 'p1',
+    name: 'Ada',
+    aliases: [],
+    bio: '',
+    fields: {},
+    createdAt: 1,
+    updatedAt: 1,
+  })
+  await dbA.dirty.put({ id: 'characters:ch1', table: 'characters', rowId: 'ch1' })
+  await dbA.dirty.put({ id: 'projects:p1', table: 'projects', rowId: 'p1' })
+  await syncViaFiles({ provider: remote, database: dbA })
+
+  const dbFresh = createFabulaDb('fabula-sync-fresh-b')
+  assert.equal(await dbFresh.chapters.count(), 0)
+  assert.equal(await dbFresh.projects.count(), 0)
+  await syncViaFiles({ provider: remote, database: dbFresh })
+  const proj = await dbFresh.projects.get('p1')
+  const chap = await dbFresh.chapters.get('c-new')
+  const cast = await dbFresh.characters.get('ch1')
+  assert.ok(proj, 'project missing on fresh B')
+  assert.equal(chap?.title, 'Restored')
+  assert.equal(cast?.name, 'Ada')
+  await dbFresh.delete()
+}
+
+// Failed manifest read: B pushes nothing
+{
+  const beforeKeys = [...store.keys()].sort()
+  const beforeBodies = new Map([...store.entries()].map(([k, v]) => [k, v.body]))
+  const dbFail = createFabulaDb('fabula-sync-fail-read')
+  const throwing = {
+    ...remote,
+    async listManifest() {
+      throw new Error('Drive list failed (500)')
+    },
+    async putFile() {
+      throw new Error('put should not run')
+    },
+  }
+  let threw = false
+  try {
+    await syncViaFiles({ provider: throwing, database: dbFail })
+  } catch (e) {
+    threw = true
+    assert.match(String(e), /Drive list failed/)
+  }
+  assert.equal(threw, true)
+  assert.deepEqual([...store.keys()].sort(), beforeKeys)
+  for (const [k, body] of beforeBodies) {
+    assert.equal(store.get(k)?.body, body)
+  }
+  await dbFail.delete()
+}
+
+// Empty local never pushes over a non-empty remote
+{
+  const remoteBodies = new Map([...store.entries()].map(([k, v]) => [k, v.body]))
+  const blind = {
+    ...remote,
+    async listManifest() { return null },
+  }
+  const dbBlind = createFabulaDb('fabula-sync-blind-empty')
+  await syncViaFiles({ provider: blind, database: dbBlind })
+  assert.equal(await dbBlind.projects.count(), 0)
+  for (const [k, body] of remoteBodies) {
+    assert.equal(store.get(k)?.body, body, `remote changed for ${k}`)
+  }
+  await dbBlind.delete()
+
+  const emptyPuts: string[] = []
+  const store2 = new Map<string, { body: string; etag: string }>()
+  store2.set('manifest.json', {
+    body: JSON.stringify({
+      schemaVersion: 1,
+      records: {
+        'chapters:keep': {
+          id: 'keep', table: 'chapters', updatedAt: 1, hash: 'h', key: 'chapters/keep.json',
+        },
+        'projects:pkeep': {
+          id: 'pkeep', table: 'projects', updatedAt: 1, hash: 'h', key: 'groups/projects.json',
+        },
+      },
+    }),
+    etag: '1',
+  })
+  const remote2 = createMemoryProvider({ store: store2 })
+  const dbStayEmpty = createFabulaDb('fabula-sync-stay-empty')
+  const remoteMissingFiles = {
+    ...remote2,
+    async getFile() { return null },
+    async putFile(key: string, data: string | Uint8Array) {
+      emptyPuts.push(key)
+      return remote2.putFile(key, data)
+    },
+  }
+  let missingThrew = false
+  try {
+    await syncViaFiles({ provider: remoteMissingFiles, database: dbStayEmpty })
+  } catch {
+    missingThrew = true
+  }
+  assert.equal(missingThrew, true, 'missing remote files must throw')
+  assert.equal(emptyPuts.length, 0)
+
+  const emptyStore = new Map<string, { body: string; etag: string }>()
+  const emptyRemote = createMemoryProvider({ store: emptyStore })
+  const dbVacant = createFabulaDb('fabula-sync-vacant')
+  await syncViaFiles({ provider: emptyRemote, database: dbVacant })
+  assert.equal(emptyStore.size, 0, 'empty local must not push over empty remote')
+
+  await dbStayEmpty.delete()
+  await dbVacant.delete()
+}
+
 console.log('sync-provider-check: ok')

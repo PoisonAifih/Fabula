@@ -1,7 +1,7 @@
 import type { FabulaDB } from '../db/db'
 import {
   chapterFileKey, emptyManifest, groupFileKey, hashPayload, MANIFEST_KEY,
-  parseManifest, TABLE_GROUP, type ManifestEntry, type SyncManifest,
+  parseManifestStrict, TABLE_GROUP, type ManifestEntry, type SyncManifest,
   type TableGroup,
 } from './manifest'
 import type { SyncProvider } from './provider'
@@ -76,7 +76,7 @@ async function readGroupFile(provider: SyncProvider, key: string) {
   try {
     return JSON.parse(file.body) as Record<string, Row[]>
   } catch {
-    return null
+    throw new Error(`Remote file unreadable: ${key}`)
   }
 }
 
@@ -151,37 +151,61 @@ async function applyRemoteRow(
   }
 }
 
+const GROUP_PULL_ORDER: TableGroup[] = [
+  'projects', 'timeline', 'cast', 'world', 'boards', 'refs', 'alerts',
+]
+
+async function localLibraryEmpty(database: FabulaDB) {
+  const chapters = await database.chapters.count()
+  const projects = await database.projects.count()
+  return chapters === 0 && projects === 0
+}
+
+async function doneCounts(database: FabulaDB) {
+  const chapters = (await database.chapters.toArray()).filter((c) => !c.deletedAt).length
+  const characters = (await database.characters.toArray()).filter((c) => !c.deletedAt).length
+  const projects = (await database.projects.toArray()).filter((p) => !p.deletedAt).length
+  return { chapters, characters, projects }
+}
+
 /** Pull remote files then push local dirty; last-write-wins with conflict copies. */
 export async function syncViaFiles(opts: {
   provider: SyncProvider
   database: FabulaDB
   onApplying?: (v: boolean) => void
-}): Promise<void> {
+  onProgress?: (detail: string) => void
+}): Promise<{ detail?: string }> {
   const { provider, database } = opts
+  const drive = provider.id === 'gdrive'
   const ack = await loadAck(database)
-  const remoteMan = parseManifest(await provider.listManifest())
+  opts.onProgress?.(drive ? 'Reading Drive…' : 'Reading remote…')
+
+  const rawMan = await provider.listManifest()
+  const remoteAbsent = rawMan == null
+  const remoteMan = remoteAbsent ? emptyManifest() : parseManifestStrict(rawMan)
+  const remoteCount = Object.keys(remoteMan.records).length
+  const remoteChapters = Object.values(remoteMan.records).filter((e) => e.table === 'chapters').length
+
+  if (remoteCount > 0) {
+    opts.onProgress?.(
+      drive
+        ? `Found ${remoteChapters} chapters on Drive, restoring…`
+        : `Found ${remoteChapters} chapters, restoring…`,
+    )
+  }
 
   opts.onApplying?.(true)
   try {
-    // Pull chapters individually
-    for (const entry of Object.values(remoteMan.records)) {
-      if (entry.table !== 'chapters') continue
-      const file = await provider.getFile(entry.key)
-      if (!file) continue
-      const remote = JSON.parse(file.body) as Row
-      const local = await tableOf(database, 'chapters').get(entry.id) as Row | undefined
-      await applyRemoteRow(database, 'chapters', remote, ack, local)
-    }
-
-    // Pull group files once each
-    const groups = new Set<TableGroup>()
+    // groups first so project rows exist before chapters
+    const groupsNeeded = new Set<TableGroup>()
     for (const entry of Object.values(remoteMan.records)) {
       if (entry.table === 'chapters') continue
-      groups.add(TABLE_GROUP[entry.table])
+      groupsNeeded.add(TABLE_GROUP[entry.table])
     }
-    for (const group of groups) {
+    for (const group of GROUP_PULL_ORDER) {
+      if (!groupsNeeded.has(group)) continue
       const payload = await readGroupFile(provider, groupFileKey(group))
-      if (!payload) continue
+      if (!payload) throw new Error(`Remote file missing: ${groupFileKey(group)}`)
       for (const [tableName, rows] of Object.entries(payload)) {
         if (!SYNC_TABLES.includes(tableName as SyncTable)) continue
         const table = tableName as SyncTable
@@ -191,14 +215,40 @@ export async function syncViaFiles(opts: {
         }
       }
     }
+
+    const chapterEntries = Object.values(remoteMan.records).filter((e) => e.table === 'chapters')
+    let restored = 0
+    for (const entry of chapterEntries) {
+      const file = await provider.getFile(entry.key)
+      if (!file) {
+        throw new Error(`Remote file missing: ${entry.key}`)
+      }
+      const remote = JSON.parse(file.body) as Row
+      const local = await tableOf(database, 'chapters').get(entry.id) as Row | undefined
+      await applyRemoteRow(database, 'chapters', remote, ack, local)
+      restored += 1
+      opts.onProgress?.(
+        drive
+          ? `Found ${chapterEntries.length} chapters on Drive, restoring ${restored}/${chapterEntries.length}`
+          : `Restoring ${restored}/${chapterEntries.length}`,
+      )
+    }
   } finally {
     await new Promise<void>((r) => setTimeout(r, 0))
     opts.onApplying?.(false)
   }
 
-  // Push local state (v1: full chapters + groups when dirty or empty remote)
+  const emptyLocal = await localLibraryEmpty(database)
+  if (emptyLocal) {
+    await database.dirty.clear()
+    if (remoteAbsent) {
+      return { detail: drive ? "Nothing found on Drive for this account yet" : undefined }
+    }
+    return { detail: undefined }
+  }
+
   const dirty = await database.dirty.toArray()
-  const pushAll = dirty.length > 0 || Object.keys(remoteMan.records).length === 0
+  const pushAll = dirty.length > 0 || remoteCount === 0
 
   if (pushAll) {
     const chapters = await tableOf(database, 'chapters').toArray() as Row[]
@@ -237,6 +287,14 @@ export async function syncViaFiles(opts: {
   }
   await saveAck(database, nextAck)
   await database.dirty.clear()
+
+  const counts = await doneCounts(database)
+  if (remoteAbsent && counts.chapters === 0 && counts.projects > 0) {
+    return { detail: drive ? "Nothing found on Drive for this account yet" : undefined }
+  }
+  return {
+    detail: `Done: ${counts.chapters} chapters, ${counts.characters} characters…`,
+  }
 }
 
 export type { ManifestEntry, SyncManifest }

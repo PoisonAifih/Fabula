@@ -14,8 +14,8 @@ import {
 } from './tables'
 
 export type SyncStatus =
-  | { kind: 'idle'; lastAt?: number }
-  | { kind: 'syncing' }
+  | { kind: 'idle'; lastAt?: number; detail?: string }
+  | { kind: 'syncing'; detail?: string }
   | { kind: 'offline' }
   | { kind: 'needs-sign-in' }
   | { kind: 'error'; message: string }
@@ -276,19 +276,20 @@ export function createSyncEngine(opts: EngineOpts) {
     }
 
     running = true
-    setStatus({ kind: 'syncing' })
+    setStatus({ kind: 'syncing', detail: provider.id === 'gdrive' ? 'Reading Drive…' : 'Syncing…' })
     try {
-      await syncViaFiles({
+      const result = await syncViaFiles({
         provider,
         database,
         onApplying: (v) => { applyingPull = v },
+        onProgress: (detail) => setStatus({ kind: 'syncing', detail }),
       })
       backoffMs = 1000
-      setStatus({ kind: 'idle', lastAt: Date.now() })
+      setStatus({ kind: 'idle', lastAt: Date.now(), detail: result.detail })
     } catch (err) {
       const offline = typeof navigator !== 'undefined' && navigator.onLine === false
       const message = err instanceof Error ? err.message : 'sync failed'
-      const needsAuth = /401|sign-?in|auth|token/i.test(message)
+      const needsAuth = /401|sign-?in|auth|token|Silent re-auth/i.test(message)
       setStatus(
         offline ? { kind: 'offline' }
           : needsAuth ? { kind: 'needs-sign-in' }

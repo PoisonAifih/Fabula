@@ -47,3 +47,13 @@
   color: var(--gold);
   margin: 0;
 }
+.settings-drive-check {
+  margin: 0;
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  user-select: text;
+  background: color-mix(in srgb, var(--paper) 80%, transparent);
+  border-radius: 4px;
+}
