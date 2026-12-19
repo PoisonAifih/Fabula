@@ -13,6 +13,7 @@ export const SYNC_TABLES = [
   'boards',
   'references',
   'chapters',
+  'comments',
   'alerts',
 ] as const
 

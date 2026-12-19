@@ -2,6 +2,7 @@ import { chapterPlainText, countChapterWords } from '../db/chapters'
 import type { Chapter, Project } from '../db/schema'
 import { sanitizeFilename } from './select'
 import type { DocxOptions } from './types'
+import { stripCommentMarks } from '../manuscript/commentMark'
 
 type TipTapMark = { type: string; attrs?: { href?: string } }
 type TipTapNode = {
@@ -106,7 +107,7 @@ export async function buildDocxBlob(opts: {
 
   const tipTapBlocks = (raw: string): InstanceType<typeof Paragraph>[] => {
     let doc: TipTapNode
-    try { doc = JSON.parse(raw) as TipTapNode } catch {
+    try { doc = stripCommentMarks(JSON.parse(raw) as TipTapNode) } catch {
       return [new Paragraph({ spacing: { line, after: 120 }, children: [run('')] })]
     }
     const out: InstanceType<typeof Paragraph>[] = []

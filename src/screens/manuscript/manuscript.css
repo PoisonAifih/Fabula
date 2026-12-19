@@ -711,9 +711,85 @@
 .ed-hint { font-size: 0.78rem; color: var(--paper-muted); }
 .ed-progress { font-size: 0.75rem; color: var(--paper-muted); }
 
+.ms-comment {
+  background: color-mix(in srgb, var(--gold) 22%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--gold) 55%, transparent);
+}
+.ms-comment.resolved {
+  background: color-mix(in srgb, var(--paper-muted) 16%, transparent);
+  border-bottom-color: color-mix(in srgb, var(--paper-muted) 40%, transparent);
+}
+.ms-comment.flash { outline: 2px solid var(--gold); }
+.ms-side-handle {
+  position: absolute;
+  right: 0;
+  top: 42%;
+  z-index: 4;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  padding: 10px 4px;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+}
+.ms-main { position: relative; }
+.ms-side-panel {
+  overflow: auto;
+  border-left: 1px solid color-mix(in srgb, var(--paper-muted) 25%, transparent);
+  padding: 10px 12px 20px;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  color: var(--paper-ink);
+  background-color: var(--paper);
+  min-width: 0;
+}
+.ms-side-tabs { display: flex; gap: 6px; }
+.ms-side-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.ms-side-check { display: flex; gap: 6px; align-items: center; font-size: 0.78rem; color: var(--paper-muted); }
+.ms-comment-compose { display: grid; gap: 6px; }
+.ms-comment-compose textarea,
+.ms-comment-card textarea {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  background: color-mix(in srgb, var(--paper) 85%, transparent);
+  border: 1px solid color-mix(in srgb, var(--paper-muted) 35%, transparent);
+  box-sizing: border-box;
+  padding: 6px;
+}
+.ms-comment-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ms-comment-card {
+  border: 1px solid color-mix(in srgb, var(--paper-muted) 30%, transparent);
+  padding: 8px;
+  display: grid;
+  gap: 6px;
+}
+.ms-comment-card.on { border-color: var(--gold); }
+.ms-comment-card.resolved { opacity: 0.7; }
+.ms-comment-quote {
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--paper-muted);
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.ms-comment-card p { margin: 0; font-size: 0.88rem; }
+.ms-comment-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.ms-comment-bubble {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  justify-content: flex-end;
+}
+
 @media (max-width: 900px) {
   .ms-check-layout { grid-template-columns: 1fr; }
   .ms-check { border-left: none; border-top: 1px solid color-mix(in srgb, var(--paper-muted) 25%, transparent); max-height: 40vh; }
+  .ms-side-panel { max-height: 40vh; border-left: none; border-top: 1px solid color-mix(in srgb, var(--paper-muted) 25%, transparent); }
 }
 
 @media (max-width: 800px) {

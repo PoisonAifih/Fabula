@@ -233,6 +233,12 @@ export interface Chapter extends Scoped {
   review?: ChapterReview
 }
 
+export interface ChapterComment extends Scoped {
+  chapterId: ID
+  text: string
+  resolved: boolean
+}
+
 export interface ArchivistAlert extends Scoped {
   severity: 'info' | 'warning' | 'critical'
   title: string

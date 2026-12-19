@@ -48,7 +48,14 @@ import {
   savePagePrefs, type PagePrefs,
 } from './pageLayout'
 import SaveMenu, { saveChapterToDriveFile, type SaveMenuHandle } from './SaveMenu'
+import CommentsPanel from './CommentsPanel'
 import { saveShortcutKind } from './saveShortcut'
+import {
+  CommentMark, collectCommentIds, quoteForComment, stripCommentSlice,
+} from '../../manuscript/commentMark'
+import {
+  createComment, deleteComment, listChapterComments, updateComment,
+} from '../../db/comments'
 import { friendlyGoogleError } from '../../gdocs/friendlyError'
 import { syncEngine } from '../../sync/engine'
 import { getStorageProviderId } from '../../sync/settings'
@@ -66,6 +73,14 @@ function checkOpenKey(projectId: ID) {
 
 function loadCheckOpen(projectId: ID): boolean {
   try { return localStorage.getItem(checkOpenKey(projectId)) === '1' } catch { return false }
+}
+
+function commentsOpenKey(projectId: ID) {
+  return `fabula.msComments.${projectId}`
+}
+
+function loadCommentsOpen(projectId: ID): boolean {
+  try { return localStorage.getItem(commentsOpenKey(projectId)) === '1' } catch { return false }
 }
 
 function chapterStatus(ch: Chapter): string {
@@ -741,6 +756,14 @@ function ChapterPane({
   const [skinCss, setSkinCss] = useState(project.workSkinCss ?? '')
   const [skinName, setSkinName] = useState(project.workSkinName ?? '')
   const [checkOpen, setCheckOpen] = useState(() => loadCheckOpen(project.id))
+  const [commentsOpen, setCommentsOpen] = useState(() => loadCommentsOpen(project.id))
+  const [sideTab, setSideTab] = useState<'check' | 'comments'>(() => (
+    loadCheckOpen(project.id) ? 'check' : 'comments'
+  ))
+  const [commentDraft, setCommentDraft] = useState('')
+  const [activeCommentId, setActiveCommentId] = useState<string | null>(null)
+  const [hideResolved, setHideResolved] = useState(false)
+  const [hasSelection, setHasSelection] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const [pagePrefs, setPagePrefs] = useState<PagePrefs>(() => loadPagePrefs())
   const [zoom, setZoomState] = useState(() => loadZoom())
@@ -791,6 +814,17 @@ function ChapterPane({
     setCheckOpen(on)
     try { localStorage.setItem(checkOpenKey(project.id), on ? '1' : '0') } catch { /* */ }
   }
+
+  const setCommentsPanel = (on: boolean) => {
+    setCommentsOpen(on)
+    try { localStorage.setItem(commentsOpenKey(project.id), on ? '1' : '0') } catch { /* */ }
+  }
+
+  const comments = useLiveQuery(
+    () => listChapterComments(chapter.id),
+    [chapter.id],
+    [],
+  )
 
   const updatePagePrefs = (patch: Partial<PagePrefs>) => {
     setPagePrefs((prev) => {
@@ -867,6 +901,8 @@ function ChapterPane({
   }, [characters, places, project.id])
   const hrefForMentionRef = useRef(hrefForMention)
   hrefForMentionRef.current = hrefForMention
+  const commentClickRef = useRef<(id: string) => void>(() => {})
+  const commentRangeRef = useRef<{ from: number; to: number } | null>(null)
 
   const flushSave = useCallback(async (content?: string) => {
     const json = content ?? latestJson.current
@@ -966,6 +1002,7 @@ function ChapterPane({
       ClassedHeading.configure({ levels: [2, 3] }),
       ClassedBlockquote,
       ClassSpan,
+      CommentMark,
       StyledDiv,
       Image.configure({ allowBase64: false }),
       TextAlign.configure({ types: ['heading', 'paragraph', 'blockquote'] }),
@@ -1001,6 +1038,12 @@ function ChapterPane({
       },
       handleClick: (_view, _pos, event) => {
         const t = event.target as HTMLElement | null
+        const commentEl = t?.closest?.('[data-comment-id]') as HTMLElement | null
+        const commentId = commentEl?.getAttribute('data-comment-id')
+        if (commentId) {
+          commentClickRef.current(commentId)
+          return true
+        }
         const mentionEl = t?.closest?.('.mention') as HTMLElement | null
         if (!mentionEl) return false
         const id = mentionEl.getAttribute('data-id')
@@ -1012,6 +1055,13 @@ function ChapterPane({
         }
         return false
       },
+      transformCopied: (slice) => stripCommentSlice(slice),
+    },
+    onSelectionUpdate: ({ editor: ed }) => {
+      if (ed.isDestroyed) return
+      const { from, to } = ed.state.selection
+      setHasSelection(from !== to)
+      if (from !== to) commentRangeRef.current = { from, to }
     },
     onCreate: ({ editor: ed }) => {
       applySpellcheckAttr(ed)
@@ -1021,6 +1071,105 @@ function ChapterPane({
       scheduleSave(JSON.stringify(ed.getJSON()))
     },
   }, [chapterId, scheduleSave, suggestionRender, navigate])
+
+  const panelOpen = checkOpen || commentsOpen
+  const chapterJson = latestJson.current || chapter.content
+  const liveCommentIds = collectCommentIds(chapterJson)
+  const commentQuotes: Record<string, string> = {}
+  const orphanedComments = new Set<string>()
+  for (const c of comments) {
+    const quote = quoteForComment(chapterJson, c.id)
+    if (quote) commentQuotes[c.id] = quote
+    else if (!liveCommentIds.has(c.id)) orphanedComments.add(c.id)
+  }
+
+  const openCommentsTab = () => {
+    setSideTab('comments')
+    setCommentsPanel(true)
+  }
+
+  const beginComment = () => {
+    if (!editorIsLive(editor) || showGdoc || viewMode !== 'write') return
+    const { from, to } = editor.state.selection
+    if (from !== to) commentRangeRef.current = { from, to }
+    const range = commentRangeRef.current
+    if (!range || range.from === range.to) return
+    openCommentsTab()
+  }
+
+  const addComment = async () => {
+    if (!editorIsLive(editor) || !commentDraft.trim()) return
+    const range = commentRangeRef.current
+    if (!range || range.from === range.to) return
+    const { from, to } = range
+    const row = await createComment({
+      projectId: project.id,
+      chapterId: chapter.id,
+      text: commentDraft,
+    })
+    withLiveEditor(editor, (ed) => {
+      ed.chain().focus().setTextSelection({ from, to }).setMark('comment', {
+        commentId: row.id,
+        resolved: false,
+      }).run()
+    })
+    setCommentDraft('')
+    setActiveCommentId(row.id)
+    openCommentsTab()
+  }
+
+  const focusComment = (id: string) => {
+    setActiveCommentId(id)
+    openCommentsTab()
+    withLiveEditor(editor, (ed) => {
+      let from: number | null = null
+      let to: number | null = null
+      ed.state.doc.descendants((node, pos) => {
+        if (!node.isText) return
+        const mark = node.marks.find((m) => m.type.name === 'comment' && m.attrs.commentId === id)
+        if (!mark) return
+        if (from == null) from = pos
+        to = pos + node.nodeSize
+      })
+      if (from == null || to == null) return
+      ed.chain().focus().setTextSelection({ from, to }).run()
+      const el = ed.view.dom.querySelector(`[data-comment-id="${id}"]`)
+      el?.scrollIntoView({ block: 'center' })
+      el?.classList.add('flash')
+      window.setTimeout(() => el?.classList.remove('flash'), 1200)
+    })
+  }
+  commentClickRef.current = focusComment
+
+  const setCommentResolved = async (id: string, resolved: boolean) => {
+    await updateComment(id, { resolved })
+    withLiveEditor(editor, (ed) => {
+      const { tr } = ed.state
+      ed.state.doc.descendants((node, pos) => {
+        if (!node.isText) return
+        const mark = node.marks.find((m) => m.type.name === 'comment' && m.attrs.commentId === id)
+        if (!mark) return
+        tr.removeMark(pos, pos + node.nodeSize, mark.type)
+        tr.addMark(pos, pos + node.nodeSize, mark.type.create({ ...mark.attrs, resolved }))
+      })
+      if (tr.docChanged) ed.view.dispatch(tr)
+    })
+  }
+
+  const removeComment = async (id: string) => {
+    await deleteComment(id)
+    withLiveEditor(editor, (ed) => {
+      const { tr } = ed.state
+      ed.state.doc.descendants((node, pos) => {
+        if (!node.isText) return
+        const mark = node.marks.find((m) => m.type.name === 'comment' && m.attrs.commentId === id)
+        if (!mark) return
+        tr.removeMark(pos, pos + node.nodeSize, mark.type)
+      })
+      if (tr.docChanged) ed.view.dispatch(tr)
+    })
+    if (activeCommentId === id) setActiveCommentId(null)
+  }
 
   useEffect(() => {
     if (!editor) return
@@ -1084,6 +1233,17 @@ function ChapterPane({
       }
     } catch { /* view unavailable */ }
   }, [editor, nameById])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.altKey && e.key.toLowerCase() === 'm') {
+        e.preventDefault()
+        beginComment()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [editor, showGdoc, viewMode])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1556,9 +1716,23 @@ function ChapterPane({
           <button
             type="button"
             className={`btn ${checkOpen ? 'on' : ''}`}
-            onClick={() => setCheck(!checkOpen)}
+            onClick={() => {
+              if (panelOpen && sideTab === 'check') setCheck(false)
+              else {
+                setSideTab('check')
+                setCheck(true)
+              }
+            }}
           >
             Check
+          </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={!hasSelection}
+            onClick={() => beginComment()}
+          >
+            Comment
           </button>
           <SaveMenu ref={saveMenuRef} project={project} chapter={chapter} chapters={chapters} />
           <span className="ms-save">
@@ -1585,7 +1759,7 @@ function ChapterPane({
         </div>
       )}
 
-      <div className={checkOpen ? 'ms-check-layout' : 'ms-check-layout-off'}>
+      <div className={panelOpen ? 'ms-check-layout' : 'ms-check-layout-off'}>
       <div className="ms-page-wrap" ref={pageWrapRef} style={{ ['--ms-zoom' as string]: String(zoom / 100) }}>
         {showGdoc && viewMode === 'write' ? (
           <div className="ms-gdoc">
@@ -1687,7 +1861,18 @@ function ChapterPane({
           />
         )}
       </div>
-      {checkOpen && (
+      {!panelOpen && (
+        <button type="button" className="btn ms-side-handle" onClick={() => openCommentsTab()}>
+          Comments
+        </button>
+      )}
+      {panelOpen && sideTab === 'check' && checkOpen && (
+        <div className="ms-side-stack">
+          <div className="ms-side-tabs">
+            <button type="button" className="btn on" onClick={() => { setSideTab('check'); setCheck(true) }}>Check</button>
+            <button type="button" className="btn" onClick={() => openCommentsTab()}>Comments</button>
+            <button type="button" className="btn" onClick={() => { setCheck(false); setCommentsPanel(false) }}>Close</button>
+          </div>
         <CheckPanel
           visibleIssues={check.visibleIssues}
           visibleFixed={check.visibleFixed}
@@ -1740,6 +1925,31 @@ function ChapterPane({
           onCheck={() => void check.runGrammar()}
           onCancel={check.cancel}
         />
+        </div>
+      )}
+      {panelOpen && (sideTab === 'comments' || !checkOpen) && (
+        <div className="ms-side-stack">
+          <div className="ms-side-tabs">
+            <button type="button" className={`btn ${sideTab === 'check' ? 'on' : ''}`} onClick={() => { setSideTab('check'); setCheck(true) }}>Check</button>
+            <button type="button" className={`btn ${sideTab === 'comments' ? 'on' : ''}`} onClick={() => openCommentsTab()}>Comments</button>
+            <button type="button" className="btn" onClick={() => { setCheck(false); setCommentsPanel(false) }}>Close</button>
+          </div>
+          <CommentsPanel
+            comments={comments}
+            quotes={commentQuotes}
+            orphaned={orphanedComments}
+            activeId={activeCommentId}
+            hideResolved={hideResolved}
+            draft={commentDraft}
+            onHideResolved={setHideResolved}
+            onDraft={setCommentDraft}
+            onAdd={() => void addComment()}
+            onSelect={focusComment}
+            onSave={(id, text) => void updateComment(id, { text })}
+            onResolve={(id, resolved) => void setCommentResolved(id, resolved)}
+            onDelete={(id) => void removeComment(id)}
+          />
+        </div>
       )}
       </div>
 

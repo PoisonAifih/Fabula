@@ -1,4 +1,5 @@
 import type { ID } from '../db/schema'
+import { stripCommentMarks } from './commentMark'
 
 type TipNode = {
   type?: string
@@ -143,7 +144,7 @@ function walk(nodes: TipNode[] | undefined, nameById: Map<ID, string>, parts: st
 /** TipTap JSON → HTML, preserving class attrs on blocks and classSpan marks. */
 export function tipTapToHtml(raw: string, nameById: Map<ID, string> = new Map()): string {
   try {
-    const doc = JSON.parse(raw) as TipNode
+    const doc = stripCommentMarks(JSON.parse(raw) as TipNode)
     const parts: string[] = []
     walk(doc.content, nameById, parts)
     return parts.join('\n')

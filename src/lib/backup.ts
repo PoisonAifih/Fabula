@@ -1,12 +1,12 @@
 import { db, newId } from '../db/db'
 import type {
-  ArchivistAlert, Board, Chapter, Character, Entity, FamilyTree,
+  ArchivistAlert, Board, Chapter, ChapterComment, Character, Entity, FamilyTree,
   ID, Project, Reference, Relation, StoryEvent, Timeline, Timetable,
 } from '../db/schema'
 
 export const BACKUP_TABLES = [
   'timelines', 'events', 'characters', 'relations', 'trees', 'timetables',
-  'entities', 'boards', 'references', 'chapters', 'alerts',
+  'entities', 'boards', 'references', 'chapters', 'comments', 'alerts',
 ] as const
 
 export type BackupTable = (typeof BACKUP_TABLES)[number]
@@ -51,7 +51,7 @@ async function scopedLive<T extends { projectId: ID; deletedAt?: number }>(
 async function collectTables(projectId?: ID) {
   const [
     timelines, events, characters, relations, trees, timetables,
-    entities, boards, references, chapters, alerts,
+    entities, boards, references, chapters, comments, alerts,
   ] = await Promise.all([
     scopedLive(db.timelines, projectId),
     scopedLive(db.events, projectId),
@@ -63,11 +63,12 @@ async function collectTables(projectId?: ID) {
     scopedLive(db.boards, projectId),
     scopedLive(db.references, projectId),
     scopedLive(db.chapters, projectId),
+    scopedLive(db.comments, projectId),
     scopedLive(db.alerts, projectId),
   ])
   return {
     timelines, events, characters, relations, trees, timetables,
-    entities, boards, references, chapters, alerts,
+    entities, boards, references, chapters, comments, alerts,
   } satisfies Record<BackupTable, unknown[]>
 }
 
@@ -194,6 +195,13 @@ function validateTables(tables: unknown) {
         reqNumber(row, 'order', `chapters[${i}]`)
         reqString(row, 'content', `chapters[${i}]`)
       }
+      if (name === 'comments') {
+        reqString(row, 'chapterId', `comments[${i}]`)
+        reqString(row, 'text', `comments[${i}]`)
+        if (typeof row.resolved !== 'boolean') {
+          throw new BackupError(`Invalid comments[${i}].resolved.`)
+        }
+      }
       if (name === 'alerts') {
         if (!Array.isArray(row.sourceIds)) throw new BackupError(`Invalid alerts[${i}].sourceIds.`)
       }
@@ -251,9 +259,19 @@ function remapMentions(content: string, map: Map<ID, ID>): string {
     const doc = JSON.parse(content) as unknown
     const walk = (node: unknown) => {
       if (!node || typeof node !== 'object') return
-      const n = node as { type?: string; attrs?: { id?: string }; content?: unknown[] }
+      const n = node as {
+        type?: string
+        attrs?: { id?: string }
+        marks?: { type?: string; attrs?: { commentId?: string } }[]
+        content?: unknown[]
+      }
       if (n.type === 'mention' && n.attrs?.id) {
         n.attrs.id = mapId(map, n.attrs.id)
+      }
+      for (const m of n.marks ?? []) {
+        if (m.type === 'comment' && m.attrs?.commentId) {
+          m.attrs.commentId = mapId(map, m.attrs.commentId)
+        }
       }
       if (Array.isArray(n.content)) for (const c of n.content) walk(c)
     }
@@ -318,6 +336,9 @@ function remapRow(table: BackupTable, row: Record<string, unknown>, map: Map<ID,
     if (typeof row.eventId === 'string') next.eventId = mapId(map, row.eventId)
     next.content = remapMentions(row.content as string, map)
   }
+  if (table === 'comments') {
+    next.chapterId = mapId(map, row.chapterId as ID)
+  }
   if (table === 'alerts') {
     next.sourceIds = mapIds(map, (row.sourceIds as ID[]) ?? [])
   }
@@ -332,7 +353,7 @@ function projectsFromBackup(data: BackupFile): Project[] {
 function txTables() {
   return [
     db.projects, db.timelines, db.events, db.characters, db.relations, db.trees,
-    db.timetables, db.entities, db.boards, db.references, db.chapters, db.alerts,
+    db.timetables, db.entities, db.boards, db.references, db.chapters, db.comments, db.alerts,
   ]
 }
 
@@ -385,6 +406,7 @@ export async function importBackup(json: BackupFile | string, mode: ImportMode) 
           for (const id of (row.linkedIds as ID[]) ?? []) mapId(map, id)
         }
         if (name === 'chapters' && typeof row.eventId === 'string') mapId(map, row.eventId)
+        if (name === 'comments' && typeof row.chapterId === 'string') mapId(map, row.chapterId)
         if (name === 'alerts') {
           for (const id of (row.sourceIds as ID[]) ?? []) mapId(map, id)
         }
@@ -395,8 +417,16 @@ export async function importBackup(json: BackupFile | string, mode: ImportMode) 
         const doc = JSON.parse(row.content) as unknown
         const walk = (node: unknown) => {
           if (!node || typeof node !== 'object') return
-          const n = node as { type?: string; attrs?: { id?: string }; content?: unknown[] }
+          const n = node as {
+            type?: string
+            attrs?: { id?: string }
+            marks?: { type?: string; attrs?: { commentId?: string } }[]
+            content?: unknown[]
+          }
           if (n.type === 'mention' && n.attrs?.id) mapId(map, n.attrs.id)
+          for (const m of n.marks ?? []) {
+            if (m.type === 'comment' && m.attrs?.commentId) mapId(map, m.attrs.commentId)
+          }
           if (Array.isArray(n.content)) for (const c of n.content) walk(c)
         }
         walk(doc)
@@ -424,6 +454,7 @@ export async function importBackup(json: BackupFile | string, mode: ImportMode) 
       await db.boards.bulkPut(asRows<Board>(remapped.boards))
       await db.references.bulkPut(asRows<Reference>(remapped.references))
       await db.chapters.bulkPut(asRows<Chapter>(remapped.chapters))
+      await db.comments.bulkPut(asRows<ChapterComment>(remapped.comments))
       await db.alerts.bulkPut(asRows<ArchivistAlert>(remapped.alerts))
     })
     return { projects: remappedProjects.length, rows, idMap: map }
@@ -445,6 +476,7 @@ export async function importBackup(json: BackupFile | string, mode: ImportMode) 
       ['boards', db.boards as never],
       ['references', db.references as never],
       ['chapters', db.chapters as never],
+      ['comments', db.comments as never],
       ['alerts', db.alerts as never],
     ]
     for (const [name, table] of writers) {

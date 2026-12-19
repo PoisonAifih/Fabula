@@ -152,7 +152,7 @@ async function applyRemoteRow(
 }
 
 const GROUP_PULL_ORDER: TableGroup[] = [
-  'projects', 'timeline', 'cast', 'world', 'boards', 'refs', 'alerts',
+  'projects', 'timeline', 'cast', 'world', 'boards', 'refs', 'notes', 'alerts',
 ]
 
 async function localLibraryEmpty(database: FabulaDB) {
@@ -270,6 +270,7 @@ export async function syncViaFiles(opts: {
       world: ['entities', 'timetables'],
       boards: ['boards'],
       refs: ['references'],
+      notes: ['comments'],
       alerts: ['alerts'],
     }
     for (const [group, tables] of Object.entries(byGroup) as [TableGroup, SyncTable[]][]) {

@@ -27,11 +27,13 @@ export type TableGroup =
   | 'world'
   | 'boards'
   | 'refs'
+  | 'notes'
   | 'alerts'
 
 export const TABLE_GROUP: Record<SyncTable, TableGroup> = {
   projects: 'projects',
   chapters: 'chapters',
+  comments: 'notes',
   timelines: 'timeline',
   events: 'timeline',
   characters: 'cast',
