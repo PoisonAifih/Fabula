@@ -768,7 +768,7 @@ function ChapterPane({
   const [pagePrefs, setPagePrefs] = useState<PagePrefs>(() => loadPagePrefs())
   const [zoom, setZoomState] = useState(() => loadZoom())
   const [zoomMenuOpen, setZoomMenuOpen] = useState(false)
-  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.innerWidth < 700)
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.innerWidth < 800)
   const [htmlDraft, setHtmlDraft] = useState<string | null>(null)
   const pageWrapRef = useRef<HTMLDivElement>(null)
   const publishedFitStop = useRef<(() => void) | null>(null)
@@ -844,7 +844,7 @@ function ChapterPane({
   }, [])
 
   useEffect(() => {
-    const onResize = () => setNarrow(window.innerWidth < 700)
+    const onResize = () => setNarrow(window.innerWidth < 800)
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [])
@@ -892,6 +892,23 @@ function ChapterPane({
       ['--ms-zoom' as string]: String(zoom / 100),
     } as CSSProperties
   }, [pagePrefs, zoom])
+  const [breaks, setBreaks] = useState<number[]>([])
+  useEffect(() => {
+    const sheet = pageWrapRef.current?.querySelector<HTMLElement>('.ms-page-sheet')
+    if (!pageMode || !sheet) return
+    const step = pageOuterPx(pagePrefs).height
+    const observer = new ResizeObserver(() => {
+      const count = Math.max(0, Math.floor((sheet.clientHeight - 10) / step))
+      setBreaks(Array.from({ length: count }, (_, i) => (i + 1) * step))
+    })
+    observer.observe(sheet)
+    return () => observer.disconnect()
+  }, [pageMode, pagePrefs, viewMode, chapterId, preferLocal])
+  const pageBreaks = pageMode && breaks.map((top, i) => (
+    <div key={top} className="ms-break" aria-hidden="true" style={{ top }}>
+      <span>Page {i + 2}</span>
+    </div>
+  ))
   const wordsPerPage = estimateWordsPerPage(pagePrefs, zoom / 100)
 
   const hrefForMention = useCallback((id: ID) => {
@@ -1806,6 +1823,7 @@ function ChapterPane({
               </p>
             )}
             <EditorContent editor={editor} />
+            {pageBreaks}
           </div>
         ) : viewMode === 'html' ? (
           <div
@@ -1827,12 +1845,14 @@ function ChapterPane({
               onChange={(e) => applyHtmlDraft(e.target.value)}
               aria-label="Chapter HTML"
             />
+            {pageBreaks}
           </div>
         ) : viewMode === 'published' ? (
           <div
             className={`ms-panel ms-published ${pageMode ? 'ms-page-sheet' : 'ms-pageless'}`}
             style={pageCss}
           >
+            {pageBreaks}
             <p className="ms-html-hint">Work skin CSS can override this zoom.</p>
             {published.removed.length > 0 && (
               <ul className="ms-skin-removed">

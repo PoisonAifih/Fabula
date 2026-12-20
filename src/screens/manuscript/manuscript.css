@@ -99,6 +99,7 @@
 }
 
 .ms-main {
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
   display: grid;
@@ -252,6 +253,8 @@
 }
 .ms-meta .field { margin: 0; min-width: 160px; }
 .ms-toolbar {
+  min-width: 0;
+  overflow-x: auto;
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
@@ -313,6 +316,8 @@
   align-content: stretch;
 }
 .ms-page-wrap:has(.ms-page-sheet) {
+  display: block;
+  scroll-padding-block: 24px;
   padding-top: 32px;
   background-color: color-mix(in srgb, var(--desk-2) 55%, var(--paper-2));
   background-image: none;
@@ -425,24 +430,35 @@
 .ms-page-sheet {
   width: var(--ms-page-w, min(1100px, 100%)) !important;
   max-width: 100%;
+  overflow-wrap: anywhere;
   min-height: var(--ms-page-h, 55vh);
   padding: var(--ms-page-m, 16px) !important;
   box-sizing: border-box;
   position: relative;
   background-color: var(--paper) !important;
-  background-image:
-    repeating-linear-gradient(
-      to bottom,
-      transparent 0,
-      transparent calc(var(--ms-page-h) - 1px),
-      color-mix(in srgb, var(--paper-muted) 40%, transparent) calc(var(--ms-page-h) - 1px),
-      color-mix(in srgb, var(--paper-muted) 40%, transparent) var(--ms-page-h)
-    ) !important;
-  background-attachment: local;
-  background-repeat: repeat-y;
+  background-image: none !important;
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--paper-muted) 35%, transparent),
     0 10px 28px rgba(0, 0, 0, 0.18);
+}
+.ms-page-sheet .ms-html-pre {
+  field-sizing: content;
+  height: auto;
+  min-width: 0;
+}
+.ms-break {
+  position: absolute;
+  inset-inline: 0;
+  pointer-events: none;
+  border-top: 1px dashed color-mix(in srgb, var(--paper-ink) 35%, transparent);
+}
+.ms-break span {
+  position: absolute;
+  right: 2px;
+  background: var(--paper);
+  color: var(--paper-ink);
+  font: 10px/1.4 sans-serif;
+  transform: translateY(-50%);
 }
 .ms-editor {
   outline: none;
