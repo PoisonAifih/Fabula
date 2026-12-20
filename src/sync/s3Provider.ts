@@ -18,6 +18,7 @@ function objectKey(prefix: string, key: string) {
 }
 
 export function createS3Provider(getCreds: () => S3Credentials = getS3Credentials): SyncProvider {
+  let manifest: { url: string; etag: string; body: string } | undefined
   const provider: SyncProvider = {
     id: 's3',
     label: 'My own bucket',
@@ -42,10 +43,16 @@ export function createS3Provider(getCreds: () => S3Credentials = getS3Credential
         accessKeyId: c.accessKeyId,
         secretAccessKey: c.secretAccessKey,
       })
+      const cached = key === MANIFEST_KEY && manifest?.url === url ? manifest : undefined
+      if (cached) headers['if-none-match'] = cached.etag
       const res = await fetch(url, { method: 'GET', headers })
+      if (cached && res.status === 304) return cached
       if (res.status === 404) return null
       if (!res.ok) throw new Error(`S3 get failed (${res.status})`)
-      return { body: await res.text(), etag: res.headers.get('etag') ?? undefined }
+      const body = await res.text()
+      const etag = res.headers.get('etag') ?? undefined
+      if (key === MANIFEST_KEY && etag) manifest = { url, body, etag }
+      return { body, etag }
     },
     async putFile(key: string, data: string | Uint8Array, opts?: PutFileOpts) {
       const c = getCreds()

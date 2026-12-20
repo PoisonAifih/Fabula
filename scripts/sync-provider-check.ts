@@ -272,4 +272,67 @@ async function seedChapter(
   await dbVacant.delete()
 }
 
+// Count provider operations separately from transport retries.
+{
+  const source = createFabulaDb('count-source')
+  const fresh = createFabulaDb('count-fresh')
+  const base = createMemoryProvider()
+  const calls: string[] = []
+  let active = 0
+  let peak = 0
+  async function track<T>(key: string, fn: () => Promise<T>) {
+    calls.push(key)
+    peak = Math.max(peak, ++active)
+    try {
+      await new Promise(resolve => setTimeout(resolve, 2))
+      return await fn()
+    } finally { active-- }
+  }
+  const provider = {
+    ...base,
+    listManifest: () => track('list', () => base.listManifest()),
+    getFile: (key: string) => track('get ' + key, () => base.getFile(key)),
+    putFile: (key: string, data: string | Uint8Array) => track('put ' + key, () => base.putFile(key, data)),
+  }
+  async function run(database: typeof source) {
+    calls.length = peak = 0
+    await syncViaFiles({ provider, database })
+    console.log('requests', calls.length, 'peak', peak)
+  }
+  for (let i = 0; i < 30; i++) await seedChapter(source, String(i), 'Chapter', 'old', 1)
+  await run(source)
+  assert.equal(peak, 4)
+  await run(source)
+  assert.deepEqual(calls, ['list'])
+  await seedChapter(source, '1', 'Chapter', 'edited', 2)
+  await run(source)
+  assert.deepEqual(calls, ['list', 'put chapters/1.json', 'put manifest.json'])
+  await run(fresh)
+  assert.equal(calls.length, 32)
+  assert.equal(peak, 4)
+  assert.equal(calls[1], 'get groups/projects.json')
+  for (let i = 0; i < 6; i++) {
+    await seedChapter(source, String(i), 'Chapter', 'laptop', 3)
+    await seedChapter(fresh, String(i), 'Chapter', 'phone', 4)
+  }
+  await run(source)
+  await run(fresh)
+  await run(source)
+  for (const db of [source, fresh]) {
+    const rows = await db.chapters.toArray()
+    assert.equal(rows.filter(row => row.content === 'laptop').length, 6)
+    assert.equal(rows.filter(row => row.content === 'phone').length, 6)
+    assert.equal(rows.length, 36)
+  }
+  await source.projects.update('p1', { title: 'Updated', updatedAt: 5 })
+  await source.dirty.put({ id: 'projects:p1', table: 'projects', rowId: 'p1' })
+  await run(source)
+  assert.deepEqual(calls, ['list', 'put groups/projects.json', 'put manifest.json'])
+  await run(fresh)
+  assert.deepEqual(calls, ['list', 'get groups/projects.json'])
+  assert.equal((await fresh.projects.get('p1'))?.title, 'Updated')
+  await source.delete()
+  await fresh.delete()
+}
+
 console.log('sync-provider-check: ok')

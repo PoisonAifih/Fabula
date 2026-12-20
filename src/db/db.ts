@@ -5,7 +5,7 @@ import type {
 } from './schema'
 
 export type SyncStateRow = { key: string; rev: number; payload?: string }
-export type DirtyRow = { id: string; table: string; rowId: string }
+export type DirtyRow = { revision?: string; id: string; table: string; rowId: string }
 
 export type FabulaDB = Dexie & {
   projects: EntityTable<Project, 'id'>

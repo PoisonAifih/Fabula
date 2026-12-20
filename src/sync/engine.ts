@@ -2,7 +2,7 @@ import type { FabulaDB } from '../db/db'
 import { db as defaultDb } from '../db/db'
 import { apiBaseUrl } from '../api/config'
 import { apiFetch, readOwnerToken } from '../api/auth'
-import { syncViaFiles } from './fileSync'
+import { syncViaFiles, remoteWrites } from './fileSync'
 import { createGoogleDriveProvider } from './gdriveProvider'
 import { createLocalProvider } from './localProvider'
 import { createOwnerProvider } from './ownerProvider'
@@ -56,6 +56,7 @@ export function createSyncEngine(opts: EngineOpts) {
   let applyingPull = false
   let hooksInstalled = false
   let running = false
+  let pending = false
   let timer: ReturnType<typeof setTimeout> | null = null
   let debounce: ReturnType<typeof setTimeout> | null = null
   let backoffMs = 1000
@@ -86,7 +87,7 @@ export function createSyncEngine(opts: EngineOpts) {
   async function markDirty(table: string, rowId: string) {
     if (applyingPull) return
     if (!SYNC_TABLES.includes(table as SyncTable)) return
-    await database.dirty.put({ id: `${table}:${rowId}`, table, rowId })
+    await database.dirty.put({ id: `${table}:${rowId}`, table, rowId, revision: crypto.randomUUID() })
     scheduleDebounced()
   }
 
@@ -95,11 +96,13 @@ export function createSyncEngine(opts: EngineOpts) {
     hooksInstalled = true
     for (const name of SYNC_TABLES) {
       const table = tableOf(database, name)
-      table.hook('creating', function (_key, obj) {
+      table.hook('creating', function (_key, obj, tx) {
+        if (remoteWrites.has(tx)) return
         const id = String((obj as { id?: string }).id ?? _key)
         this.onsuccess = () => { setTimeout(() => { void markDirty(name, id) }, 0) }
       })
-      table.hook('updating', function (_mods, key, obj) {
+      table.hook('updating', function (_mods, key, obj, tx) {
+        if (remoteWrites.has(tx)) return
         const id = String((obj as { id?: string })?.id ?? key)
         this.onsuccess = () => { setTimeout(() => { void markDirty(name, id) }, 0) }
       })
@@ -238,7 +241,7 @@ export function createSyncEngine(opts: EngineOpts) {
   }
 
   async function syncOnce() {
-    if (running) return
+    if (running) { pending = true; return }
     const provider = resolveProvider()
 
     if (provider.id === 'local') {
@@ -266,6 +269,7 @@ export function createSyncEngine(opts: EngineOpts) {
         scheduleTimer(backoffMs)
       } finally {
         running = false
+        if (pending) { pending = false; await syncOnce() }
       }
       return
     }
@@ -281,7 +285,6 @@ export function createSyncEngine(opts: EngineOpts) {
       const result = await syncViaFiles({
         provider,
         database,
-        onApplying: (v) => { applyingPull = v },
         onProgress: (detail) => setStatus({ kind: 'syncing', detail }),
       })
       backoffMs = 1000
@@ -299,6 +302,7 @@ export function createSyncEngine(opts: EngineOpts) {
       scheduleTimer(backoffMs)
     } finally {
       running = false
+      if (pending) { pending = false; await syncOnce() }
     }
   }
 
@@ -315,7 +319,7 @@ export function createSyncEngine(opts: EngineOpts) {
 
   function scheduleDebounced() {
     if (debounce) clearTimeout(debounce)
-    debounce = setTimeout(() => { void syncOnce() }, 3000)
+    debounce = setTimeout(() => { void syncOnce() }, 5000)
   }
 
   function onFocus() {
@@ -327,12 +331,14 @@ export function createSyncEngine(opts: EngineOpts) {
   }
 
   async function syncNow() {
+    if (debounce) clearTimeout(debounce)
+    debounce = null
     await syncOnce()
   }
 
   async function onSignedIn() {
     installHooks()
-    await markAllLocalDirty()
+    if (resolveProvider().id === 'owner') await markAllLocalDirty()
     await syncOnce()
     if (!started) {
       started = true

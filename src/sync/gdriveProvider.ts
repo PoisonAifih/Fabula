@@ -6,7 +6,6 @@ import { MANIFEST_KEY, parseManifest } from './manifest'
 import type { PutFileOpts, SyncProvider } from './provider'
 
 const FLAT_PREFIX = 'fabula-sync__'
-const META_PREFIX = 'fabula.gdrive.'
 const FETCH_MS = 25_000
 
 type FileMeta = { id: string; etag?: string; modifiedTime?: string }
@@ -141,28 +140,6 @@ async function driveFetch(path: string, init?: RequestInit): Promise<Response> {
   return res
 }
 
-function cacheGet(key: string): FileMeta | null {
-  try {
-    const raw = localStorage.getItem(META_PREFIX + key)
-    if (!raw) return null
-    return JSON.parse(raw) as FileMeta
-  } catch {
-    return null
-  }
-}
-
-function cacheSet(key: string, meta: FileMeta) {
-  try {
-    localStorage.setItem(META_PREFIX + key, JSON.stringify(meta))
-  } catch { /* */ }
-}
-
-function cacheDel(key: string) {
-  try {
-    localStorage.removeItem(META_PREFIX + key)
-  } catch { /* */ }
-}
-
 function pickNewest(files: DriveFile[]): DriveFile {
   return [...files].sort((a, b) => {
     const ta = a.modifiedTime ? Date.parse(a.modifiedTime) : 0
@@ -220,16 +197,12 @@ async function refreshIndex(opts?: { dedupe?: boolean }): Promise<Map<string, Dr
   return map
 }
 
-async function lookupName(driveName: string, force = false): Promise<DriveFile | null> {
-  if (force || !nameIndex) await refreshIndex()
-  const list = nameIndex?.get(driveName)
-  if (list?.length) return pickNewest(list)
-  if (!force) {
-    await refreshIndex()
-    const again = nameIndex?.get(driveName)
-    if (again?.length) return pickNewest(again)
-  }
-  return null
+async function indexedMeta(key: string): Promise<FileMeta | null> {
+  const index = nameIndex ?? await refreshIndex()
+  const files = index.get(driveFlatName(key))
+  if (!files?.length) return null
+  const file = pickNewest(files)
+  return { id: file.id, etag: file.md5Checksum, modifiedTime: file.modifiedTime }
 }
 
 export type DriveInspectReport = {
@@ -299,6 +272,7 @@ export async function inspectGoogleDriveSync(): Promise<DriveInspectReport> {
 }
 
 export function createGoogleDriveProvider(): SyncProvider {
+  let manifest: { etag: string; body: string } | undefined
   const provider: SyncProvider = {
     id: 'gdrive',
     label: 'Google Drive',
@@ -312,7 +286,11 @@ export function createGoogleDriveProvider(): SyncProvider {
     async listManifest() {
       try {
         await refreshIndex()
+        const meta = await indexedMeta(MANIFEST_KEY)
+        if (!meta) return null
+        if (meta.etag && manifest?.etag === meta.etag) return manifest.body
         const file = await provider.getFile(MANIFEST_KEY)
+        if (file?.etag) manifest = { etag: file.etag, body: file.body }
         return file?.body ?? null
       } catch (e) {
         rememberError(e)
@@ -321,57 +299,18 @@ export function createGoogleDriveProvider(): SyncProvider {
     },
     async getFile(key: string) {
       return withBackoff(async () => {
-        const driveName = driveFlatName(key)
-        let meta = cacheGet(key)
-        const read = async (id: string) => {
-          const res = await driveFetch(`/drive/v3/files/${id}?alt=media`)
-          if (res.status === 404) return { missing: true as const, res }
-          if (!res.ok) throw await driveError(res, 'Drive get failed')
-          const body = await res.text()
-          return { missing: false as const, body, res }
-        }
-
-        if (meta) {
-          const got = await read(meta.id)
-          if (!got.missing) return { body: got.body, etag: meta.etag }
-          cacheDel(key)
-          meta = null
-        }
-
-        const found = await lookupName(driveName, true)
-        if (!found) return null
-        meta = { id: found.id, etag: found.md5Checksum, modifiedTime: found.modifiedTime }
-        cacheSet(key, meta)
-        const got = await read(meta.id)
-        if (got.missing) {
-          cacheDel(key)
-          return null
-        }
-        return { body: got.body, etag: meta.etag }
+        const meta = await indexedMeta(key)
+        if (!meta) return null
+        const res = await driveFetch('/drive/v3/files/' + meta.id + '?alt=media')
+        if (!res.ok) throw await driveError(res, 'Drive get failed')
+        return { body: await res.text(), etag: meta.etag }
       })
     },
     async putFile(key: string, data: string | Uint8Array, opts?: PutFileOpts) {
       return withBackoff(async () => {
         const body = typeof data === 'string' ? data : new TextDecoder().decode(data)
         const driveName = driveFlatName(key)
-        let meta = cacheGet(key)
-        if (meta) {
-          const probe = await driveFetch(`/drive/v3/files/${meta.id}?fields=id,md5Checksum`)
-          if (probe.status === 404) {
-            cacheDel(key)
-            meta = null
-          } else if (!probe.ok) {
-            throw await driveError(probe, 'Drive get failed')
-          }
-        }
-        if (!meta) {
-          const found = await lookupName(driveName, true)
-          if (found) {
-            meta = { id: found.id, etag: found.md5Checksum, modifiedTime: found.modifiedTime }
-            cacheSet(key, meta)
-          }
-        }
-
+        const meta = await indexedMeta(key)
         if (meta && opts?.ifMatch && meta.etag && meta.etag !== opts.ifMatch) {
           throw new Error('precondition failed')
         }
@@ -386,13 +325,13 @@ export function createGoogleDriveProvider(): SyncProvider {
             },
           )
           if (res.status === 404) {
-            cacheDel(key)
             nameIndex = null
           } else {
             if (!res.ok) throw await driveError(res, 'Drive put failed')
             const json = await res.json() as { id: string; md5Checksum?: string }
             const next = { id: json.id, etag: json.md5Checksum }
-            cacheSet(key, next)
+            nameIndex?.set(driveName, [{ id: next.id, name: driveName, md5Checksum: next.etag }])
+            if (key === MANIFEST_KEY && next.etag) manifest = { etag: next.etag, body }
             return { etag: next.etag }
           }
         }
@@ -417,23 +356,18 @@ export function createGoogleDriveProvider(): SyncProvider {
         if (!res.ok) throw await driveError(res, 'Drive create failed')
         const json = await res.json() as { id: string; md5Checksum?: string }
         const next = { id: json.id, etag: json.md5Checksum }
-        cacheSet(key, next)
-        nameIndex = null
+        nameIndex?.set(driveName, [{ id: next.id, name: driveName, md5Checksum: next.etag }])
+        if (key === MANIFEST_KEY && next.etag) manifest = { etag: next.etag, body }
         return { etag: next.etag }
       })
     },
     async deleteFile(key: string) {
       return withBackoff(async () => {
-        let meta = cacheGet(key)
-        if (!meta) {
-          const found = await lookupName(driveFlatName(key), true)
-          if (!found) return
-          meta = { id: found.id, etag: found.md5Checksum }
-        }
+        const meta = await indexedMeta(key)
+        if (!meta) return
         const res = await driveFetch(`/drive/v3/files/${meta.id}`, { method: 'DELETE' })
         if (res.status !== 404 && !res.ok) throw await driveError(res, 'Drive delete failed')
-        cacheDel(key)
-        nameIndex = null
+        nameIndex?.delete(driveFlatName(key))
       })
     },
   }
