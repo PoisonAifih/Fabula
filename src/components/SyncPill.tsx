@@ -7,6 +7,7 @@ export default function SyncPill({ className = '' }: { className?: string }) {
   const owner = useOwnerState()
   const sync = useSyncStatus()
   const provider = getStorageProviderId()
+  if (provider === 'gdrive') return null
   const lastAt = sync.kind === 'idle' ? sync.lastAt : undefined
   const needsSignIn = provider !== 'local' && sync.kind === 'needs-sign-in'
   const label = formatSyncPill(owner, sync)

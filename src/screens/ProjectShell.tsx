@@ -1,3 +1,4 @@
+import AccountChip from '../components/AccountChip'
 import { Link, NavLink, Navigate, useLocation, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, projectCounts, updateProject } from '../db/db'
@@ -59,6 +60,7 @@ export default function ProjectShell() {
         <Link to="/" className="rail-brand" title="Back to the library">
           <img src="./mark.png" alt="" className="rail-mark" />
         </Link>
+        <AccountChip />
         <Link to="/" className="back" title="Back to the library">‹ Library</Link>
         <h1 className="rail-title" title={project.title}>{project.title}</h1>
         {project.subtitle && <p className="rail-sub">{project.subtitle}</p>}

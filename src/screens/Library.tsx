@@ -1,3 +1,4 @@
+import AccountChip from '../components/AccountChip'
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -64,6 +65,7 @@ export default function Library() {
         <div className="library-brand">
           <img src="./mark.png" alt="" className="library-mark" />
           <h1>Fabula</h1>
+          <AccountChip />
         </div>
         <p>Your shelf of stories</p>
         <div className="library-actions">

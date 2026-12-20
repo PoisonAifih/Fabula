@@ -4,7 +4,6 @@ import Library from './screens/Library'
 import ProjectShell from './screens/ProjectShell'
 import SettingsScreen from './screens/settings/SettingsScreen'
 import NotFoundScreen from './screens/NotFoundScreen'
-import GoogleReconnectChip from './components/GoogleReconnectChip'
 import { useOwnerBootstrap } from './api/owner'
 import { settingsLinkState } from './lib/navBack'
 import { syncEngine } from './sync/engine'
@@ -21,7 +20,6 @@ export default function App() {
   }, [])
   return (
     <>
-      <GoogleReconnectChip />
       {onLibrary && (
         <div className="library-top-actions">
           <Link

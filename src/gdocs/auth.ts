@@ -26,7 +26,8 @@ let tokenExpiry = 0
 let grantedScopes = new Set<string>()
 const listeners = new Set<() => void>()
 let refreshTimer: ReturnType<typeof setTimeout> | null = null
-let hintFetch: Promise<void> | null = null
+const PROFILE_KEY = 'fabula.google.profile'
+let sessionVersion = 0
 let silentRefreshFailed = false
 let silentRefreshInFlight: Promise<boolean> | null = null
 const REFRESH_AHEAD_MS = 5 * 60_000
@@ -317,38 +318,35 @@ function rememberScopes(scopeStr: string | undefined, requested: string[]) {
   for (const s of requested) grantedScopes.add(s)
 }
 
-async function fetchLoginHint(token: string): Promise<string | undefined> {
-  try {
-    const about = await fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress,displayName)', {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-    if (about.ok) {
-      const json = await about.json() as { user?: { emailAddress?: string; displayName?: string } }
-      const email = json.user?.emailAddress?.trim()
-      if (email) return email
-    }
-  } catch { /* */ }
-  try {
-    const info = await fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(token)}`)
-    if (info.ok) {
-      const json = await info.json() as { email?: string }
-      const email = json.email?.trim()
-      if (email) return email
-    }
-  } catch { /* */ }
-  return undefined
+type GoogleProfile = { email: string; name: string; picture: string }
+
+function parseProfile(data: Partial<GoogleProfile>): GoogleProfile {
+  return {
+    email: typeof data.email === 'string' ? data.email.trim() : '',
+    name: typeof data.name === 'string' ? data.name.trim() : '',
+    picture: typeof data.picture === 'string' && data.picture.startsWith('https://') ? data.picture : '',
+  }
 }
 
-function scheduleHintFetch() {
-  if (!accessToken || hintFetch) return
-  const tok = accessToken
-  hintFetch = fetchLoginHint(tok)
-    .then((hint) => {
-      if (hint) writeRemembered({ loginHint: hint, scopes: [...grantedScopes], at: Date.now() })
-      emit()
+export function getGoogleProfile(): GoogleProfile | null {
+  try {
+    const raw = localStorage.getItem(PROFILE_KEY)
+    return raw ? parseProfile(JSON.parse(raw)) : null
+  } catch { return null }
+}
+
+async function loadProfile(token: string) {
+  try {
+    const response = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
+      headers: { Authorization: 'Bearer ' + token },
     })
-    .catch(() => { /* */ })
-    .finally(() => { hintFetch = null })
+    if (!response.ok) return
+    const profile = parseProfile(await response.json())
+    if (token !== accessToken || !profile.email) return
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(profile))
+    writeRemembered({ loginHint: profile.email })
+    emit()
+  } catch { /* The account menu can fall back to the remembered email. */ }
 }
 
 function clearProactiveRefresh() {
@@ -413,7 +411,7 @@ function applyToken(token: string, expiresIn: number | undefined, scopeStr: stri
   writeSession()
   writeRemembered({ scopes: [...grantedScopes], at: Date.now() })
   silentRefreshFailed = false
-  scheduleHintFetch()
+  if (grantedScopes.has('openid')) void loadProfile(token)
   scheduleProactiveRefresh()
   emit()
 }
@@ -425,6 +423,7 @@ async function requestToken(opts: {
   if (isTauriShell()) {
     throw new Error('Connect from the web version, or download .txt instead.')
   }
+  const version = sessionVersion
   await loadGisScript()
   const clientId = getGoogleClientId()
   if (!clientId) throw new Error('Google sign-in is not available on this copy of Fabula yet.')
@@ -457,6 +456,8 @@ async function requestToken(opts: {
       include_granted_scopes: true,
       hint,
       callback: (resp) => {
+        if (settled) return
+        if (version !== sessionVersion) return finish(false, new Error('Signed out.'))
         if (resp.error || !resp.access_token) {
           const stillLive = !opts.interactive && !!accessToken && Date.now() < tokenExpiry
           if (!stillLive) {
@@ -519,22 +520,19 @@ export async function ensureDriveToken(opts?: { interactive?: boolean }): Promis
 export async function ensureAppDataToken(opts?: { interactive?: boolean }): Promise<string> {
   const interactive = opts?.interactive !== false
   const existing = getGoogleAccessToken()
-  if (existing && hasLiveGoogleScope(DRIVE_APPDATA_SCOPE)) return existing
+  if (existing && hasLiveGoogleScope(DRIVE_APPDATA_SCOPE) && !(interactive && googleSilentRefreshFailed())) return existing
   if (!interactive) {
     const refreshed = await trySilentGoogleRefresh()
     const live = getGoogleAccessToken()
     if (refreshed && live && hasLiveGoogleScope(DRIVE_APPDATA_SCOPE)) return live
   }
-  const scopes = [DRIVE_APPDATA_SCOPE]
-  try {
-    return await requestToken({ scopes, interactive: false })
-  } catch {
-    if (!interactive) throw new Error('Silent re-auth failed.')
-    return requestToken({ scopes, interactive: true })
-  }
+  const scopes = [DRIVE_APPDATA_SCOPE, 'openid', 'email', 'profile']
+  return requestToken({ scopes, interactive })
 }
 
 export function disconnectGoogleDocs() {
+  sessionVersion++
+  try { localStorage.removeItem(PROFILE_KEY) } catch { /* storage unavailable */ }
   const tok = accessToken
   accessToken = null
   tokenExpiry = 0
@@ -583,9 +581,10 @@ export const __googleAuthTest = {
 if (typeof window !== 'undefined') {
   restoreSessionFromStore()
   queueMicrotask(() => {
-    if (getGoogleAccessToken()) {
+    const token = getGoogleAccessToken()
+    if (token) {
       scheduleProactiveRefresh()
-      scheduleHintFetch()
+      if (grantedScopes.has('openid') && !getGoogleProfile()) void loadProfile(token)
     }
     void trySilentGoogleRefresh()
   })

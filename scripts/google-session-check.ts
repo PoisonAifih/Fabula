@@ -22,6 +22,7 @@ const localMap: Store = new Map()
 ;(globalThis as { localStorage: Storage }).localStorage = makeStorage(localMap)
 
 let lastPrompt: string | undefined
+let lastScope = ''
 let lastHint: string | undefined
 let shouldFail = false
 let tokenSeq = 0
@@ -30,6 +31,7 @@ let tokenSeq = 0
   accounts: {
     oauth2: {
       initTokenClient(cfg: {
+        scope: string
         callback: (resp: {
           access_token?: string
           expires_in?: number
@@ -40,6 +42,7 @@ let tokenSeq = 0
       }) {
         return {
           requestAccessToken(override?: { prompt?: string; hint?: string }) {
+            lastScope = cfg.scope
             lastPrompt = override?.prompt
             lastHint = override?.hint ?? cfg.hint
             if (shouldFail) {
@@ -50,7 +53,7 @@ let tokenSeq = 0
             cfg.callback({
               access_token: `tok-${tokenSeq}`,
               expires_in: 3600,
-              scope: 'https://www.googleapis.com/auth/documents.readonly',
+              scope: cfg.scope,
             })
           },
         }
@@ -217,5 +220,27 @@ localMap.set('fabula.googleClientId', 'test-client.apps.googleusercontent.com')
 }
 
 disconnectGoogleDocs()
+{
+  const profile = { name: 'Test Writer', email: 'writer@example.com', picture: 'https://example.com/avatar' }
+  const originalFetch = globalThis.fetch
+  let request = ''
+  globalThis.fetch = async (url, init) => {
+    request = String(url)
+    assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer ' + getGoogleAccessToken())
+    return Response.json({ ...profile, sub: 'ignored' })
+  }
+  const token = await auth.ensureAppDataToken({ interactive: true })
+  assert.deepEqual(lastScope.split(' '), [auth.DRIVE_APPDATA_SCOPE, 'openid', 'email', 'profile'])
+  await new Promise(resolve => setTimeout(resolve, 0))
+  assert.equal(request, 'https://openidconnect.googleapis.com/v1/userinfo')
+  assert.deepEqual(JSON.parse(localMap.get('fabula.google.profile')!), profile)
+  assert.equal([...localMap.values()].some(value => value.includes(token)), false)
+  disconnectGoogleDocs()
+  assert.equal(auth.getGoogleProfile(), null)
+  assert.equal(getGoogleRemembered(), null)
+  assert.equal(__googleAuthTest.readSession(), null)
+  globalThis.fetch = originalFetch
+}
+
 console.log('google-session-check: ok')
 process.exit(0)

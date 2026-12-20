@@ -7,6 +7,7 @@ import {
 } from '../../api/owner'
 import { apiEnabled } from '../../api/config'
 import { syncEngine } from '../../sync/engine'
+import { connectDriveSync } from '../../sync/connectDrive'
 import { inspectGoogleDriveSync } from '../../sync/gdriveProvider'
 import { friendlyGoogleError, type FriendlyGoogleError } from '../../gdocs/friendlyError'
 import {
@@ -33,7 +34,7 @@ import {
 } from '../../editor/nlp/settings'
 import {
   connectGoogleDocs, disconnectGoogleDocs, DRIVE_APPDATA_SCOPE, DRIVE_FILE_SCOPE,
-  ensureAppDataToken, getGoogleApiKeyOverride, getGoogleClientId, getGoogleRemembered,
+  getGoogleApiKeyOverride, getGoogleClientId, getGoogleRemembered,
   googleNeedsReconnect, grantedGoogleScopes, hasBuiltInGoogleApiKey, hasBuiltInGoogleClientId,
   isGoogleConnected, isGoogleSessionKnown, isTauriShell, setGoogleApiKey, setGoogleClientId,
   subscribeGoogleAuth,
@@ -507,12 +508,10 @@ function StorageSyncSettings() {
   const connectDrive = () => {
     setBusy(true)
     setFriendly(null)
-    setStorageProviderId('gdrive')
-    setProvider('gdrive')
-    void ensureAppDataToken({ interactive: true })
+    void connectDriveSync()
       .then(() => {
+        setProvider('gdrive')
         setMsg('Google Drive is connected. Your work is uploading.')
-        syncEngine.startForProvider()
       })
       .catch((e) => {
         setFriendly(friendlyGoogleError(e))
