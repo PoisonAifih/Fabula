@@ -218,6 +218,11 @@ export default function SettingsScreen() {
           {theme === 'dark' ? 'Switch to parchment theme' : 'Switch to leather theme'}
         </button>
       </section>
+
+      <footer className="settings-footer">
+        <span>Fabula runs in your browser.</span>
+        <a href="./privacy.html" target="_blank" rel="noopener noreferrer">Privacy policy</a>
+      </footer>
     </main>
   )
 }
@@ -582,6 +587,8 @@ function StorageSyncSettings() {
           Google connected {googleOk ? '✓' : '✗'}
           {' · '}
           Last synced {lastSynced}
+          {' · '}
+          <a href="./privacy.html" target="_blank" rel="noopener noreferrer">Privacy policy</a>
         </p>
       </div>
       {backupWarn && (

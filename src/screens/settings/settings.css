@@ -77,3 +77,14 @@
 .save-guide-check { font-size: 0.9rem; }
 .settings-advanced { margin-top: 8px; }
 .settings-details { font-size: 0.8rem; color: var(--muted); }
+.settings-footer {
+  padding-top: 16px;
+  border-top: 1px solid var(--panel-edge);
+  font-size: 0.88rem;
+  color: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.settings-footer a:hover { color: var(--gold); }

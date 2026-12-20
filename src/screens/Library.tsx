@@ -145,6 +145,12 @@ export default function Library() {
           }}
         />
       )}
+
+      <footer className="library-foot">
+        <Link to="/settings">Settings</Link>
+        <span aria-hidden="true">·</span>
+        <a href="./privacy.html" target="_blank" rel="noopener noreferrer">Privacy</a>
+      </footer>
     </main>
   )
 }
