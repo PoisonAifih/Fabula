@@ -34,6 +34,7 @@ export default function LinkGoogleDocDialog({
   const [rows, setRows] = useState<Row[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
+  const [errNeedsConnect, setErrNeedsConnect] = useState(false)
   const [connected, setConnected] = useState(isGoogleConnected())
   const [sessionKnown, setSessionKnown] = useState(isGoogleSessionKnown())
   const [needsReconnect, setNeedsReconnect] = useState(googleNeedsReconnect())
@@ -47,22 +48,14 @@ export default function LinkGoogleDocDialog({
 
   const loadTabs = async () => {
     setErr(null)
+    setErrNeedsConnect(false)
     const parsed = parseGoogleDocUrl(url)
     if (!parsed) {
       setErr('Paste a Google Docs URL (docs.google.com/document/d/…).')
       return
     }
-    if (!clientId) {
-      setErr("Google sign-in isn't available on this copy of Fabula yet. You can still download a backup.")
-      return
-    }
-    if (isTauriShell()) {
-      setErr('Connect from the web version, or paste the text.')
-      return
-    }
     setBusy(true)
     try {
-      if (!isGoogleConnected()) await connectGoogleDocs({ interactive: true })
       const fetched = await fetchGoogleDocument(parsed.docId, project.googleDoc?.tabs)
       const roles = applyRememberedRoles(fetched.tabs, project.googleDoc?.tabs)
       setRows(roles.map((r) => {
@@ -73,11 +66,33 @@ export default function LinkGoogleDocDialog({
         }
       }))
     } catch (e) {
-      setErr(friendlyGoogleError(e).headline)
-      if (e instanceof GDocsApiError && e.status === 401) setConnected(false)
+      if (e instanceof GDocsApiError) {
+        setErr(e.message)
+        setErrNeedsConnect(e.code === 'not-public' || e.code === 'no-api-key')
+        if (e.status === 401) setConnected(false)
+      } else {
+        setErr(friendlyGoogleError(e).headline)
+      }
     } finally {
       setBusy(false)
     }
+  }
+
+  const connectAndLoad = () => {
+    setBusy(true)
+    setErr(null)
+    void connectGoogleDocs({ interactive: true }).then(
+      () => {
+        setConnected(true)
+        setErrNeedsConnect(false)
+        setBusy(false)
+        void loadTabs()
+      },
+      (e) => {
+        setErr(friendlyGoogleError(e).headline)
+        setBusy(false)
+      },
+    )
   }
 
   const apply = async () => {
@@ -115,8 +130,8 @@ export default function LinkGoogleDocDialog({
         </header>
 
         <p className="hand" style={{ margin: 0, fontSize: '0.85rem' }}>
-          One manuscript doc with tabs → chapters and notes. Without Google sign-in,
-          paste a tab URL on each chapter instead.
+          One manuscript doc with tabs → chapters and notes. Public docs (&ldquo;Anyone with the
+          link&rdquo;) open without signing in; private docs need Google sign-in.
         </p>
 
         <label className="field">
@@ -157,7 +172,23 @@ export default function LinkGoogleDocDialog({
           )}
         </div>
 
-        {err && <p className="settings-err" style={{ color: 'crimson', margin: 0 }}>{err}</p>}
+        {err && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <p className="settings-err" style={{ color: 'crimson', margin: 0 }}>{err}</p>
+            {errNeedsConnect && !connected && clientId && !isTauriShell() && (
+              <div>
+                <button
+                  type="button"
+                  className="btn primary"
+                  disabled={busy}
+                  onClick={connectAndLoad}
+                >
+                  {needsReconnect || sessionKnown ? 'Reconnect Google' : 'Connect Google'}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {rows && (
           <div className="ms-link-tabs">

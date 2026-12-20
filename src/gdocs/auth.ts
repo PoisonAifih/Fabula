@@ -1,4 +1,5 @@
 const CLIENT_KEY = 'fabula.googleClientId'
+const API_KEY_STORAGE = 'fabula.googleApiKey'
 const SESSION_KEY = 'fabula.google.session'
 const REMEMBER_KEY = 'fabula.google.connected'
 
@@ -99,6 +100,38 @@ export function setGoogleClientId(id: string) {
   try {
     if (!id.trim()) localStorage.removeItem(CLIENT_KEY)
     else localStorage.setItem(CLIENT_KEY, id.trim())
+  } catch { /* */ }
+  emit()
+}
+
+export function builtInGoogleApiKey(): string {
+  try {
+    const env = import.meta?.env?.VITE_GOOGLE_API_KEY
+    if (typeof env === 'string' && env.trim()) return env.trim()
+  } catch { /* */ }
+  return ''
+}
+
+export function hasBuiltInGoogleApiKey() {
+  return !!builtInGoogleApiKey()
+}
+
+export function getGoogleApiKeyOverride(): string {
+  try {
+    return localStorage.getItem(API_KEY_STORAGE)?.trim() ?? ''
+  } catch {
+    return ''
+  }
+}
+
+export function getGoogleApiKey(): string {
+  return getGoogleApiKeyOverride() || builtInGoogleApiKey()
+}
+
+export function setGoogleApiKey(key: string) {
+  try {
+    if (!key.trim()) localStorage.removeItem(API_KEY_STORAGE)
+    else localStorage.setItem(API_KEY_STORAGE, key.trim())
   } catch { /* */ }
   emit()
 }

@@ -33,9 +33,10 @@ import {
 } from '../../editor/nlp/settings'
 import {
   connectGoogleDocs, disconnectGoogleDocs, DRIVE_APPDATA_SCOPE, DRIVE_FILE_SCOPE,
-  ensureAppDataToken, getGoogleClientId, getGoogleRemembered, googleNeedsReconnect,
-  grantedGoogleScopes, hasBuiltInGoogleClientId, isGoogleConnected, isGoogleSessionKnown,
-  isTauriShell, setGoogleClientId, subscribeGoogleAuth,
+  ensureAppDataToken, getGoogleApiKeyOverride, getGoogleClientId, getGoogleRemembered,
+  googleNeedsReconnect, grantedGoogleScopes, hasBuiltInGoogleApiKey, hasBuiltInGoogleClientId,
+  isGoogleConnected, isGoogleSessionKnown, isTauriShell, setGoogleApiKey, setGoogleClientId,
+  subscribeGoogleAuth,
 } from '../../gdocs/auth'
 import { useTheme } from '../../theme/useTheme'
 import './settings.css'
@@ -795,6 +796,7 @@ function StorageSyncSettings() {
 
 function GoogleDocsSettings() {
   const [clientId, setClientIdState] = useState(() => getGoogleClientId())
+  const [apiKeyOverride, setApiKeyOverride] = useState(() => getGoogleApiKeyOverride())
   const [live, setLive] = useState(() => isGoogleConnected())
   const [known, setKnown] = useState(() => isGoogleSessionKnown())
   const [needsReconnect, setNeedsReconnect] = useState(() => googleNeedsReconnect())
@@ -802,6 +804,7 @@ function GoogleDocsSettings() {
   const [msg, setMsg] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const envId = hasBuiltInGoogleClientId()
+  const envApiKey = hasBuiltInGoogleApiKey()
 
   useEffect(() => subscribeGoogleAuth(() => {
     setLive(isGoogleConnected())
@@ -819,26 +822,43 @@ function GoogleDocsSettings() {
   return (
     <section className="settings-section">
       <h2 className="section-label"><em>02</em> Google Docs</h2>
-      {!envId && (
-        <details className="settings-advanced">
-          <summary>Advanced</summary>
-          {!clientId && (
-            <p className="settings-note">
-              This copy of Fabula needs a Google client ID before Connect can work.
-              Paste it below.
-            </p>
+      <details className="settings-advanced">
+        <summary>Advanced</summary>
+        <div className="settings-stack" style={{ marginTop: 8 }}>
+          {!envId && (
+            <>
+              {!clientId && (
+                <p className="settings-note">
+                  This copy of Fabula needs a Google client ID before Connect can work.
+                  Paste it below.
+                </p>
+              )}
+              <label className="field">
+                <span>Google client ID</span>
+                <input
+                  value={clientId}
+                  placeholder="….apps.googleusercontent.com"
+                  onChange={(e) => setClientIdState(e.target.value)}
+                  onBlur={() => setGoogleClientId(clientId)}
+                />
+              </label>
+            </>
           )}
           <label className="field">
-            <span>Google client ID</span>
+            <span>Google API key (public docs override)</span>
             <input
-              value={clientId}
-              placeholder="….apps.googleusercontent.com"
-              onChange={(e) => setClientIdState(e.target.value)}
-              onBlur={() => setGoogleClientId(clientId)}
+              value={apiKeyOverride}
+              placeholder={envApiKey ? 'Using built-in key (override optional)' : 'AIza…'}
+              onChange={(e) => setApiKeyOverride(e.target.value)}
+              onBlur={() => setGoogleApiKey(apiKeyOverride)}
             />
           </label>
-        </details>
-      )}
+          <p className="settings-note">
+            Optional developer override for opening public (&ldquo;Anyone with the link&rdquo;)
+            Google Docs without signing in. Stored only in this browser.
+          </p>
+        </div>
+      </details>
       <div className="settings-row">
         {live ? (
           <button
