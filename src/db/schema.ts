@@ -239,6 +239,12 @@ export interface ChapterComment extends Scoped {
   resolved: boolean
 }
 
+export interface StoryNote extends Base {
+  projectId: ID
+  chapterId?: ID
+  text: string
+}
+
 export interface ArchivistAlert extends Scoped {
   severity: 'info' | 'warning' | 'critical'
   title: string

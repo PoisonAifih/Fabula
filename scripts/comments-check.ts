@@ -112,7 +112,7 @@ const chapter: Chapter = {
   old.close()
   const next = createFabulaDb(name)
   await next.open()
-  assert.equal(next.verno, 4)
+  assert.ok(next.verno >= 4)
   const kept = await next.chapters.get('ch1')
   assert.equal(kept?.title, 'One')
   assert.equal(await next.comments.count(), 0)

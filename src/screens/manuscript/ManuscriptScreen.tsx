@@ -49,6 +49,7 @@ import {
 } from './pageLayout'
 import SaveMenu, { saveChapterToDriveFile, type SaveMenuHandle } from './SaveMenu'
 import CommentsPanel from './CommentsPanel'
+import NotesPanel from './NotesPanel'
 import { saveShortcutKind } from './saveShortcut'
 import {
   CommentMark, collectCommentIds, quoteForComment, stripCommentSlice,
@@ -81,6 +82,14 @@ function commentsOpenKey(projectId: ID) {
 
 function loadCommentsOpen(projectId: ID): boolean {
   try { return localStorage.getItem(commentsOpenKey(projectId)) === '1' } catch { return false }
+}
+
+function notesOpenKey(projectId: ID) {
+  return `fabula.msNotes.${projectId}`
+}
+
+function loadNotesOpen(projectId: ID): boolean {
+  try { return localStorage.getItem(notesOpenKey(projectId)) === '1' } catch { return false }
 }
 
 function chapterStatus(ch: Chapter): string {
@@ -757,9 +766,13 @@ function ChapterPane({
   const [skinName, setSkinName] = useState(project.workSkinName ?? '')
   const [checkOpen, setCheckOpen] = useState(() => loadCheckOpen(project.id))
   const [commentsOpen, setCommentsOpen] = useState(() => loadCommentsOpen(project.id))
-  const [sideTab, setSideTab] = useState<'check' | 'comments'>(() => (
-    loadCheckOpen(project.id) ? 'check' : 'comments'
-  ))
+  const [notesOpen, setNotesOpen] = useState(() => loadNotesOpen(project.id))
+  const [sideTab, setSideTab] = useState<'check' | 'comments' | 'notes'>(() => {
+    if (loadCheckOpen(project.id)) return 'check'
+    if (loadCommentsOpen(project.id)) return 'comments'
+    if (loadNotesOpen(project.id)) return 'notes'
+    return 'comments'
+  })
   const [commentDraft, setCommentDraft] = useState('')
   const [activeCommentId, setActiveCommentId] = useState<string | null>(null)
   const [hideResolved, setHideResolved] = useState(false)
@@ -818,6 +831,11 @@ function ChapterPane({
   const setCommentsPanel = (on: boolean) => {
     setCommentsOpen(on)
     try { localStorage.setItem(commentsOpenKey(project.id), on ? '1' : '0') } catch { /* */ }
+  }
+
+  const setNotesPanel = (on: boolean) => {
+    setNotesOpen(on)
+    try { localStorage.setItem(notesOpenKey(project.id), on ? '1' : '0') } catch { /* */ }
   }
 
   const comments = useLiveQuery(
@@ -1089,7 +1107,7 @@ function ChapterPane({
     },
   }, [chapterId, scheduleSave, suggestionRender, navigate])
 
-  const panelOpen = checkOpen || commentsOpen
+  const panelOpen = checkOpen || commentsOpen || notesOpen
   const chapterJson = latestJson.current || chapter.content
   const liveCommentIds = collectCommentIds(chapterJson)
   const commentQuotes: Record<string, string> = {}
@@ -1104,6 +1122,24 @@ function ChapterPane({
     setSideTab('comments')
     setCommentsPanel(true)
   }
+
+  const openNotesTab = () => {
+    setSideTab('notes')
+    setNotesPanel(true)
+  }
+
+  const closeSidePanel = () => {
+    setCheck(false)
+    setCommentsPanel(false)
+    setNotesPanel(false)
+  }
+
+  const toggleNotes = () => {
+    if (panelOpen && sideTab === 'notes') closeSidePanel()
+    else openNotesTab()
+  }
+  const toggleNotesRef = useRef(toggleNotes)
+  toggleNotesRef.current = toggleNotes
 
   const beginComment = () => {
     if (!editorIsLive(editor) || showGdoc || viewMode !== 'write') return
@@ -1256,6 +1292,10 @@ function ChapterPane({
       if ((e.ctrlKey || e.metaKey) && e.altKey && e.key.toLowerCase() === 'm') {
         e.preventDefault()
         beginComment()
+      }
+      if ((e.ctrlKey || e.metaKey) && e.altKey && (e.code === 'KeyN' || e.key.toLowerCase() === 'n')) {
+        e.preventDefault()
+        toggleNotesRef.current()
       }
     }
     window.addEventListener('keydown', onKey)
@@ -1764,7 +1804,13 @@ function ChapterPane({
           <button
             type="button"
             className={`btn ${checkOpen ? 'on' : ''}`}
-            onClick={() => setCheck(!checkOpen)}
+            onClick={() => {
+              if (panelOpen && sideTab === 'check') setCheck(false)
+              else {
+                setSideTab('check')
+                setCheck(true)
+              }
+            }}
           >
             Check
           </button>
@@ -1882,16 +1928,28 @@ function ChapterPane({
         )}
       </div>
       {!panelOpen && (
-        <button type="button" className="btn ms-side-handle" onClick={() => openCommentsTab()}>
-          Comments
-        </button>
+        <div className="ms-side-handles">
+          <button type="button" className="btn ms-side-handle" onClick={() => openCommentsTab()}>
+            Comments
+          </button>
+          <button
+            type="button"
+            className="btn ms-side-handle"
+            aria-keyshortcuts="Control+Alt+N Meta+Alt+N"
+            title="Notes (Ctrl+Alt+N)"
+            onClick={() => openNotesTab()}
+          >
+            Notes
+          </button>
+        </div>
       )}
-      {panelOpen && sideTab === 'check' && checkOpen && (
+      {panelOpen && sideTab === 'check' && (
         <div className="ms-side-stack">
           <div className="ms-side-tabs">
             <button type="button" className="btn on" onClick={() => { setSideTab('check'); setCheck(true) }}>Check</button>
             <button type="button" className="btn" onClick={() => openCommentsTab()}>Comments</button>
-            <button type="button" className="btn" onClick={() => { setCheck(false); setCommentsPanel(false) }}>Close</button>
+            <button type="button" className="btn" onClick={() => openNotesTab()}>Notes</button>
+            <button type="button" className="btn" onClick={closeSidePanel}>Close</button>
           </div>
         <CheckPanel
           visibleIssues={check.visibleIssues}
@@ -1947,12 +2005,13 @@ function ChapterPane({
         />
         </div>
       )}
-      {panelOpen && (sideTab === 'comments' || !checkOpen) && (
+      {panelOpen && sideTab === 'comments' && (
         <div className="ms-side-stack">
           <div className="ms-side-tabs">
-            <button type="button" className={`btn ${sideTab === 'check' ? 'on' : ''}`} onClick={() => { setSideTab('check'); setCheck(true) }}>Check</button>
-            <button type="button" className={`btn ${sideTab === 'comments' ? 'on' : ''}`} onClick={() => openCommentsTab()}>Comments</button>
-            <button type="button" className="btn" onClick={() => { setCheck(false); setCommentsPanel(false) }}>Close</button>
+            <button type="button" className="btn" onClick={() => { setSideTab('check'); setCheck(true) }}>Check</button>
+            <button type="button" className="btn on" onClick={() => openCommentsTab()}>Comments</button>
+            <button type="button" className="btn" onClick={() => openNotesTab()}>Notes</button>
+            <button type="button" className="btn" onClick={closeSidePanel}>Close</button>
           </div>
           <CommentsPanel
             comments={comments}
@@ -1969,6 +2028,17 @@ function ChapterPane({
             onResolve={(id, resolved) => void setCommentResolved(id, resolved)}
             onDelete={(id) => void removeComment(id)}
           />
+        </div>
+      )}
+      {panelOpen && sideTab === 'notes' && (
+        <div className="ms-side-stack">
+          <div className="ms-side-tabs">
+            <button type="button" className="btn" onClick={() => { setSideTab('check'); setCheck(true) }}>Check</button>
+            <button type="button" className="btn" onClick={() => openCommentsTab()}>Comments</button>
+            <button type="button" className="btn on" onClick={() => openNotesTab()}>Notes</button>
+            <button type="button" className="btn" onClick={closeSidePanel}>Close</button>
+          </div>
+          <NotesPanel projectId={project.id} chapterId={chapter.id} />
         </div>
       )}
       </div>

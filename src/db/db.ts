@@ -1,7 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type {
   ArchivistAlert, Board, Chapter, ChapterComment, Character, CoverColor, Entity, FamilyTree,
-  ID, Project, Reference, Relation, StoryEvent, Timeline, Timetable,
+  ID, Project, Reference, Relation, StoryEvent, StoryNote, Timeline, Timetable,
 } from './schema'
 
 export type SyncStateRow = { key: string; rev: number; payload?: string }
@@ -20,6 +20,7 @@ export type FabulaDB = Dexie & {
   references: EntityTable<Reference, 'id'>
   chapters: EntityTable<Chapter, 'id'>
   comments: EntityTable<ChapterComment, 'id'>
+  notes: EntityTable<StoryNote, 'id'>
   alerts: EntityTable<ArchivistAlert, 'id'>
   sync_state: EntityTable<SyncStateRow, 'key'>
   dirty: EntityTable<DirtyRow, 'id'>
@@ -89,6 +90,25 @@ export function createFabulaDb(name = 'fabula'): FabulaDB {
     references: scoped,
     chapters: `${scoped}, order`,
     comments: `${scoped}, chapterId`,
+    alerts: `${scoped}, status`,
+    sync_state: 'key',
+    dirty: 'id, table',
+  })
+
+  database.version(5).stores({
+    projects: 'id, updatedAt',
+    timelines: scoped,
+    events: `${scoped}, timelineId, storyTime`,
+    characters: `${scoped}, name`,
+    relations: `${scoped}, fromId, toId`,
+    trees: scoped,
+    timetables: scoped,
+    entities: `${scoped}, kind`,
+    boards: scoped,
+    references: scoped,
+    chapters: `${scoped}, order`,
+    comments: `${scoped}, chapterId`,
+    notes: `${scoped}, chapterId`,
     alerts: `${scoped}, status`,
     sync_state: 'key',
     dirty: 'id, table',

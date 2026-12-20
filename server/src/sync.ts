@@ -14,6 +14,7 @@ export const SYNC_TABLES = [
   'references',
   'chapters',
   'comments',
+  'notes',
   'alerts',
 ] as const
 

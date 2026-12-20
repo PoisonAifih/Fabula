@@ -1,12 +1,12 @@
 import { db, newId } from '../db/db'
 import type {
   ArchivistAlert, Board, Chapter, ChapterComment, Character, Entity, FamilyTree,
-  ID, Project, Reference, Relation, StoryEvent, Timeline, Timetable,
+  ID, Project, Reference, Relation, StoryEvent, StoryNote, Timeline, Timetable,
 } from '../db/schema'
 
 export const BACKUP_TABLES = [
   'timelines', 'events', 'characters', 'relations', 'trees', 'timetables',
-  'entities', 'boards', 'references', 'chapters', 'comments', 'alerts',
+  'entities', 'boards', 'references', 'chapters', 'comments', 'notes', 'alerts',
 ] as const
 
 export type BackupTable = (typeof BACKUP_TABLES)[number]
@@ -51,7 +51,7 @@ async function scopedLive<T extends { projectId: ID; deletedAt?: number }>(
 async function collectTables(projectId?: ID) {
   const [
     timelines, events, characters, relations, trees, timetables,
-    entities, boards, references, chapters, comments, alerts,
+    entities, boards, references, chapters, comments, notes, alerts,
   ] = await Promise.all([
     scopedLive(db.timelines, projectId),
     scopedLive(db.events, projectId),
@@ -64,11 +64,12 @@ async function collectTables(projectId?: ID) {
     scopedLive(db.references, projectId),
     scopedLive(db.chapters, projectId),
     scopedLive(db.comments, projectId),
+    scopedLive(db.notes, projectId),
     scopedLive(db.alerts, projectId),
   ])
   return {
     timelines, events, characters, relations, trees, timetables,
-    entities, boards, references, chapters, comments, alerts,
+    entities, boards, references, chapters, comments, notes, alerts,
   } satisfies Record<BackupTable, unknown[]>
 }
 
@@ -200,6 +201,12 @@ function validateTables(tables: unknown) {
         reqString(row, 'text', `comments[${i}]`)
         if (typeof row.resolved !== 'boolean') {
           throw new BackupError(`Invalid comments[${i}].resolved.`)
+        }
+      }
+      if (name === 'notes') {
+        if (typeof row.text !== 'string') throw new BackupError(`Invalid notes[${i}].text.`)
+        if (row.chapterId !== undefined && typeof row.chapterId !== 'string') {
+          throw new BackupError(`Invalid notes[${i}].chapterId.`)
         }
       }
       if (name === 'alerts') {
@@ -339,6 +346,14 @@ function remapRow(table: BackupTable, row: Record<string, unknown>, map: Map<ID,
   if (table === 'comments') {
     next.chapterId = mapId(map, row.chapterId as ID)
   }
+  if (table === 'notes') {
+    if (typeof row.chapterId === 'string') {
+      next.chapterId = mapId(map, row.chapterId)
+      next.id = next.chapterId
+    } else if (typeof row.id === 'string' && row.id.startsWith('project:')) {
+      next.id = `project:${next.projectId}`
+    }
+  }
   if (table === 'alerts') {
     next.sourceIds = mapIds(map, (row.sourceIds as ID[]) ?? [])
   }
@@ -353,7 +368,7 @@ function projectsFromBackup(data: BackupFile): Project[] {
 function txTables() {
   return [
     db.projects, db.timelines, db.events, db.characters, db.relations, db.trees,
-    db.timetables, db.entities, db.boards, db.references, db.chapters, db.comments, db.alerts,
+    db.timetables, db.entities, db.boards, db.references, db.chapters, db.comments, db.notes, db.alerts,
   ]
 }
 
@@ -407,6 +422,7 @@ export async function importBackup(json: BackupFile | string, mode: ImportMode) 
         }
         if (name === 'chapters' && typeof row.eventId === 'string') mapId(map, row.eventId)
         if (name === 'comments' && typeof row.chapterId === 'string') mapId(map, row.chapterId)
+        if (name === 'notes' && typeof row.chapterId === 'string') mapId(map, row.chapterId)
         if (name === 'alerts') {
           for (const id of (row.sourceIds as ID[]) ?? []) mapId(map, id)
         }
@@ -455,6 +471,7 @@ export async function importBackup(json: BackupFile | string, mode: ImportMode) 
       await db.references.bulkPut(asRows<Reference>(remapped.references))
       await db.chapters.bulkPut(asRows<Chapter>(remapped.chapters))
       await db.comments.bulkPut(asRows<ChapterComment>(remapped.comments))
+      await db.notes.bulkPut(asRows<StoryNote>(remapped.notes))
       await db.alerts.bulkPut(asRows<ArchivistAlert>(remapped.alerts))
     })
     return { projects: remappedProjects.length, rows, idMap: map }
@@ -477,6 +494,7 @@ export async function importBackup(json: BackupFile | string, mode: ImportMode) 
       ['references', db.references as never],
       ['chapters', db.chapters as never],
       ['comments', db.comments as never],
+      ['notes', db.notes as never],
       ['alerts', db.alerts as never],
     ]
     for (const [name, table] of writers) {

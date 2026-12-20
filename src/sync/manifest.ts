@@ -34,6 +34,7 @@ export const TABLE_GROUP: Record<SyncTable, TableGroup> = {
   projects: 'projects',
   chapters: 'chapters',
   comments: 'notes',
+  notes: 'notes',
   timelines: 'timeline',
   events: 'timeline',
   characters: 'cast',
