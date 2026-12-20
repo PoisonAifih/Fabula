@@ -2,10 +2,13 @@ export type BackLocationState = {
   from?: string
 }
 
-/** Label a pathname for the Settings/extra back control. */
+/** Label a pathname for the Settings/Help back control. */
 export function backLabelForPath(path: string | null | undefined): string {
   if (!path || path === '/') return 'Library'
-  const m = path.match(/^\/p\/[^/]+\/([^/?#]+)/)
+  const clean = path.split(/[?#]/)[0]
+  if (clean === '/settings') return 'Settings'
+  if (clean === '/help') return 'Help'
+  const m = clean.match(/^\/p\/[^/]+\/([^/?#]+)/)
   if (!m) return 'Back'
   const tab = m[1]
   const labels: Record<string, string> = {
@@ -31,9 +34,11 @@ export function resolveBackTarget(opts: {
   stateFrom?: string | null
   historyLength?: number
   historyIndex?: number
+  currentPath?: string
 }): { kind: 'path'; path: string; label: string } | { kind: 'history'; label: string } {
   const from = opts.stateFrom?.trim()
-  if (from && from !== '/settings' && !from.startsWith('/settings?')) {
+  const self = opts.currentPath ?? '/settings'
+  if (from && from !== self && !from.startsWith(`${self}?`)) {
     return { kind: 'path', path: from, label: backLabelForPath(from) }
   }
   // HashRouter / Browser: if we can go back in session history
@@ -51,5 +56,11 @@ export function resolveBackTarget(opts: {
 export function settingsLinkState(pathname: string, search = ''): BackLocationState {
   const from = `${pathname}${search}`
   if (!from || from === '/settings') return {}
+  return { from }
+}
+
+export function helpLinkState(pathname: string, search = ''): BackLocationState {
+  const from = `${pathname}${search}`
+  if (!from || from === '/help') return {}
   return { from }
 }

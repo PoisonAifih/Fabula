@@ -3,9 +3,10 @@ import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Library from './screens/Library'
 import ProjectShell from './screens/ProjectShell'
 import SettingsScreen from './screens/settings/SettingsScreen'
+import HelpScreen from './screens/help/HelpScreen'
 import NotFoundScreen from './screens/NotFoundScreen'
 import { useOwnerBootstrap } from './api/owner'
-import { settingsLinkState } from './lib/navBack'
+import { helpLinkState, settingsLinkState } from './lib/navBack'
 import { syncEngine } from './sync/engine'
 import { useTheme } from './theme/useTheme'
 
@@ -23,6 +24,14 @@ export default function App() {
       {onLibrary && (
         <div className="library-top-actions">
           <Link
+            to="/help"
+            state={helpLinkState(location.pathname, location.search)}
+            className="btn"
+            title="Help"
+          >
+            Help
+          </Link>
+          <Link
             to="/settings"
             state={settingsLinkState(location.pathname, location.search)}
             className="btn"
@@ -38,6 +47,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Library />} />
         <Route path="/settings" element={<SettingsScreen />} />
+        <Route path="/help" element={<HelpScreen />} />
         <Route path="/p/:projectId" element={<Navigate to="overview" replace />} />
         <Route path="/p/:projectId/:tab" element={<ProjectShell />} />
         <Route path="/p/:projectId/:tab/:entityId" element={<ProjectShell />} />

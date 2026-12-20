@@ -1,16 +1,9 @@
+import { matchesSaveEverywhere, matchesSaveLocal, type KeyEventLike } from '../../lib/shortcuts'
+
 export type SaveShortcutKind = 'local' | 'everywhere'
 
-export function saveShortcutKind(e: {
-  ctrlKey: boolean
-  metaKey: boolean
-  shiftKey: boolean
-  altKey?: boolean
-  repeat?: boolean
-  key: string
-}): SaveShortcutKind | null {
-  if (e.repeat) return null
-  if (e.altKey) return null
-  if (!(e.ctrlKey || e.metaKey)) return null
-  if (e.key.toLowerCase() !== 's') return null
-  return e.shiftKey ? 'everywhere' : 'local'
+export function saveShortcutKind(e: KeyEventLike & { shiftKey: boolean }): SaveShortcutKind | null {
+  if (matchesSaveEverywhere(e)) return 'everywhere'
+  if (matchesSaveLocal(e)) return 'local'
+  return null
 }

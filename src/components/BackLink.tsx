@@ -7,6 +7,7 @@ export default function BackLink({ className = 'back' }: { className?: string })
   const state = (location.state ?? {}) as BackLocationState
   const target = resolveBackTarget({
     stateFrom: state.from,
+    currentPath: location.pathname,
     historyLength: typeof window !== 'undefined' ? window.history.length : 1,
     historyIndex: typeof window !== 'undefined'
       ? (window.history.state as { idx?: number } | null)?.idx

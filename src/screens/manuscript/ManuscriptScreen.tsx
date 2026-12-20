@@ -52,6 +52,10 @@ import CommentsPanel from './CommentsPanel'
 import NotesPanel from './NotesPanel'
 import { saveShortcutKind } from './saveShortcut'
 import {
+  chapterReorderShortcut, editorZoomShortcut, matchesAddComment,
+  matchesCancelReorder, matchesToggleNotes, matchesZoomWheel,
+} from '../../lib/shortcuts'
+import {
   CommentMark, collectCommentIds, quoteForComment, stripCommentSlice,
 } from '../../manuscript/commentMark'
 import {
@@ -460,7 +464,7 @@ function ChapterList({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
+      if (!matchesCancelReorder(e)) return
       if (!dragRef.current) return
       suppressClickRef.current = true
       stopWin()
@@ -497,14 +501,10 @@ function ChapterList({
                 aria-label={`${title}. Alt+ArrowUp or Alt+ArrowDown to reorder.`}
                 onPointerDown={(e) => onPointerDown(e, c.id, i)}
                 onKeyDown={(e) => {
-                  if (!e.altKey) return
-                  if (e.key === 'ArrowUp') {
-                    e.preventDefault()
-                    void moveByKeyboard(c.id, -1)
-                  } else if (e.key === 'ArrowDown') {
-                    e.preventDefault()
-                    void moveByKeyboard(c.id, 1)
-                  }
+                  const dir = chapterReorderShortcut(e)
+                  if (!dir) return
+                  e.preventDefault()
+                  void moveByKeyboard(c.id, dir)
                 }}
               >
                 <span className="ms-item-grip" aria-hidden>⠿</span>
@@ -869,19 +869,14 @@ function ChapterPane({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey)) return
+      const action = editorZoomShortcut(e)
+      if (!action) return
       const t = e.target as HTMLElement | null
       if (!t?.closest?.('.ms-page-wrap, .ProseMirror, .ms-html-pre, .ms-published-frame')) return
-      if (e.key === '=' || e.key === '+') {
-        e.preventDefault()
-        setZoom((z) => z + ZOOM_STEP)
-      } else if (e.key === '-' || e.key === '_') {
-        e.preventDefault()
-        setZoom((z) => z - ZOOM_STEP)
-      } else if (e.key === '0') {
-        e.preventDefault()
-        setZoom(100)
-      }
+      e.preventDefault()
+      if (action === 'in') setZoom((z) => z + ZOOM_STEP)
+      else if (action === 'out') setZoom((z) => z - ZOOM_STEP)
+      else setZoom(100)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -891,7 +886,7 @@ function ChapterPane({
     const el = pageWrapRef.current
     if (!el) return
     const onWheel = (e: WheelEvent) => {
-      if (!(e.ctrlKey || e.metaKey)) return
+      if (!matchesZoomWheel(e)) return
       e.preventDefault()
       setZoom((z) => z + (e.deltaY < 0 ? ZOOM_STEP : -ZOOM_STEP))
     }
@@ -1289,11 +1284,11 @@ function ChapterPane({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.altKey && e.key.toLowerCase() === 'm') {
+      if (matchesAddComment(e)) {
         e.preventDefault()
         beginComment()
       }
-      if ((e.ctrlKey || e.metaKey) && e.altKey && (e.code === 'KeyN' || e.key.toLowerCase() === 'n')) {
+      if (matchesToggleNotes(e)) {
         e.preventDefault()
         toggleNotesRef.current()
       }

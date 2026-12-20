@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import BackLink from '../../components/BackLink'
+import { helpLinkState } from '../../lib/navBack'
 import {
   formatSyncPill, refreshOwner, signOutOwner, useDeviceFlow,
   useOwnerState, useSyncStatus,
@@ -43,6 +45,7 @@ import { useTheme } from '../../theme/useTheme'
 import './settings.css'
 
 export default function SettingsScreen() {
+  const location = useLocation()
   const owner = useOwnerState()
   const sync = useSyncStatus()
   const { theme, toggle } = useTheme()
@@ -67,7 +70,16 @@ export default function SettingsScreen() {
     <main className="settings page">
       <header className="settings-head">
         <BackLink />
-        <h1>Settings</h1>
+        <div className="settings-row" style={{ justifyContent: 'space-between' }}>
+          <h1>Settings</h1>
+          <Link
+            to="/help"
+            state={helpLinkState(location.pathname, location.search)}
+            className="btn"
+          >
+            Help
+          </Link>
+        </div>
       </header>
 
       <StorageSyncSettings />
@@ -222,6 +234,7 @@ export default function SettingsScreen() {
 
       <footer className="settings-footer">
         <span>Fabula runs in your browser.</span>
+        <Link to="/help" state={helpLinkState(location.pathname, location.search)}>Help</Link>
         <a href="./privacy.html" target="_blank" rel="noopener noreferrer">Privacy policy</a>
       </footer>
     </main>
