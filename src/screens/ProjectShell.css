@@ -33,6 +33,7 @@
   box-shadow: inset -6px 0 14px rgba(60,35,15,0.2);
 }
 
+.rail-account { width: 100%; flex: none; }
 .rail-brand {
   display: flex; align-items: center; justify-content: flex-start;
   text-decoration: none; margin-bottom: 2px;
