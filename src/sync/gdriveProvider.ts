@@ -2,7 +2,7 @@ import {
   DRIVE_APPDATA_SCOPE, ensureAppDataToken, getGoogleAccessToken, getGoogleRemembered,
   grantedGoogleScopes, hasLiveGoogleScope, isGoogleSessionKnown,
 } from '../gdocs/auth'
-import { MANIFEST_KEY, parseManifest } from './manifest'
+import { emptyManifest, MANIFEST_KEY, parseManifestStrict, type ManifestEntry } from './manifest'
 import type { PutFileOpts, SyncProvider } from './provider'
 
 const FLAT_PREFIX = 'fabula-sync__'
@@ -12,6 +12,9 @@ type FileMeta = { id: string; etag?: string; modifiedTime?: string }
 type DriveFile = {
   id: string
   name: string
+  parents?: string[]
+  mimeType?: string
+  size?: string
   md5Checksum?: string
   modifiedTime?: string
 }
@@ -156,7 +159,7 @@ async function listAppDataFiles(): Promise<DriveFile[]> {
     const page = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''
     const res = await driveFetch(
       `/drive/v3/files?spaces=appDataFolder&q=${q}&pageSize=1000${page}`
-      + '&fields=nextPageToken,files(id,name,md5Checksum,modifiedTime)',
+      + '&fields=nextPageToken,files(id,name,parents,mimeType,size,md5Checksum,modifiedTime)',
     )
     if (!res.ok) throw await driveError(res, 'Drive list failed')
     const json = await res.json() as { files?: DriveFile[]; nextPageToken?: string }
@@ -173,7 +176,7 @@ async function deleteById(id: string) {
   if (res.status !== 404 && !res.ok) throw await driveError(res, 'Drive delete failed')
 }
 
-async function refreshIndex(opts?: { dedupe?: boolean }): Promise<Map<string, DriveFile[]>> {
+async function refreshIndex(opts?: { dedupe?: boolean }) {
   const files = await listAppDataFiles()
   const map = new Map<string, DriveFile[]>()
   for (const f of files) {
@@ -194,15 +197,114 @@ async function refreshIndex(opts?: { dedupe?: boolean }): Promise<Map<string, Dr
     }
   }
   nameIndex = map
-  return map
+  return { map, files }
 }
 
 async function indexedMeta(key: string): Promise<FileMeta | null> {
-  const index = nameIndex ?? await refreshIndex()
+  const index = nameIndex ?? (await refreshIndex()).map
   const files = index.get(driveFlatName(key))
   if (!files?.length) return null
   const file = pickNewest(files)
   return { id: file.id, etag: file.md5Checksum, modifiedTime: file.modifiedTime }
+}
+
+// Old libraries have one or more roots with separate chapters and groups folders.
+// Keep these IDs out of the writable flat index, even during migration.
+function legacyFolders(files: DriveFile[]) {
+  const children = new Map<string, DriveFile[]>()
+  for (const file of files) {
+    for (const parent of file.parents ?? []) {
+      const list = children.get(parent) ?? []
+      list.push(file)
+      children.set(parent, list)
+    }
+  }
+  const folder = (f: DriveFile) => !f.mimeType || f.mimeType === 'application/vnd.google-apps.folder'
+  return files.filter(f => f.name === 'fabula-sync' && folder(f)).map(root => {
+    const paths = new Map<string, DriveFile[]>()
+    for (const child of children.get(root.id) ?? []) {
+      if (child.name === MANIFEST_KEY) {
+        paths.set(child.name, [...(paths.get(child.name) ?? []), child])
+      } else if (folder(child) && ['chapters', 'groups'].includes(child.name)) {
+        for (const file of children.get(child.id) ?? []) {
+          const key = child.name + '/' + file.name
+          paths.set(key, [...(paths.get(key) ?? []), file])
+        }
+      }
+    }
+    return paths
+  })
+}
+
+function download(file: DriveFile) {
+  return withBackoff(async () => {
+    const res = await driveFetch('/drive/v3/files/' + file.id + '?alt=media')
+    if (!res.ok) throw await driveError(res, 'Drive get failed')
+    return res.text()
+  })
+}
+
+async function legacySnapshot(folders: ReturnType<typeof legacyFolders>) {
+  const candidates = folders.flatMap(paths =>
+    (paths.get(MANIFEST_KEY) ?? []).map(file => ({ paths, file })))
+  if (!candidates.length) {
+    if (folders.some(paths => paths.size > 0)) throw new Error('Older Drive files found without a manifest')
+    return null
+  }
+  candidates.sort((a, b) =>
+    (b.file.modifiedTime ?? '').localeCompare(a.file.modifiedTime ?? '') ||
+    Number(b.file.size ?? 0) - Number(a.file.size ?? 0))
+
+  const merged = emptyManifest()
+  const sources = new Map<string, Map<string, DriveFile[]>>()
+  for (const { paths, file } of candidates) {
+    const manifest = parseManifestStrict(await download(file))
+    for (const [id, entry] of Object.entries(manifest.records)) {
+      if (merged.records[id]?.updatedAt >= entry.updatedAt) continue
+      merged.records[id] = entry
+      sources.set(id, paths)
+    }
+  }
+
+  // A single logical group may contain winning rows from several roots.
+  const reads = new Map<string, Map<DriveFile, ManifestEntry[]>>()
+  for (const [id, entry] of Object.entries(merged.records)) {
+    // Some old clients created the data directory in a second root.
+    const files = sources.get(id)?.get(entry.key) ?? folders.flatMap(paths => paths.get(entry.key) ?? [])
+    if (!files.length) throw new Error('Missing older Drive file: ' + entry.key)
+    const file = pickNewest(files)
+    const parts = reads.get(entry.key) ?? new Map<DriveFile, ManifestEntry[]>()
+    const rows = parts.get(file) ?? []
+    rows.push(entry)
+    parts.set(file, rows)
+    reads.set(entry.key, parts)
+  }
+  const body = JSON.stringify(merged)
+  return {
+    body,
+    async read(key: string) {
+      if (key === MANIFEST_KEY) return { body }
+      const parts = reads.get(key)
+      if (!parts) return null
+      const group: Record<string, unknown[]> = {}
+      for (const [file, entries] of parts) {
+        const raw = await download(file)
+        const data = JSON.parse(raw)
+        if (key.startsWith('chapters/')) {
+          if (data.id !== entries[0].id) throw new Error('Unexpected chapter in ' + key)
+          return { body: raw }
+        }
+        const wanted = new Set(entries.map(e => e.table + ':' + e.id))
+        for (const table of new Set(entries.map(e => e.table))) {
+          for (const row of data[table] ?? []) {
+            if (wanted.delete(table + ':' + row.id)) (group[table] ??= []).push(row)
+          }
+        }
+        if (wanted.size) throw new Error('Missing records in ' + key)
+      }
+      return { body: JSON.stringify(group) }
+    },
+  }
 }
 
 export type DriveInspectReport = {
@@ -220,32 +322,32 @@ export async function inspectGoogleDriveSync(): Promise<DriveInspectReport> {
   const account = getGoogleRemembered()?.loginHint ?? null
   const scopes = grantedGoogleScopes()
   try {
-    const map = await refreshIndex({ dedupe: false })
-    let duplicates = 0
-    let fileCount = 0
+    const { map, files } = await refreshIndex({ dedupe: false })
+    const folders = legacyFolders(files)
+    const oldFiles = folders.flatMap(paths => [...paths.entries()].flatMap(([key, list]) =>
+      list.map(() => '  fabula-sync/' + key)))
+    let duplicates = Math.max(0, folders.length - 1)
+    let fileCount = oldFiles.length
     for (const list of map.values()) {
       fileCount += list.length
       if (list.length > 1) duplicates += list.length - 1
     }
     const manFiles = map.get(driveFlatName(MANIFEST_KEY)) ?? []
-    let manifestAbsent = manFiles.length === 0
+    const manifestBody = manFiles.length
+      ? await download(pickNewest(manFiles))
+      : (await legacySnapshot(folders))?.body
+    const manifestAbsent = !manifestBody
     const recordsByTable: Record<string, number> = {}
-    if (!manifestAbsent) {
-      const keep = pickNewest(manFiles)
-      const res = await driveFetch(`/drive/v3/files/${keep.id}?alt=media`)
-      if (res.status === 404) manifestAbsent = true
-      else if (!res.ok) throw await driveError(res, 'Drive get failed')
-      else {
-        const man = parseManifest(await res.text())
-        for (const e of Object.values(man.records)) {
-          recordsByTable[e.table] = (recordsByTable[e.table] ?? 0) + 1
-        }
+    if (manifestBody) {
+      for (const entry of Object.values(parseManifestStrict(manifestBody).records)) {
+        recordsByTable[entry.table] = (recordsByTable[entry.table] ?? 0) + 1
       }
     }
     const lines = [
       `Account: ${account ?? '(unknown)'}`,
       `Scopes: ${scopes.join(' ') || '(none)'}`,
       `Files: ${fileCount}`,
+      'Older Drive folders: ' + folders.length, ...oldFiles,
       `Duplicates: ${duplicates}`,
       manifestAbsent ? 'Manifest: not found' : 'Manifest records:',
       ...Object.entries(recordsByTable).sort().map(([t, n]) => `  ${t}: ${n}`),
@@ -272,7 +374,12 @@ export async function inspectGoogleDriveSync(): Promise<DriveInspectReport> {
 }
 
 export function createGoogleDriveProvider(): SyncProvider {
+  let legacy: Awaited<ReturnType<typeof legacySnapshot>> = null
   let manifest: { etag: string; body: string } | undefined
+  function finishManifest(body: string, etag?: string) {
+    legacy = null
+    manifest = etag ? { etag, body } : undefined
+  }
   const provider: SyncProvider = {
     id: 'gdrive',
     label: 'Google Drive',
@@ -283,11 +390,16 @@ export function createGoogleDriveProvider(): SyncProvider {
     async disconnect() {
       // Token revoke is global; Storage UI may call disconnectGoogleDocs separately.
     },
+    needsFullUpload: () => !!legacy,
     async listManifest() {
       try {
-        await refreshIndex()
+        legacy = null
+        const { files } = await refreshIndex()
         const meta = await indexedMeta(MANIFEST_KEY)
-        if (!meta) return null
+        if (!meta) {
+          legacy = await legacySnapshot(legacyFolders(files))
+          return legacy?.body ?? null
+        }
         if (meta.etag && manifest?.etag === meta.etag) return manifest.body
         const file = await provider.getFile(MANIFEST_KEY)
         if (file?.etag) manifest = { etag: file.etag, body: file.body }
@@ -298,6 +410,7 @@ export function createGoogleDriveProvider(): SyncProvider {
       }
     },
     async getFile(key: string) {
+      if (legacy) return legacy.read(key)
       return withBackoff(async () => {
         const meta = await indexedMeta(key)
         if (!meta) return null
@@ -331,7 +444,7 @@ export function createGoogleDriveProvider(): SyncProvider {
             const json = await res.json() as { id: string; md5Checksum?: string }
             const next = { id: json.id, etag: json.md5Checksum }
             nameIndex?.set(driveName, [{ id: next.id, name: driveName, md5Checksum: next.etag }])
-            if (key === MANIFEST_KEY && next.etag) manifest = { etag: next.etag, body }
+            if (key === MANIFEST_KEY) finishManifest(body, next.etag)
             return { etag: next.etag }
           }
         }
@@ -357,7 +470,7 @@ export function createGoogleDriveProvider(): SyncProvider {
         const json = await res.json() as { id: string; md5Checksum?: string }
         const next = { id: json.id, etag: json.md5Checksum }
         nameIndex?.set(driveName, [{ id: next.id, name: driveName, md5Checksum: next.etag }])
-        if (key === MANIFEST_KEY && next.etag) manifest = { etag: next.etag, body }
+        if (key === MANIFEST_KEY) finishManifest(body, next.etag)
         return { etag: next.etag }
       })
     },

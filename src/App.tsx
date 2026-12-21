@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Library from './screens/Library'
 import ProjectShell from './screens/ProjectShell'
@@ -9,6 +9,29 @@ import { useOwnerBootstrap } from './api/owner'
 import { helpLinkState, settingsLinkState } from './lib/navBack'
 import { syncEngine } from './sync/engine'
 import { useTheme } from './theme/useTheme'
+
+function DriveResult() {
+  const [message, setMessage] = useState('')
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>
+    function show(event: Event) {
+      clearTimeout(timer)
+      setMessage((event as CustomEvent<string>).detail)
+      timer = setTimeout(() => setMessage(''), 15000)
+    }
+    window.addEventListener('fabula:drive-result', show)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('fabula:drive-result', show)
+    }
+  }, [])
+  return message ? (
+    <div className="drive-result" role="status">
+      {message}
+      <button type="button" aria-label="Dismiss" onClick={() => setMessage('')}>&times;</button>
+    </div>
+  ) : null
+}
 
 export default function App() {
   useOwnerBootstrap()
@@ -21,6 +44,7 @@ export default function App() {
   }, [])
   return (
     <>
+      <DriveResult />
       {onLibrary && (
         <div className="library-top-actions">
           <Link

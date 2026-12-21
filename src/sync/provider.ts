@@ -8,6 +8,7 @@ export type SyncProvider = {
   isConfigured(): boolean
   connect(): Promise<void>
   disconnect(): Promise<void>
+  needsFullUpload?(): boolean
   listManifest(): Promise<string | null>
   getFile(key: string): Promise<{ body: string; etag?: string } | null>
   putFile(

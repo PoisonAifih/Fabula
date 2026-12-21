@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { formatSyncPill, useOwnerState, useSyncStatus } from '../api/owner'
@@ -35,7 +36,9 @@ export default function AccountChip() {
   const profile = getGoogleProfile()
   const email = profile?.email || getGoogleRemembered()?.loginHint
   const name = profile?.name.split(/\s+/)[0] || email?.split('@')[0] || 'Google account'
-  const status = provider === 'local' ? 'Saved on this device' : formatSyncPill(owner, sync) || 'Waiting to sync'
+  const status = provider === 'local' ? 'Saved on this device'
+    : provider === 'gdrive' && sync.kind === 'idle' && sync.detail
+      ? sync.detail : formatSyncPill(owner, sync) || 'Waiting to sync'
   const dot = sync.kind === 'syncing' ? 'busy'
     : sync.kind === 'idle' && sync.lastAt && provider !== 'local' ? 'synced' : 'attention'
 
@@ -52,7 +55,9 @@ export default function AccountChip() {
       if (!panel || !button) return
       const rect = button.getBoundingClientRect()
       panel.style.left = Math.max(8, Math.min(rect.left, innerWidth - panel.offsetWidth - 8)) + 'px'
-      panel.style.top = Math.max(8, Math.min(rect.bottom + 6, innerHeight - panel.offsetHeight - 8)) + 'px'
+      const top = Math.max(8, rect.bottom + 6)
+      panel.style.top = top + 'px'
+      panel.style.maxHeight = Math.max(0, innerHeight - top - 8) + 'px'
     }
     function outside(e: PointerEvent) {
       if (!panel?.contains(e.target as Node) && !button?.contains(e.target as Node)) setOpen(false)
@@ -114,7 +119,7 @@ export default function AccountChip() {
         <span className="account-name">{name}</span>
         <span className={'account-dot ' + dot} role="img" aria-label={status} />
       </button>
-      {open && (
+      {open && createPortal(
         <div ref={menu} className="account-menu" id={id} role="menu" aria-label="Account"
           onKeyDown={e => {
             if (e.key === 'Escape') { e.preventDefault(); close(); return }
@@ -135,7 +140,7 @@ export default function AccountChip() {
           <Link role="menuitem" to="/settings" state={state}>Storage &amp; backup</Link>
           <Link role="menuitem" to="/help" state={state}>Help</Link>
           <button type="button" role="menuitem" onClick={signOut}>Sign out</button>
-        </div>
+        </div>, document.body
       )}
     </>
   )

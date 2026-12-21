@@ -179,6 +179,9 @@ export async function syncViaFiles(opts: {
   const remoteCount = Object.keys(remoteMan.records).length
 
   const empty = await localLibraryEmpty(database)
+  const found = Object.values(remoteMan.records).filter(e => e.table === 'chapters' && !e.deleted).length
+  const noStories = 'Nothing on Drive for this account yet. If your story is on another device, open Fabula there and press Sync now.'
+  let restoredChapters = 0
   const entries = Object.entries(remoteMan.records)
     .filter(([key, row]) => empty || ack[key]?.hash !== row.hash || ack[key]?.updatedAt !== row.updatedAt)
     .map(([, row]) => row)
@@ -191,6 +194,7 @@ export async function syncViaFiles(opts: {
       remoteWrites.add(tx)
       const local = await target.get(remote.id) as Row | undefined
       await applyRemoteRow(database, table, remote, ack, local)
+      if (table === 'chapters' && !remote.deletedAt && (!local || remote.updatedAt > local.updatedAt)) restoredChapters++
       if (local && local.updatedAt > remote.updatedAt) {
         await database.dirty.put({ id: table + ':' + local.id, table, rowId: local.id })
       }
@@ -223,11 +227,13 @@ export async function syncViaFiles(opts: {
   }
 
   if (await localLibraryEmpty(database)) {
-    return { detail: drive && remoteAbsent ? 'Nothing found on Drive for this account yet' : undefined }
+    return { detail: drive ? noStories : undefined }
   }
 
   const dirty = await database.dirty.toArray()
+  // A flat manifest must never point at files that exist only in an older folder.
   const full = !remoteCount || (!empty && !Object.keys(ack).length)
+    || (dirty.length > 0 && provider.needsFullUpload?.())
   const chapters = new Set<string>()
   const groups = new Set<TableGroup>()
   for (const row of dirty) {
@@ -292,6 +298,13 @@ export async function syncViaFiles(opts: {
         if (current && current.revision === row.revision) await database.dirty.delete(row.id)
       }
     })
+  }
+  if (drive) {
+    if (!remoteCount) return { detail: noStories }
+    const count = found + (found === 1 ? ' chapter' : ' chapters')
+    const outcome = found > 0 && restoredChapters === found ? 'restored'
+      : restoredChapters ? 'restored ' + restoredChapters : 'up to date'
+    return { detail: 'Found ' + count + ' on Drive — ' + outcome }
   }
   return { detail: 'Up to date' }
 }

@@ -1,8 +1,11 @@
+import 'fake-indexeddb/auto'
+import { createFabulaDb } from '../src/db/db'
+import { syncViaFiles } from '../src/sync/fileSync'
 import assert from 'node:assert/strict'
 import {
-  createGoogleDriveProvider, driveFlatName, driveSyncToken, setDriveTestHooks,
+  createGoogleDriveProvider, driveFlatName, driveSyncToken, inspectGoogleDriveSync, setDriveTestHooks,
 } from '../src/sync/gdriveProvider'
-import { MANIFEST_KEY } from '../src/sync/manifest'
+import { emptyManifest, recordFileKey, MANIFEST_KEY } from '../src/sync/manifest'
 
 type Store = Map<string, string>
 
@@ -25,6 +28,7 @@ const sessionMap: Store = new Map()
 localMap.set('fabula.googleClientId', 'test-client.apps.googleusercontent.com')
 
 type DriveRow = {
+  parents?: string[]
   id: string
   name: string
   body: string
@@ -48,7 +52,7 @@ function fakeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Respon
 
   if (u.pathname === '/drive/v3/files' && method === 'GET') {
     const list = [...files.values()].map((f) => ({
-      id: f.id, name: f.name, md5Checksum: f.md5Checksum, modifiedTime: f.modifiedTime,
+      id: f.id, name: f.name, parents: f.parents, md5Checksum: f.md5Checksum, modifiedTime: f.modifiedTime,
     }))
     return Promise.resolve(new Response(JSON.stringify({ files: list }), { status: 200 }))
   }
@@ -147,6 +151,72 @@ await provider.listManifest()
 const namesAfter = [...files.values()].filter((f) => f.name === 'fabula-sync__chapters__c1.json')
 assert.equal(namesAfter.length, 1, `duplicates left: ${namesAfter.map((f) => f.id)}`)
 assert.equal(JSON.parse(namesAfter[0].body).title, 'Newest')
+
+// A newer folder may still have an older copy of an individual record.
+{
+  files.clear()
+  const db = createFabulaDb('drive-legacy')
+  const drive = createGoogleDriveProvider()
+  const sync = () => syncViaFiles({ provider: drive, database: db })
+  assert.match((await sync()).detail!, /Nothing on Drive.*Sync now/)
+  function seed(root: string, version: number) {
+    const manifest = emptyManifest()
+    function add(id: string, name: string, parent: string, data: unknown = {}) {
+      const body = JSON.stringify(data)
+      files.set(id, { id, name, parents: [parent], body, modifiedTime: new Date(version).toISOString(), md5Checksum: md5(body) })
+    }
+    add(root, 'fabula-sync', 'appDataFolder')
+    add(root + 'g', 'groups', root)
+    add(root + 'c', 'chapters', root)
+    const projects = [{ id: 'shared', updatedAt: version, title: root }, { id: root, updatedAt: 1, title: root }]
+    add(root + 'projects', 'projects.json', root + 'g', { projects })
+    for (const table of ['projects', 'chapters'] as const) {
+      const rows = table === 'projects' ? projects : [
+        { id: 'shared', updatedAt: 10 - version, title: root, projectId: 'shared' },
+        { id: root, updatedAt: 1, title: root, projectId: root },
+      ]
+      for (const row of rows) {
+        const key = recordFileKey(table, row.id)
+        manifest.records[table + ':' + row.id] = {
+          id: row.id, table, key, updatedAt: row.updatedAt, hash: md5(JSON.stringify(row)),
+        }
+        if (table === 'chapters') add(root + 'c' + row.id, row.id + '.json', root + 'c', row)
+      }
+    }
+    add(root + 'm', MANIFEST_KEY, root, manifest)
+  }
+  seed('older', 1)
+  seed('newer', 2)
+  // One chapter was stored under a third, manifest-less folder.
+  files.set('split', { ...files.get('older')!, id: 'split' })
+  files.set('splitc', { ...files.get('olderc')!, id: 'splitc', parents: ['split'] })
+  files.get('oldercolder')!.parents = ['splitc']
+  const original = structuredClone(files)
+  const report = await inspectGoogleDriveSync()
+  assert.match(report.text, /fabula-sync\/groups\/projects.json/)
+  assert.equal(report.recordsByTable.chapters, 3)
+  assert.match((await sync()).detail!, /Found 3 chapters on Drive.*restored/)
+  assert.equal(await db.projects.count(), 3)
+  assert.equal(await db.chapters.count(), 3)
+  assert.equal((await db.projects.get('shared'))?.title, 'newer')
+  assert.equal((await db.chapters.get('shared'))?.title, 'older')
+  assert.deepEqual(files, original)
+
+  await db.chapters.update('older', { title: 'Edited', updatedAt: 11 })
+  await db.dirty.put({ id: 'chapters:older', table: 'chapters', rowId: 'older' })
+  await sync()
+  for (const [id, row] of original) assert.deepEqual(files.get(id), row)
+  for (const [id, row] of files) if (!original.has(id)) assert.ok(row.name.startsWith('fabula-sync__'))
+  // A broken old manifest must be ignored once the flat copy is published.
+  files.get('newerm')!.body = 'broken'
+  const fresh = createFabulaDb('drive-flat')
+  await syncViaFiles({ provider: createGoogleDriveProvider(), database: fresh })
+  assert.equal(await fresh.chapters.count(), 3)
+  assert.equal((await fresh.chapters.get('older'))?.title, 'Edited')
+  assert.equal(await fresh.projects.count(), 3)
+  await fresh.delete()
+  await db.delete()
+}
 
 // 403 permanent is not retried as a hang
 {

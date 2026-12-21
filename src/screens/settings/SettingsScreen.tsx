@@ -524,7 +524,7 @@ function StorageSyncSettings() {
     void connectDriveSync()
       .then(() => {
         setProvider('gdrive')
-        setMsg('Google Drive is connected. Your work is uploading.')
+        setMsg('Google Drive is connected.')
       })
       .catch((e) => {
         setFriendly(friendlyGoogleError(e))
