@@ -1,6 +1,6 @@
 import {
   useCallback, useEffect, useMemo, useRef, useState,
-  type CSSProperties, type MutableRefObject, type PointerEvent as ReactPointerEvent,
+  type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
@@ -70,6 +70,28 @@ import './manuscript.css'
 const PASTE_ID = '__paste__'
 
 type ViewMode = 'write' | 'html' | 'published' | 'skin'
+
+const SIDE_WIDTH_KEY = 'fabula.msSideWidth'
+const SIDE_WIDTH_DEFAULT = 280
+const SIDE_WIDTH_MIN = 240
+const SIDE_WIDTH_MAX = 640
+
+function clampSideWidth(width: number, areaWidth: number): number {
+  const max = Math.max(SIDE_WIDTH_MIN, Math.min(SIDE_WIDTH_MAX, areaWidth * 0.6))
+  return Math.round(Math.min(max, Math.max(SIDE_WIDTH_MIN, width)))
+}
+
+function loadSideWidth(): number {
+  try {
+    const raw = Number(localStorage.getItem(SIDE_WIDTH_KEY))
+    if (Number.isFinite(raw) && raw > 0) return raw
+  } catch { /* */ }
+  return SIDE_WIDTH_DEFAULT
+}
+
+function saveSideWidth(width: number) {
+  try { localStorage.setItem(SIDE_WIDTH_KEY, String(width)) } catch { /* */ }
+}
 
 function checkOpenKey(projectId: ID) {
   return `fabula.msCheck.${projectId}`
@@ -786,6 +808,13 @@ function ChapterPane({
   const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.innerWidth < 800)
   const [htmlDraft, setHtmlDraft] = useState<string | null>(null)
   const pageWrapRef = useRef<HTMLDivElement>(null)
+  const checkLayoutRef = useRef<HTMLDivElement>(null)
+  const [sideWidth, setSideWidth] = useState(() => loadSideWidth())
+  const [sideResizing, setSideResizing] = useState(false)
+  const sideDragRef = useRef<{ startX: number; startWidth: number; pointerId: number } | null>(null)
+  const sideWidthRef = useRef(sideWidth)
+  const sidePreferredRef = useRef(sideWidth)
+  const sideShownRef = useRef({ check: false, comments: false, notes: false })
   const publishedFitStop = useRef<(() => void) | null>(null)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const saveMenuRef = useRef<SaveMenuHandle>(null)
@@ -1209,6 +1238,88 @@ function ChapterPane({
     setCommentsPanel(false)
     setNotesPanel(false)
   }
+
+  const sideAreaWidth = () => checkLayoutRef.current?.clientWidth || window.innerWidth
+
+  const applySideWidth = (width: number) => {
+    const next = clampSideWidth(width, sideAreaWidth())
+    sidePreferredRef.current = next
+    sideWidthRef.current = next
+    setSideWidth(next)
+    saveSideWidth(next)
+  }
+
+  useEffect(() => {
+    const fit = () => {
+      const next = clampSideWidth(sidePreferredRef.current, sideAreaWidth())
+      sideWidthRef.current = next
+      setSideWidth(next)
+    }
+    fit()
+    const layout = checkLayoutRef.current
+    const observer = layout ? new ResizeObserver(fit) : null
+    if (layout && observer) observer.observe(layout)
+    window.addEventListener('resize', fit)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', fit)
+    }
+  }, [])
+
+  const onSideResizeDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    sideDragRef.current = {
+      startX: e.clientX,
+      startWidth: sideWidthRef.current,
+      pointerId: e.pointerId,
+    }
+    setSideResizing(true)
+  }
+
+  const onSideResizeMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = sideDragRef.current
+    if (!drag || drag.pointerId !== e.pointerId) return
+    e.preventDefault()
+    applySideWidth(drag.startWidth + (drag.startX - e.clientX))
+  }
+
+  const onSideResizeUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = sideDragRef.current
+    if (!drag || drag.pointerId !== e.pointerId) return
+    sideDragRef.current = null
+    setSideResizing(false)
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId)
+    }
+    saveSideWidth(sideWidthRef.current)
+  }
+
+  const onSideResizeKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+    e.preventDefault()
+    applySideWidth(sideWidthRef.current + (e.key === 'ArrowLeft' ? 16 : -16))
+  }
+
+  const onSidePanelKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'Escape') return
+    e.preventDefault()
+    e.stopPropagation()
+    closeSidePanel()
+  }
+
+  const collapseButton = (
+    <button
+      type="button"
+      className="ms-side-collapse"
+      title="Collapse panel"
+      aria-label="Collapse panel"
+      onClick={closeSidePanel}
+    >
+      ›
+    </button>
+  )
 
   const toggleNotes = () => {
     if (panelOpen && sideTab === 'notes') closeSidePanel()
@@ -1894,7 +2005,11 @@ function ChapterPane({
         </div>
       )}
 
-      <div className={`ms-check-layout ${panelOpen ? `ms-side-open ms-side-tab-${sideTab}` : 'ms-side-closed'}`}>
+      <div
+        ref={checkLayoutRef}
+        className={`ms-check-layout ${panelOpen ? `ms-side-open ms-side-tab-${sideTab}` : 'ms-side-closed'}${sideResizing ? ' ms-side-resizing' : ''}`}
+        style={{ ['--ms-side-width' as string]: `${sideWidth}px` }}
+      >
       <div className="ms-page-wrap" ref={pageWrapRef} style={{ ['--ms-zoom' as string]: String(zoom / 100) }}>
         {showGdoc && viewMode === 'write' ? (
           <div className="ms-gdoc">
@@ -2046,8 +2161,34 @@ function ChapterPane({
           Notes
         </button>
       </div>
-      {panelOpen && sideTab === 'check' && (
-        <div className="ms-side-stack">
+      {panelOpen && (
+        <div
+          className="ms-side-resize"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize side panel"
+          aria-valuemin={SIDE_WIDTH_MIN}
+          aria-valuemax={Math.round(Math.max(SIDE_WIDTH_MIN, Math.min(SIDE_WIDTH_MAX, (checkLayoutRef.current?.clientWidth || window.innerWidth) * 0.6)))}
+          aria-valuenow={sideWidth}
+          tabIndex={0}
+          onPointerDown={onSideResizeDown}
+          onPointerMove={onSideResizeMove}
+          onPointerUp={onSideResizeUp}
+          onPointerCancel={onSideResizeUp}
+          onLostPointerCapture={onSideResizeUp}
+          onDoubleClick={() => applySideWidth(SIDE_WIDTH_DEFAULT)}
+          onKeyDown={onSideResizeKey}
+        />
+      )}
+      {panelOpen && sideTab === 'check' && (sideShownRef.current.check = true)}
+      {panelOpen && sideTab === 'comments' && (sideShownRef.current.comments = true)}
+      {panelOpen && sideTab === 'notes' && (sideShownRef.current.notes = true)}
+      {sideShownRef.current.check && (
+        <div
+          className={`ms-side-stack${panelOpen && sideTab === 'check' ? '' : ' ms-side-stack-hidden'}`}
+          onKeyDownCapture={onSidePanelKeyDown}
+        >
+        {collapseButton}
         <CheckPanel
           visibleIssues={check.visibleIssues}
           visibleFixed={check.visibleFixed}
@@ -2102,8 +2243,12 @@ function ChapterPane({
         />
         </div>
       )}
-      {panelOpen && sideTab === 'comments' && (
-        <div className="ms-side-stack">
+      {sideShownRef.current.comments && (
+        <div
+          className={`ms-side-stack${panelOpen && sideTab === 'comments' ? '' : ' ms-side-stack-hidden'}`}
+          onKeyDownCapture={onSidePanelKeyDown}
+        >
+          {collapseButton}
           <CommentsPanel
             comments={comments}
             quotes={commentQuotes}
@@ -2123,8 +2268,12 @@ function ChapterPane({
           />
         </div>
       )}
-      {panelOpen && sideTab === 'notes' && (
-        <div className="ms-side-stack">
+      {sideShownRef.current.notes && (
+        <div
+          className={`ms-side-stack${panelOpen && sideTab === 'notes' ? '' : ' ms-side-stack-hidden'}`}
+          onKeyDownCapture={onSidePanelKeyDown}
+        >
+          {collapseButton}
           <NotesPanel projectId={project.id} chapterId={chapter.id} />
         </div>
       )}

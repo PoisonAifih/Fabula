@@ -632,7 +632,76 @@
   grid-template-columns: minmax(0, 1fr) var(--ms-gutter) 0px;
 }
 .ms-check-layout.ms-side-open {
-  grid-template-columns: minmax(0, 1fr) var(--ms-gutter) 280px;
+  grid-template-columns: minmax(0, 1fr) var(--ms-gutter) var(--ms-side-width, 280px);
+}
+.ms-check-layout.ms-side-resizing,
+.ms-check-layout.ms-side-resizing * {
+  transition: none;
+  user-select: none;
+  cursor: col-resize;
+}
+.ms-side-stack-hidden {
+  display: none !important;
+}
+.ms-side-stack {
+  position: relative;
+}
+.ms-side-collapse {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  z-index: 4;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--paper-ink);
+  font: inherit;
+  font-size: 1.05rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.ms-side-collapse:hover,
+.ms-side-collapse:focus-visible {
+  border-color: color-mix(in srgb, var(--paper-muted) 45%, transparent);
+  background: color-mix(in srgb, var(--paper) 70%, transparent);
+}
+.ms-side-stack .ms-side-head,
+.ms-side-stack .ms-check-summary {
+  padding-right: 30px;
+}
+.ms-side-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: calc(var(--ms-side-width, 280px) - 6px);
+  width: 6px;
+  z-index: 8;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+}
+.ms-side-resize::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  background: transparent;
+}
+.ms-side-resize:hover::before,
+.ms-side-resize:focus-visible::before,
+.ms-side-resizing .ms-side-resize::before {
+  background: var(--gold);
+}
+.ms-side-resize:focus-visible {
+  outline: none;
 }
 .ms-side-open.ms-side-tab-check { --ms-active-tab: var(--ms-tab-check); }
 .ms-side-open.ms-side-tab-comments { --ms-active-tab: var(--ms-tab-comments); }
@@ -953,6 +1022,7 @@
     width: var(--ms-gutter);
   }
   .ms-side-panel { max-height: none; }
+  .ms-side-resize { display: none; }
 }
 
 @media (max-width: 800px) {
