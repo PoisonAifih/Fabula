@@ -702,6 +702,15 @@
   box-shadow: var(--shadow);
 }
 .ed-save-folder-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.ed-save-float {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1000;
+  overflow: auto;
+  max-width: calc(100vw - 16px);
+  box-sizing: border-box;
+}
 .ed-export-fieldset {
   border: none;
   margin: 0;

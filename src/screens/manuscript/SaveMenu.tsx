@@ -1,4 +1,5 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { updateChapter } from '../../db/chapters'
 import { updateProject } from '../../db/db'
@@ -51,17 +52,95 @@ const SaveMenu = forwardRef<SaveMenuHandle, {
   const [folderDraft, setFolderDraft] = useState('')
   const [needFolder, setNeedFolder] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const folderRef = useRef<HTMLDivElement>(null)
 
   useImperativeHandle(ref, () => ({ open: () => setOpen(true) }), [])
 
+  useLayoutEffect(() => {
+    if (!open && !needFolder) return
+    const place = () => {
+      const button = buttonRef.current
+      if (!button) return
+      const anchor = button.getBoundingClientRect()
+      const margin = 8
+      const gap = 4
+      const els = [menuRef.current, folderRef.current].filter((el): el is HTMLDivElement => !!el)
+      for (const el of els) el.style.maxHeight = ''
+      const sizes = els.map((el) => ({ el, w: el.offsetWidth, h: el.offsetHeight }))
+      const vw = document.documentElement.clientWidth
+      const vh = document.documentElement.clientHeight
+      const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(v, Math.max(min, max)))
+      const leftFor = (w: number, preferred: number) => {
+        let left = preferred
+        if (left + w > vw - margin) left = anchor.right - w
+        return clamp(left, margin, vw - margin - w)
+      }
+      const stackedH = sizes.reduce((n, s) => n + s.h, 0) + gap * (sizes.length - 1)
+      const rowW = sizes.reduce((n, s) => n + s.w, 0) + gap * (sizes.length - 1)
+      const sideBySide = sizes.length > 1 && stackedH > vh - margin * 2 && rowW <= vw - margin * 2
+
+      if (sideBySide) {
+        const rowH = Math.max(...sizes.map((s) => s.h))
+        let top = anchor.bottom + gap
+        if (top + rowH > vh - margin && anchor.top - gap - rowH >= margin) top = anchor.top - gap - rowH
+        top = clamp(top, margin, vh - margin - rowH)
+        let left = leftFor(rowW, anchor.left)
+        for (const s of sizes) {
+          const h = Math.min(s.h, vh - margin * 2)
+          if (h < s.h) s.el.style.maxHeight = `${h}px`
+          s.el.style.left = `${left}px`
+          s.el.style.top = `${top}px`
+          left += s.w + gap
+        }
+        return
+      }
+
+      const availH = vh - margin * 2
+      const scale = stackedH > availH ? (availH - gap * (sizes.length - 1)) / sizes.reduce((n, s) => n + s.h, 0) : 1
+      const heights = sizes.map((s) => Math.max(0, Math.floor(s.h * scale)))
+      const groupH = heights.reduce((n, h) => n + h, 0) + gap * (sizes.length - 1)
+      let top = anchor.bottom + gap
+      if (top + groupH > vh - margin && anchor.top - gap - groupH >= margin) top = anchor.top - gap - groupH
+      top = clamp(top, margin, vh - margin - groupH)
+      sizes.forEach((s, i) => {
+        if (heights[i] < s.h) s.el.style.maxHeight = `${heights[i]}px`
+        s.el.style.left = `${leftFor(s.w, anchor.left)}px`
+        s.el.style.top = `${top}px`
+        top += heights[i] + gap
+      })
+    }
+    place()
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', place, true)
+    return () => {
+      window.removeEventListener('resize', place)
+      window.removeEventListener('scroll', place, true)
+    }
+  }, [open, needFolder, err, busy])
+
   useEffect(() => {
-    if (!open) return
+    if (!open && !needFolder) return
     const onDoc = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
+      const target = e.target as Node
+      if (rootRef.current?.contains(target)) return
+      if (menuRef.current?.contains(target) || folderRef.current?.contains(target)) return
+      setOpen(false)
+      setNeedFolder(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setOpen(false)
+      setNeedFolder(false)
     }
     document.addEventListener('mousedown', onDoc)
-    return () => document.removeEventListener('mousedown', onDoc)
-  }, [open])
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDoc)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open, needFolder])
 
   const ensureFolder = async (): Promise<string> => {
     if (project.driveFolderId) return project.driveFolderId
@@ -175,6 +254,7 @@ const SaveMenu = forwardRef<SaveMenuHandle, {
   return (
     <div className="ed-save" ref={rootRef}>
       <button
+        ref={buttonRef}
         type="button"
         className="btn"
         aria-expanded={open}
@@ -183,8 +263,8 @@ const SaveMenu = forwardRef<SaveMenuHandle, {
       >
         Save ▾
       </button>
-      {open && (
-        <div className="ed-save-menu" role="menu">
+      {open && createPortal(
+        <div ref={menuRef} className="ed-save-menu ed-save-float" role="menu">
           <button
             type="button"
             role="menuitem"
@@ -215,11 +295,12 @@ const SaveMenu = forwardRef<SaveMenuHandle, {
             {' · '}
             <Link to="/settings">Settings → Drive</Link>
           </p>
-        </div>
+        </div>,
+        document.body,
       )}
 
-      {needFolder && (
-        <div className="ed-save-folder">
+      {needFolder && createPortal(
+        <div ref={folderRef} className="ed-save-folder ed-save-float">
           <p className="ed-hint" style={{ margin: 0 }}>
             Drive folder link (the connected Google account needs edit access), or create a Fabula folder.
           </p>
@@ -240,7 +321,8 @@ const SaveMenu = forwardRef<SaveMenuHandle, {
             </button>
             <button type="button" className="btn" onClick={() => setNeedFolder(false)}>Cancel</button>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       {err && <span className="ed-hint" style={{ color: 'var(--accent)' }}>{err}</span>}
