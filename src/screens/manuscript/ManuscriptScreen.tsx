@@ -2015,6 +2015,37 @@ function ChapterPane({
           />
         )}
       </div>
+      <div className="ms-side-gutter" role="tablist" aria-label="Side panels">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={panelOpen && sideTab === 'check'}
+          className={`ms-index-tab ms-index-tab-check ${panelOpen && sideTab === 'check' ? 'on' : ''}`}
+          onClick={() => selectSideTab('check')}
+        >
+          Check
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={panelOpen && sideTab === 'comments'}
+          className={`ms-index-tab ms-index-tab-comments ${panelOpen && sideTab === 'comments' ? 'on' : ''}`}
+          onClick={() => selectSideTab('comments')}
+        >
+          Comments
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={panelOpen && sideTab === 'notes'}
+          aria-keyshortcuts="Control+Alt+N Meta+Alt+N"
+          title="Notes (Ctrl+Alt+N)"
+          className={`ms-index-tab ms-index-tab-notes ${panelOpen && sideTab === 'notes' ? 'on' : ''}`}
+          onClick={() => selectSideTab('notes')}
+        >
+          Notes
+        </button>
+      </div>
       {panelOpen && sideTab === 'check' && (
         <div className="ms-side-stack">
         <CheckPanel
@@ -2097,37 +2128,6 @@ function ChapterPane({
           <NotesPanel projectId={project.id} chapterId={chapter.id} />
         </div>
       )}
-      <div className="ms-side-gutter" role="tablist" aria-label="Side panels">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={panelOpen && sideTab === 'check'}
-          className={`ms-index-tab ms-index-tab-check ${panelOpen && sideTab === 'check' ? 'on' : ''}`}
-          onClick={() => selectSideTab('check')}
-        >
-          Check
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={panelOpen && sideTab === 'comments'}
-          className={`ms-index-tab ms-index-tab-comments ${panelOpen && sideTab === 'comments' ? 'on' : ''}`}
-          onClick={() => selectSideTab('comments')}
-        >
-          Comments
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={panelOpen && sideTab === 'notes'}
-          aria-keyshortcuts="Control+Alt+N Meta+Alt+N"
-          title="Notes (Ctrl+Alt+N)"
-          className={`ms-index-tab ms-index-tab-notes ${panelOpen && sideTab === 'notes' ? 'on' : ''}`}
-          onClick={() => selectSideTab('notes')}
-        >
-          Notes
-        </button>
-      </div>
       </div>
 
       <div className="ms-status">
