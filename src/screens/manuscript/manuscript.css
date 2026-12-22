@@ -139,11 +139,6 @@
   max-height: 140px;
   overflow: auto;
 }
-.ms-style-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
 .ms-panel {
   width: min(1100px, 100%);
   margin: 0 auto;
@@ -286,14 +281,6 @@
 .ms-toolbar .ms-tb-i { font-style: italic; }
 .ms-toolbar .ms-tb-u { text-decoration: underline; }
 .ms-toolbar .ms-tb-s { text-decoration: line-through; }
-.ms-style-wrap input {
-  width: 7rem;
-  padding: 0.2rem 0.4rem;
-  font-size: 0.75rem;
-  color: var(--paper-ink);
-  background: color-mix(in srgb, var(--paper) 72%, transparent);
-  border: 1px solid color-mix(in srgb, var(--paper-muted) 45%, transparent);
-}
 .ms-save {
   margin-left: auto;
   font-size: 0.72rem;

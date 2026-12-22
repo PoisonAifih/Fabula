@@ -53,11 +53,3 @@ export function sanitizeWorkSkinCss(raw: string): SanitizeCssResult {
 
   return { css: css.trim(), removed }
 }
-
-export function classesFromSkinCss(css: string): string[] {
-  const found = new Set<string>()
-  const re = /\.([a-zA-Z_][\w-]*)/g
-  let m: RegExpExecArray | null
-  while ((m = re.exec(css))) found.add(m[1])
-  return [...found].sort()
-}

@@ -33,7 +33,6 @@ import { prettyPrintHtml } from '../../manuscript/prettyHtml'
 import {
   attachPublishedFrameFit, buildPublishedSrcdoc, type PublishedTheme,
 } from '../../manuscript/published'
-import { classesFromSkinCss } from '../../manuscript/sanitizeCss'
 import { getGrammarSettings } from '../../editor/nlp/settings'
 import { hashPlain } from '../../editor/paragraphs'
 import ExportMenu from '../../export/ExportMenu'
@@ -761,7 +760,6 @@ function ChapterPane({
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle')
   const [previewTick, setPreviewTick] = useState(0)
   const [pubTheme, setPubTheme] = useState<PublishedTheme>('light')
-  const [styleClass, setStyleClass] = useState('')
   const [skinCss, setSkinCss] = useState(project.workSkinCss ?? '')
   const [skinName, setSkinName] = useState(project.workSkinName ?? '')
   const [checkOpen, setCheckOpen] = useState(() => loadCheckOpen(project.id))
@@ -802,11 +800,6 @@ function ChapterPane({
     publishedFitStop.current?.()
     publishedFitStop.current = null
   }, [])
-
-  const skinClasses = useMemo(
-    () => classesFromSkinCss(skinCss),
-    [skinCss],
-  )
 
   const parsedGdoc = parseGoogleDocUrl(gdocUrl)
   const gdocId = parsedGdoc?.docId ?? null
@@ -1409,19 +1402,6 @@ function ChapterPane({
     zoom: zoom / 100,
   })
 
-  const applyStyleClass = () => {
-    const cls = styleClass.trim()
-    if (!cls) return
-    withLiveEditor(editor, (ed) => {
-      const { empty } = ed.state.selection
-      if (empty) {
-        ed.chain().focus().updateAttributes('paragraph', { class: cls }).run()
-      } else {
-        ed.chain().focus().setMark('classSpan', { class: cls }).run()
-      }
-    })
-  }
-
   const goChapter = (dir: -1 | 1) => {
     const next = chapters[chapterIndex + dir]
     if (!next) return
@@ -1748,19 +1728,6 @@ function ChapterPane({
             onClick={() => editor?.chain().focus().setTextAlign('justify').run()}>
             <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><rect x="3" y="5" width="18" height="2"/><rect x="3" y="10" width="18" height="2"/><rect x="3" y="15" width="18" height="2"/><rect x="3" y="20" width="18" height="2"/></svg>
           </button>
-          <label className="ms-style-wrap">
-            <span className="sr-only">Style class</span>
-            <input
-              list={`ms-skin-classes-${chapterId}`}
-              value={styleClass}
-              placeholder="class…"
-              onChange={(e) => setStyleClass(e.target.value)}
-            />
-            <datalist id={`ms-skin-classes-${chapterId}`}>
-              {skinClasses.map((c) => <option key={c} value={c} />)}
-            </datalist>
-            <button type="button" className="btn" onClick={applyStyleClass}>Style…</button>
-          </label>
           <button type="button" className="btn"
             onClick={() => editor?.chain().focus().undo().run()}>Undo</button>
           <button type="button" className="btn"
