@@ -1106,14 +1106,35 @@ function ChapterPane({
     else if (!liveCommentIds.has(c.id)) orphanedComments.add(c.id)
   }
 
+  const openCheckTab = () => {
+    setSideTab('check')
+    setCheck(true)
+    setCommentsPanel(false)
+    setNotesPanel(false)
+  }
+
   const openCommentsTab = () => {
     setSideTab('comments')
     setCommentsPanel(true)
+    setCheck(false)
+    setNotesPanel(false)
   }
 
   const openNotesTab = () => {
     setSideTab('notes')
     setNotesPanel(true)
+    setCheck(false)
+    setCommentsPanel(false)
+  }
+
+  const selectSideTab = (tab: 'check' | 'comments' | 'notes') => {
+    if (panelOpen && sideTab === tab) {
+      closeSidePanel()
+      return
+    }
+    if (tab === 'check') openCheckTab()
+    else if (tab === 'comments') openCommentsTab()
+    else openNotesTab()
   }
 
   const closeSidePanel = () => {
@@ -1735,13 +1756,7 @@ function ChapterPane({
           <button
             type="button"
             className={`btn ${checkOpen ? 'on' : ''}`}
-            onClick={() => {
-              if (panelOpen && sideTab === 'check') setCheck(false)
-              else {
-                setSideTab('check')
-                setCheck(true)
-              }
-            }}
+            onClick={() => selectSideTab('check')}
           >
             Check
           </button>
@@ -1766,13 +1781,7 @@ function ChapterPane({
           <button
             type="button"
             className={`btn ${checkOpen ? 'on' : ''}`}
-            onClick={() => {
-              if (panelOpen && sideTab === 'check') setCheck(false)
-              else {
-                setSideTab('check')
-                setCheck(true)
-              }
-            }}
+            onClick={() => selectSideTab('check')}
           >
             Check
           </button>
@@ -1784,7 +1793,7 @@ function ChapterPane({
         </div>
       )}
 
-      <div className={panelOpen ? 'ms-check-layout' : 'ms-check-layout-off'}>
+      <div className={`ms-check-layout ${panelOpen ? `ms-side-open ms-side-tab-${sideTab}` : 'ms-side-closed'}`}>
       <div className="ms-page-wrap" ref={pageWrapRef} style={{ ['--ms-zoom' as string]: String(zoom / 100) }}>
         {showGdoc && viewMode === 'write' ? (
           <div className="ms-gdoc">
@@ -1889,30 +1898,8 @@ function ChapterPane({
           />
         )}
       </div>
-      {!panelOpen && (
-        <div className="ms-side-handles">
-          <button type="button" className="btn ms-side-handle" onClick={() => openCommentsTab()}>
-            Comments
-          </button>
-          <button
-            type="button"
-            className="btn ms-side-handle"
-            aria-keyshortcuts="Control+Alt+N Meta+Alt+N"
-            title="Notes (Ctrl+Alt+N)"
-            onClick={() => openNotesTab()}
-          >
-            Notes
-          </button>
-        </div>
-      )}
       {panelOpen && sideTab === 'check' && (
         <div className="ms-side-stack">
-          <div className="ms-side-tabs">
-            <button type="button" className="btn on" onClick={() => { setSideTab('check'); setCheck(true) }}>Check</button>
-            <button type="button" className="btn" onClick={() => openCommentsTab()}>Comments</button>
-            <button type="button" className="btn" onClick={() => openNotesTab()}>Notes</button>
-            <button type="button" className="btn" onClick={closeSidePanel}>Close</button>
-          </div>
         <CheckPanel
           visibleIssues={check.visibleIssues}
           visibleFixed={check.visibleFixed}
@@ -1969,12 +1956,6 @@ function ChapterPane({
       )}
       {panelOpen && sideTab === 'comments' && (
         <div className="ms-side-stack">
-          <div className="ms-side-tabs">
-            <button type="button" className="btn" onClick={() => { setSideTab('check'); setCheck(true) }}>Check</button>
-            <button type="button" className="btn on" onClick={() => openCommentsTab()}>Comments</button>
-            <button type="button" className="btn" onClick={() => openNotesTab()}>Notes</button>
-            <button type="button" className="btn" onClick={closeSidePanel}>Close</button>
-          </div>
           <CommentsPanel
             comments={comments}
             quotes={commentQuotes}
@@ -1994,15 +1975,40 @@ function ChapterPane({
       )}
       {panelOpen && sideTab === 'notes' && (
         <div className="ms-side-stack">
-          <div className="ms-side-tabs">
-            <button type="button" className="btn" onClick={() => { setSideTab('check'); setCheck(true) }}>Check</button>
-            <button type="button" className="btn" onClick={() => openCommentsTab()}>Comments</button>
-            <button type="button" className="btn on" onClick={() => openNotesTab()}>Notes</button>
-            <button type="button" className="btn" onClick={closeSidePanel}>Close</button>
-          </div>
           <NotesPanel projectId={project.id} chapterId={chapter.id} />
         </div>
       )}
+      <div className="ms-side-gutter" role="tablist" aria-label="Side panels">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={panelOpen && sideTab === 'check'}
+          className={`ms-index-tab ms-index-tab-check ${panelOpen && sideTab === 'check' ? 'on' : ''}`}
+          onClick={() => selectSideTab('check')}
+        >
+          Check
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={panelOpen && sideTab === 'comments'}
+          className={`ms-index-tab ms-index-tab-comments ${panelOpen && sideTab === 'comments' ? 'on' : ''}`}
+          onClick={() => selectSideTab('comments')}
+        >
+          Comments
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={panelOpen && sideTab === 'notes'}
+          aria-keyshortcuts="Control+Alt+N Meta+Alt+N"
+          title="Notes (Ctrl+Alt+N)"
+          className={`ms-index-tab ms-index-tab-notes ${panelOpen && sideTab === 'notes' ? 'on' : ''}`}
+          onClick={() => selectSideTab('notes')}
+        >
+          Notes
+        </button>
+      </div>
       </div>
 
       <div className="ms-status">
