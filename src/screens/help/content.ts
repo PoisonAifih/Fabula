@@ -235,8 +235,8 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
         kind: 'list',
         items: [
           {
-            lead: 'Public docs (no sign-in)',
-            text: 'If a Google Doc is shared as "Anyone with the link", paste its URL and click Fetch tabs. Fabula reads it without asking you to sign in to Google (when an API key is configured on the site or in Settings → Google Docs → Advanced).',
+            lead: 'Public docs (no log in)',
+            text: 'If a Google Doc is shared as "Anyone with the link", paste its URL and click Fetch tabs. Fabula reads it without asking you to log in to Google (when an API key is configured on the site or in Settings → Google Docs → Advanced).',
           },
           {
             lead: 'Private docs (Connect Google)',
@@ -260,15 +260,15 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
         items: [
           {
             lead: '“Syncing…” looks stuck',
-            text: 'Check that you are online, then click Sync now in Settings → Save your work. If Google Drive needs confirmation again, click Reconnect.',
+            text: 'Check that you are online, then click Sync now in Settings → Save your work. If Google Drive needs confirmation again, click Log in again.',
           },
           {
-            lead: 'Reconnect chip appears',
-            text: 'Browsers expire Google sign-in tokens about once an hour. Click the Reconnect chip (or Reconnect in Settings) for a one-click refresh; staying signed in to Google in the same browser helps keep it automatic.',
+            lead: 'Log in again chip appears',
+            text: 'Browsers expire Google log in tokens about once an hour. Click the Log in again chip (or Log in again in Settings) for a one-click refresh; staying logged in to Google in the same browser helps keep it automatic.',
           },
           {
             lead: 'Blocked pop-ups',
-            text: 'If clicking Connect does nothing, your browser blocked the Google sign-in window. Allow pop-ups for this site in the address bar and try again.',
+            text: 'If clicking Connect does nothing, your browser blocked the Google log in window. Allow pop-ups for this site in the address bar and try again.',
           },
           {
             lead: 'Second device shows nothing',
@@ -276,11 +276,11 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
           },
           {
             lead: 'Text missing after clearing browser data',
-            text: 'Clearing browser storage deletes local unsynced stories. Reconnect Google Drive sync in Settings, or restore your latest backup JSON file via Settings → Backup.',
+            text: 'Clearing browser storage deletes local unsynced stories. Log in again to Google Drive sync in Settings, or restore your latest backup JSON file via Settings → Backup.',
           },
           {
             lead: 'Desktop app vs website',
-            text: 'The desktop app and the web browser keep separate local libraries. Use Google Drive sync or backup export/import to move stories between them. Google sign-in pop-ups are only available in the web version.',
+            text: 'The desktop app and the web browser keep separate local libraries. Use Google Drive sync or backup export/import to move stories between them. Google log in pop-ups are only available in the web version.',
           },
         ],
       },

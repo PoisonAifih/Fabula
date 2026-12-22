@@ -134,7 +134,7 @@ export function useDeviceFlow() {
     } catch (e) {
       setState({
         phase: 'error',
-        message: e instanceof Error ? e.message : 'Could not start sign-in',
+        message: e instanceof Error ? e.message : 'Could not start log in',
       })
     }
   }, [])
@@ -156,7 +156,7 @@ export function formatSyncPill(
 ): string {
   if (sync.kind === 'syncing') return 'Syncing…'
   if (sync.kind === 'offline') return 'Offline — changes saved locally'
-  if (sync.kind === 'needs-sign-in') return 'Sign in to keep syncing'
+  if (sync.kind === 'needs-sign-in') return 'Log in to keep syncing'
   if (sync.kind === 'error') return 'Could not sync. Open Settings for details.'
   if (owner.status === 'signed_in' || sync.lastAt) {
     if (sync.lastAt) {

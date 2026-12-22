@@ -15,7 +15,7 @@ export function friendlyGoogleError(err: unknown): FriendlyGoogleError {
     /not available on this copy|client id is not configured|oauth client/i.test(detail)
   ) {
     return {
-      headline: "Google sign-in isn't available on this copy of Fabula yet. You can still download a backup.",
+      headline: "Google log in isn't available on this copy of Fabula yet. You can still download a backup.",
       detail,
       action: 'backup',
       actionLabel: 'Download a backup',
@@ -29,12 +29,12 @@ export function friendlyGoogleError(err: unknown): FriendlyGoogleError {
       actionLabel: 'Try again',
     }
   }
-  if (/reconnect|silent re-auth|sign-in required|needs reconnect/i.test(m)) {
+  if (/reconnect|silent re-auth|sign-in required|log in required|needs reconnect/i.test(m)) {
     return {
-      headline: 'Press Reconnect — it takes one click.',
+      headline: 'Press Log in again. It takes one click.',
       detail,
       action: 'reconnect',
-      actionLabel: 'Reconnect',
+      actionLabel: 'Log in again',
     }
   }
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -62,7 +62,7 @@ export function friendlyGoogleError(err: unknown): FriendlyGoogleError {
     }
   }
   return {
-    headline: 'Google sign-in did not finish. Try again.',
+    headline: 'Google log in did not finish. Try again.',
     detail,
     action: 'retry',
     actionLabel: 'Try again',

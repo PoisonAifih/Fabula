@@ -44,7 +44,7 @@ async function docsFetchWithToken(docId: string, token: string): Promise<RawDocR
     headers: { Authorization: `Bearer ${token}` },
   })
   if (res.status === 401) {
-    throw new GDocsApiError(401, 'Google session expired. Reconnect in Settings.', 'unauthorized')
+    throw new GDocsApiError(401, 'Google session expired. Log in again in Settings.', 'unauthorized')
   }
   if (res.status === 403 || res.status === 404) {
     throw new GDocsApiError(

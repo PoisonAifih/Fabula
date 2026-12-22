@@ -18,7 +18,7 @@ export type SaveMenuHandle = { open: () => void }
 
 export async function saveChapterToDriveFile(project: Project, chapter: Chapter) {
   if (!getGoogleClientId()) {
-    throw new Error("Google sign-in isn't available on this copy of Fabula yet. You can still download a backup.")
+    throw new Error("Google log in isn't available on this copy of Fabula yet. You can still download a backup.")
   }
   if (isTauriShell()) throw new Error('Connect from the web version, or download .txt instead.')
   await ensureDriveToken({ interactive: true })
@@ -85,7 +85,7 @@ const SaveMenu = forwardRef<SaveMenuHandle, {
     setBusy(true)
     setErr(null)
     try {
-      if (!getGoogleClientId()) throw new Error("Google sign-in isn't available on this copy of Fabula yet. You can still download a backup.")
+      if (!getGoogleClientId()) throw new Error("Google log in isn't available on this copy of Fabula yet. You can still download a backup.")
       if (isTauriShell()) throw new Error('Connect from the web version, or download .txt instead.')
       await ensureDriveToken({ interactive: true })
       const folder = await createFabulaProjectFolder(project.title)
@@ -130,7 +130,7 @@ const SaveMenu = forwardRef<SaveMenuHandle, {
     setErr(null)
     setToast(null)
     try {
-      if (!getGoogleClientId()) throw new Error("Google sign-in isn't available on this copy of Fabula yet. You can still download a backup.")
+      if (!getGoogleClientId()) throw new Error("Google log in isn't available on this copy of Fabula yet. You can still download a backup.")
       if (isTauriShell()) throw new Error('Connect from the web version, or download .txt instead.')
       await ensureDriveToken({ interactive: true })
       const folderId = await ensureFolder()

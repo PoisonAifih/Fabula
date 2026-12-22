@@ -79,7 +79,7 @@ export async function driveSyncToken(): Promise<string> {
   try {
     return await ensureAppDataToken({ interactive: false })
   } catch {
-    throw new Error('Google Drive sign-in required')
+    throw new Error('Google Drive log in required')
   }
 }
 
@@ -102,7 +102,7 @@ async function driveError(res: Response, action: string): Promise<Error> {
   ) {
     return new Error('missing permission')
   }
-  if (res.status === 401) return new Error('Google Drive sign-in required (401)')
+  if (res.status === 401) return new Error('Google Drive log in required (401)')
   const extra = reason || message
   return new Error(extra ? `${action} (${res.status}: ${extra})` : `${action} (${res.status})`)
 }
@@ -133,12 +133,12 @@ async function driveFetch(path: string, init?: RequestInit): Promise<Response> {
     try {
       await ensureAppDataToken({ interactive: false })
     } catch {
-      throw new Error('Google Drive sign-in required (401)')
+      throw new Error('Google Drive log in required (401)')
     }
     const tok2 = await driveSyncToken()
     headers.set('Authorization', `Bearer ${tok2}`)
     res = await rawFetch(path, { ...init, headers })
-    if (res.status === 401) throw new Error('Google Drive sign-in required (401)')
+    if (res.status === 401) throw new Error('Google Drive log in required (401)')
   }
   return res
 }

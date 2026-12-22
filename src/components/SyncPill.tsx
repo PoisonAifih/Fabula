@@ -11,7 +11,7 @@ export default function SyncPill({ className = '' }: { className?: string }) {
   const lastAt = sync.kind === 'idle' ? sync.lastAt : undefined
   const needsSignIn = provider !== 'local' && sync.kind === 'needs-sign-in'
   const label = formatSyncPill(owner, sync)
-    || (needsSignIn ? 'Sign in to keep syncing' : '')
+    || (needsSignIn ? 'Log in to keep syncing' : '')
     || (provider !== 'local' && sync.kind === 'syncing' ? (sync.detail || 'Syncing…') : '')
     || (provider !== 'local' && lastAt ? 'All changes synced' : '')
   if (!label) return null

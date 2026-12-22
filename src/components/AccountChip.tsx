@@ -87,7 +87,7 @@ export default function AccountChip() {
 
   function signOut() {
     close()
-    if (!window.confirm('Sign out? Your stories stay on this device. Sync stops until you sign in again.')) return
+    if (!window.confirm('Log out? Your stories stay on this device. Sync stops until you log in again.')) return
     if (getStorageProviderId() === 'gdrive') {
       setStorageProviderId('local')
       syncEngine.onSignedOut()
@@ -98,9 +98,9 @@ export default function AccountChip() {
   if (!signedIn || reconnect || busy) {
     return (
       <button ref={trigger} type="button" className="btn account-chip" disabled={busy}
-        title={!available ? 'Google sign-in is unavailable here. Open Save your work for backup options.' : 'Connect Google Drive'}
+        title={!available ? 'Google log in is unavailable here. Open Save your work for backup options.' : reconnect ? 'Log in again (1 click)' : 'Connect Google Drive'}
         onClick={() => void connect()}>
-        {!available ? 'Sign in unavailable' : busy ? 'Connecting…' : reconnect ? 'Reconnect' : 'Sign in'}
+        {!available ? 'Log in unavailable' : busy ? 'Connecting…' : reconnect ? 'Log in again' : 'Log in'}
       </button>
     )
   }
@@ -133,13 +133,13 @@ export default function AccountChip() {
             items[next]?.focus()
           }}>
           <strong>{email || name}</strong>
-          {owner.status === 'signed_in' && <small>Owner server: signed in</small>}
+          {owner.status === 'signed_in' && <small>Owner server: logged in</small>}
           <small aria-live="polite">{status}</small>
           <button type="button" role="menuitem" disabled={sync.kind === 'syncing' || provider === 'local'}
             onClick={() => { close(); void syncEngine.syncNow() }}>Sync now</button>
           <Link role="menuitem" to="/settings" state={state}>Storage &amp; backup</Link>
           <Link role="menuitem" to="/help" state={state}>Help</Link>
-          <button type="button" role="menuitem" onClick={signOut}>Sign out</button>
+          <button type="button" role="menuitem" onClick={signOut}>Log out</button>
         </div>, document.body
       )}
     </>

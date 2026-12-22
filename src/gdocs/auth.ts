@@ -426,7 +426,7 @@ async function requestToken(opts: {
   const version = sessionVersion
   await loadGisScript()
   const clientId = getGoogleClientId()
-  if (!clientId) throw new Error('Google sign-in is not available on this copy of Fabula yet.')
+  if (!clientId) throw new Error('Google log in is not available on this copy of Fabula yet.')
   if (!window.google?.accounts?.oauth2) throw new Error('Google Identity Services not loaded.')
 
   const scope = opts.scopes.join(' ')
@@ -445,7 +445,7 @@ async function requestToken(opts: {
         else reject(err ?? new Error('No token'))
       } else {
         reject(err ?? new Error(opts.interactive
-          ? 'Google sign-in was cancelled or failed.'
+          ? 'Google log in was cancelled or failed.'
           : 'Silent re-auth failed.'))
       }
     }
@@ -467,7 +467,7 @@ async function requestToken(opts: {
             clearProactiveRefresh()
           }
           emit()
-          finish(false, new Error(resp.error || 'Google sign-in failed.'))
+          finish(false, new Error(resp.error || 'Google log in failed.'))
           return
         }
         applyToken(resp.access_token, resp.expires_in, resp.scope, opts.scopes)

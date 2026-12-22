@@ -27,7 +27,7 @@ async function parseJson(res: Response) {
 }
 
 function statusError(status: number, fallback: string): GDocsApiError {
-  if (status === 401) return new GDocsApiError(401, 'Google session expired. Reconnect in Settings.')
+  if (status === 401) return new GDocsApiError(401, 'Google session expired. Log in again in Settings.')
   if (status === 403 || status === 404) return new GDocsApiError(status, FOLDER_HINT)
   return new GDocsApiError(status, fallback)
 }

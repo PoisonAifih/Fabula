@@ -87,7 +87,7 @@ export default function SettingsScreen() {
       {apiEnabled() && (
         <section className="settings-section">
           <h2 className="section-label"><em>01b</em> Owner server</h2>
-          {owner.status === 'loading' && <p className="hand">Checking sign-in…</p>}
+          {owner.status === 'loading' && <p className="hand">Checking log in…</p>}
           {owner.status === 'error' && (
             <p className="settings-err">
               {owner.message}{' '}
@@ -96,11 +96,11 @@ export default function SettingsScreen() {
           )}
           {owner.status === 'signed_in' && (
             <div className="settings-stack">
-              <p>Signed in as <strong>{owner.login}</strong></p>
+              <p>Logged in as <strong>{owner.login}</strong></p>
               <p className="hand">{formatSyncPill(owner, sync) || 'Ready to sync'}</p>
               {firstSyncNote && (
                 <p className="settings-note">
-                  First sign-in on this device uploads your local stories; conflicts keep the newest edit.
+                  First log in on this device uploads your local stories; conflicts keep the newest edit.
                   <button type="button" className="btn" onClick={markNoteSeen}>Got it</button>
                 </p>
               )}
@@ -108,7 +108,7 @@ export default function SettingsScreen() {
                 <button type="button" className="btn" onClick={() => void syncEngine.syncNow()}>
                   Sync now
                 </button>
-                <button type="button" className="btn" onClick={signOutOwner}>Sign out</button>
+                <button type="button" className="btn" onClick={signOutOwner}>Log out</button>
               </div>
             </div>
           )}
@@ -116,10 +116,10 @@ export default function SettingsScreen() {
             <div className="settings-stack">
               {device.state.phase === 'idle' || device.state.phase === 'done' ? (
                 <button type="button" className="btn primary" onClick={() => void device.start()}>
-                  Sign in as owner (GitHub)
+                  Log in as owner (GitHub)
                 </button>
               ) : null}
-              {device.state.phase === 'starting' && <p className="hand">Starting device sign-in…</p>}
+              {device.state.phase === 'starting' && <p className="hand">Starting device log in…</p>}
               {device.state.phase === 'pending' && (() => {
                 const started = device.state.started
                 return (
@@ -558,7 +558,7 @@ function StorageSyncSettings() {
         <h3>Where is my work saved?</h3>
         <p>On this device, in this browser. Clearing browser data or switching device loses it unless you sync or back up.</p>
         <p className="settings-note">
-          Google asks you to confirm about once an hour in browsers. Staying signed in to Google in this browser makes it automatic.
+          Google asks you to confirm about once an hour in browsers. Staying logged in to Google in this browser makes it automatic.
         </p>
         <div className="save-guide-cards">
           <button
@@ -647,7 +647,7 @@ function StorageSyncSettings() {
             onClick={connectDrive}
           >
             {googleNeedsReconnect() && grantedGoogleScopes().includes(DRIVE_APPDATA_SCOPE)
-              ? (busy ? 'Reconnecting…' : 'Reconnect')
+              ? (busy ? 'Logging in again…' : 'Log in again')
               : (busy ? 'Connecting…' : 'Connect')}
           </button>
           {googleOk && (
@@ -657,7 +657,7 @@ function StorageSyncSettings() {
             </p>
           )}
           {googleNeedsReconnect() && grantedGoogleScopes().includes(DRIVE_APPDATA_SCOPE) && (
-            <p className="hand">Press Reconnect — it takes one click.</p>
+            <p className="hand">Press Log in again. It takes one click.</p>
           )}
         </div>
       )}
@@ -835,7 +835,7 @@ function GoogleDocsSettings() {
   const statusLabel = live
     ? `Connected${hint ? ` as ${hint}` : ''}`
     : needsReconnect
-      ? `Connected (reconnect needed)${hint ? ` · ${hint}` : ''}`
+      ? `Connected (log in again needed)${hint ? ` · ${hint}` : ''}`
       : 'Not connected'
 
   return (
@@ -874,7 +874,7 @@ function GoogleDocsSettings() {
           </label>
           <p className="settings-note">
             Optional developer override for opening public (&ldquo;Anyone with the link&rdquo;)
-            Google Docs without signing in. Stored only in this browser.
+            Google Docs without logging in. Stored only in this browser.
           </p>
         </div>
       </details>
@@ -901,7 +901,7 @@ function GoogleDocsSettings() {
               setMsg(null)
               void connectGoogleDocs({ interactive: true })
                 .then(() => {
-                  setMsg(needsReconnect || known ? 'Reconnected (read-only).' : 'Connected (read-only).')
+                  setMsg(needsReconnect || known ? 'Logged in again (read-only).' : 'Connected (read-only).')
                 })
                 .catch((e) => {
                   setMsg(friendlyGoogleError(e).headline)
@@ -910,15 +910,15 @@ function GoogleDocsSettings() {
             }}
           >
             {busy
-              ? (needsReconnect ? 'Reconnecting…' : 'Connecting…')
-              : (needsReconnect ? 'Reconnect' : 'Connect')}
+              ? (needsReconnect ? 'Logging in again…' : 'Connecting…')
+              : (needsReconnect ? 'Log in again' : 'Connect')}
           </button>
         )}
         <span className="hand settings-note">{statusLabel}</span>
       </div>
       {isTauriShell() && (
         <p className="settings-note">
-          Connect from the web version, or paste the text. The desktop shell cannot open the Google sign-in popup.
+          Connect from the web version, or paste the text. The desktop shell cannot open the Google log in popup.
         </p>
       )}
       {msg && <p className="settings-note">{msg}</p>}
@@ -950,7 +950,7 @@ function GoogleDriveSettings() {
         {hasFile && live
           ? 'Drive export is ready.'
           : hasFile && needsReconnect
-            ? 'Drive export: reconnect needed. Press Reconnect in Save your work.'
+            ? 'Drive export: log in again needed. Press Log in again in Save your work.'
             : 'Drive export is asked for the first time you Save to Drive.'}
       </p>
     </section>

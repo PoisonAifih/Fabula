@@ -164,11 +164,11 @@ export default function LinkGoogleDocDialog({
                 )
               }}
             >
-              {needsReconnect || sessionKnown ? 'Reconnect Google' : 'Connect Google'}
+              {needsReconnect || sessionKnown ? 'Log in again to Google' : 'Connect Google'}
             </button>
           )}
           {needsReconnect && (
-            <span className="hand" style={{ fontSize: '0.8rem' }}>Connected (reconnect needed)</span>
+            <span className="hand" style={{ fontSize: '0.8rem' }}>Connected (log in again needed)</span>
           )}
         </div>
 
@@ -183,7 +183,7 @@ export default function LinkGoogleDocDialog({
                   disabled={busy}
                   onClick={connectAndLoad}
                 >
-                  {needsReconnect || sessionKnown ? 'Reconnect Google' : 'Connect Google'}
+                  {needsReconnect || sessionKnown ? 'Log in again to Google' : 'Connect Google'}
                 </button>
               </div>
             )}

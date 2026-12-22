@@ -7,7 +7,7 @@
 .library { max-width: 1200px; margin: 0 auto; padding: 0 16px 80px; }
 
 .library-head { position: relative; padding-top: 56px; text-align: center; margin-bottom: 48px; }
-.library-head > .account-chip { position: absolute; top: 14px; left: 0; }
+.library-head > .account-chip { position: fixed; top: 14px; left: 16px; z-index: 20; }
 @media (max-width: 460px) {
   .library-head { padding-top: 98px; }
   .library-top-actions { position: absolute; top: 56px; }

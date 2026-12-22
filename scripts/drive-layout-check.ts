@@ -267,7 +267,7 @@ assert.equal(JSON.parse(namesAfter[0].body).title, 'Newest')
     await driveSyncToken()
   } catch (e) {
     rejected = true
-    assert.match(String(e), /sign-in required/i)
+    assert.match(String(e), /log in required/i)
   }
   assert.equal(rejected, true)
   assert.ok(silentCalls >= 1, 'silent auth was not attempted')
