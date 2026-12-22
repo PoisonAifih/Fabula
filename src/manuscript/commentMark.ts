@@ -1,5 +1,11 @@
 import { Mark, mergeAttributes } from '@tiptap/core'
 import { Fragment, Slice, type Node as PmNode } from '@tiptap/pm/model'
+import { Plugin, PluginKey } from '@tiptap/pm/state'
+import { Decoration, DecorationSet } from '@tiptap/pm/view'
+
+type PendingRange = { from: number; to: number } | null
+
+export const pendingCommentKey = new PluginKey<PendingRange>('pendingComment')
 
 export const CommentMark = Mark.create({
   name: 'comment',
@@ -26,6 +32,33 @@ export const CommentMark = Mark.create({
   },
   parseHTML() {
     return [{ tag: 'span[data-comment-id]' }]
+  },
+  addProseMirrorPlugins() {
+    return [
+      new Plugin<PendingRange>({
+        key: pendingCommentKey,
+        state: {
+          init: () => null,
+          apply(tr, value) {
+            const meta = tr.getMeta(pendingCommentKey) as PendingRange | undefined
+            if (meta !== undefined) return meta
+            if (!value || !tr.docChanged) return value
+            const from = tr.mapping.map(value.from, 1)
+            const to = tr.mapping.map(value.to, -1)
+            return from < to ? { from, to } : null
+          },
+        },
+        props: {
+          decorations(state) {
+            const value = pendingCommentKey.getState(state)
+            if (!value || value.from >= value.to) return null
+            return DecorationSet.create(state.doc, [
+              Decoration.inline(value.from, value.to, { class: 'ms-comment ms-comment-pending' }),
+            ])
+          },
+        },
+      }),
+    ]
   },
   renderHTML({ HTMLAttributes }) {
     const resolved = HTMLAttributes['data-resolved'] === '1'

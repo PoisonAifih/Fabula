@@ -382,7 +382,7 @@
   border: none;
   box-shadow: none;
   min-height: 100%;
-  padding: 1.25em 1.5em 2.5em;
+  padding: 1.25em 48px 2.5em 1.5em;
 }
 .ms-pageless.ms-page {
   display: flex;
@@ -845,8 +845,6 @@
 }
 .ms-side-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
 .ms-side-check { display: flex; gap: 6px; align-items: center; font-size: 0.78rem; color: var(--paper-muted); }
-.ms-comment-compose { display: grid; gap: 6px; }
-.ms-comment-compose textarea,
 .ms-comment-card textarea {
   width: 100%;
   font: inherit;
@@ -877,6 +875,25 @@
 }
 .ms-comment-card p { margin: 0; font-size: 0.88rem; }
 .ms-comment-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.ms-comment-add {
+  position: fixed;
+  z-index: 5;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--paper-muted) 45%, transparent);
+  background: var(--paper);
+  color: var(--paper-ink);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+}
+.ms-comment-add:hover {
+  border-color: var(--gold);
+}
 .ms-comment-bubble {
   position: sticky;
   top: 0;

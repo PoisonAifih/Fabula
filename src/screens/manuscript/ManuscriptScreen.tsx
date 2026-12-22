@@ -55,7 +55,7 @@ import {
   matchesCancelReorder, matchesToggleNotes, matchesZoomWheel,
 } from '../../lib/shortcuts'
 import {
-  CommentMark, collectCommentIds, quoteForComment, stripCommentSlice,
+  CommentMark, collectCommentIds, pendingCommentKey, quoteForComment, stripCommentSlice,
 } from '../../manuscript/commentMark'
 import {
   createComment, deleteComment, listChapterComments, updateComment,
@@ -771,8 +771,12 @@ function ChapterPane({
     if (loadNotesOpen(project.id)) return 'notes'
     return 'comments'
   })
-  const [commentDraft, setCommentDraft] = useState('')
+  const [pendingComment, setPendingComment] = useState<{ quote: string; key: number } | null>(null)
+  const [commentButton, setCommentButton] = useState<{ top: number; left: number } | null>(null)
+  const pendingKeyRef = useRef(0)
+  const savingCommentRef = useRef(false)
   const [activeCommentId, setActiveCommentId] = useState<string | null>(null)
+  const [commentJump, setCommentJump] = useState(0)
   const [hideResolved, setHideResolved] = useState(false)
   const [hasSelection, setHasSelection] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
@@ -926,6 +930,7 @@ function ChapterPane({
   hrefForMentionRef.current = hrefForMention
   const commentClickRef = useRef<(id: string) => void>(() => {})
   const commentRangeRef = useRef<{ from: number; to: number } | null>(null)
+  const placeCommentButtonRef = useRef<() => void>(() => {})
 
   const flushSave = useCallback(async (content?: string) => {
     const json = content ?? latestJson.current
@@ -1085,6 +1090,7 @@ function ChapterPane({
       const { from, to } = ed.state.selection
       setHasSelection(from !== to)
       if (from !== to) commentRangeRef.current = { from, to }
+      placeCommentButtonRef.current()
     },
     onCreate: ({ editor: ed }) => {
       applySpellcheckAttr(ed)
@@ -1094,6 +1100,67 @@ function ChapterPane({
       scheduleSave(JSON.stringify(ed.getJSON()))
     },
   }, [chapterId, scheduleSave, suggestionRender, navigate])
+
+  const placeCommentButton = () => {
+    const hide = () => setCommentButton((prev) => (prev ? null : prev))
+    if (!editorIsLive(editor) || showGdoc || viewMode !== 'write' || pendingComment) {
+      hide()
+      return
+    }
+    const { from, to, empty } = editor.state.selection
+    if (empty || from === to) {
+      hide()
+      return
+    }
+    const wrap = pageWrapRef.current
+    if (!wrap) {
+      hide()
+      return
+    }
+    try {
+      const size = 28
+      const coords = editor.view.coordsAtPos(from)
+      const wrapRect = wrap.getBoundingClientRect()
+      const textRight = editor.view.dom.getBoundingClientRect().right
+      const lineMid = (coords.top + coords.bottom) / 2
+      if (lineMid < wrapRect.top || lineMid > wrapRect.bottom) {
+        hide()
+        return
+      }
+      const scrollbar = wrap.offsetWidth - wrap.clientWidth
+      const maxLeft = wrapRect.right - scrollbar - size - 4
+      let left = textRight + 6
+      if (left > maxLeft) left = maxLeft
+      if (left < textRight) {
+        hide()
+        return
+      }
+      const top = lineMid - size / 2
+      setCommentButton((prev) => (
+        prev && Math.abs(prev.top - top) < 0.5 && Math.abs(prev.left - left) < 0.5
+          ? prev
+          : { top, left }
+      ))
+    } catch {
+      hide()
+    }
+  }
+  placeCommentButtonRef.current = placeCommentButton
+
+  useEffect(() => {
+    const place = () => placeCommentButtonRef.current()
+    place()
+    const wrap = pageWrapRef.current
+    window.addEventListener('scroll', place, true)
+    window.addEventListener('resize', place)
+    const observer = wrap ? new ResizeObserver(place) : null
+    if (wrap && observer) observer.observe(wrap)
+    return () => {
+      window.removeEventListener('scroll', place, true)
+      window.removeEventListener('resize', place)
+      observer?.disconnect()
+    }
+  }, [editor, viewMode, showGdoc, pendingComment, pageMode, zoom, checkOpen, commentsOpen, notesOpen, chapterId])
 
   const panelOpen = checkOpen || commentsOpen || notesOpen
   const chapterJson = latestJson.current || chapter.content
@@ -1150,38 +1217,71 @@ function ChapterPane({
   const toggleNotesRef = useRef(toggleNotes)
   toggleNotesRef.current = toggleNotes
 
+  const setPendingHighlight = (range: { from: number; to: number } | null) => {
+    withLiveEditor(editor, (ed) => {
+      const tr = ed.state.tr.setMeta(pendingCommentKey, range).setMeta('addToHistory', false)
+      ed.view.dispatch(tr)
+    })
+  }
+
   const beginComment = () => {
     if (!editorIsLive(editor) || showGdoc || viewMode !== 'write') return
     const { from, to } = editor.state.selection
     if (from !== to) commentRangeRef.current = { from, to }
     const range = commentRangeRef.current
-    if (!range || range.from === range.to) return
+    if (!range || range.from >= range.to) return
+    const quote = editor.state.doc.textBetween(range.from, range.to, '\n', ' ')
+    setPendingHighlight({ from: range.from, to: range.to })
+    pendingKeyRef.current += 1
+    setPendingComment({ quote, key: pendingKeyRef.current })
+    setCommentButton(null)
     openCommentsTab()
   }
+  const beginCommentRef = useRef(beginComment)
+  beginCommentRef.current = beginComment
 
-  const addComment = async () => {
-    if (!editorIsLive(editor) || !commentDraft.trim()) return
-    const range = commentRangeRef.current
-    if (!range || range.from === range.to) return
+  const cancelPendingComment = () => {
+    setPendingHighlight(null)
+    setPendingComment(null)
+  }
+
+  const addComment = async (text: string) => {
+    if (!editorIsLive(editor) || !text.trim() || savingCommentRef.current) return
+    const range = pendingCommentKey.getState(editor.state)
+    if (!range || range.from >= range.to) return
     const { from, to } = range
-    const row = await createComment({
-      projectId: project.id,
-      chapterId: chapter.id,
-      text: commentDraft,
-    })
-    withLiveEditor(editor, (ed) => {
-      ed.chain().focus().setTextSelection({ from, to }).setMark('comment', {
-        commentId: row.id,
-        resolved: false,
-      }).run()
-    })
-    setCommentDraft('')
-    setActiveCommentId(row.id)
-    openCommentsTab()
+    savingCommentRef.current = true
+    try {
+      const row = await createComment({
+        projectId: project.id,
+        chapterId: chapter.id,
+        text,
+      })
+      withLiveEditor(editor, (ed) => {
+        const current = pendingCommentKey.getState(ed.state) ?? { from, to }
+        ed.chain()
+          .command(({ tr }) => {
+            tr.setMeta(pendingCommentKey, null)
+            return true
+          })
+          .setTextSelection({ from: current.from, to: current.to })
+          .setMark('comment', {
+            commentId: row.id,
+            resolved: false,
+          })
+          .run()
+      })
+      setPendingComment(null)
+      setActiveCommentId(row.id)
+      openCommentsTab()
+    } finally {
+      savingCommentRef.current = false
+    }
   }
 
   const focusComment = (id: string) => {
     setActiveCommentId(id)
+    setCommentJump((n) => n + 1)
     openCommentsTab()
     withLiveEditor(editor, (ed) => {
       let from: number | null = null
@@ -1300,7 +1400,7 @@ function ChapterPane({
     const onKey = (e: KeyboardEvent) => {
       if (matchesAddComment(e)) {
         e.preventDefault()
-        beginComment()
+        beginCommentRef.current()
       }
       if (matchesToggleNotes(e)) {
         e.preventDefault()
@@ -1764,6 +1864,7 @@ function ChapterPane({
             type="button"
             className="btn"
             disabled={!hasSelection}
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => beginComment()}
           >
             Comment
@@ -1840,6 +1941,22 @@ function ChapterPane({
               </p>
             )}
             <EditorContent editor={editor} />
+            {commentButton && (
+              <button
+                type="button"
+                className="ms-comment-add"
+                title="Add comment (Ctrl+Alt+M)"
+                aria-label="Add comment (Ctrl+Alt+M)"
+                style={{ top: commentButton.top, left: commentButton.left }}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => beginComment()}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.7L4 19.5l1.4-4.2A7.5 7.5 0 1 1 20 11.5z" />
+                  <path d="M12 8v7M8.5 11.5h7" />
+                </svg>
+              </button>
+            )}
             {pageBreaks}
           </div>
         ) : viewMode === 'html' ? (
@@ -1961,11 +2078,13 @@ function ChapterPane({
             quotes={commentQuotes}
             orphaned={orphanedComments}
             activeId={activeCommentId}
+            jumpKey={commentJump}
             hideResolved={hideResolved}
-            draft={commentDraft}
+            pendingQuote={pendingComment ? pendingComment.quote : null}
+            pendingKey={pendingComment?.key ?? 0}
             onHideResolved={setHideResolved}
-            onDraft={setCommentDraft}
-            onAdd={() => void addComment()}
+            onSaveNew={(text) => void addComment(text)}
+            onCancelNew={cancelPendingComment}
             onSelect={focusComment}
             onSave={(id, text) => void updateComment(id, { text })}
             onResolve={(id, resolved) => void setCommentResolved(id, resolved)}
