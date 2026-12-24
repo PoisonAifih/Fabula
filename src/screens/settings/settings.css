@@ -16,6 +16,27 @@
   color: var(--gold);
 }
 .settings-section { display: grid; gap: 12px; }
+.theme-choice {
+  border: 1px solid var(--panel-edge);
+  border-radius: var(--radius);
+  padding: 10px 12px 12px;
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.theme-choice legend {
+  padding: 0 6px;
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+.theme-choice label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.theme-choice label.on { color: var(--gold); }
 .settings-stack { display: grid; gap: 10px; }
 .settings-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .settings-err {

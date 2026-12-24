@@ -41,14 +41,14 @@ import {
   isGoogleConnected, isGoogleSessionKnown, isTauriShell, setGoogleApiKey, setGoogleClientId,
   subscribeGoogleAuth,
 } from '../../gdocs/auth'
-import { useTheme } from '../../theme/useTheme'
+import { THEMES, useTheme } from '../../theme/useTheme'
 import './settings.css'
 
 export default function SettingsScreen() {
   const location = useLocation()
   const owner = useOwnerState()
   const sync = useSyncStatus()
-  const { theme, toggle } = useTheme()
+  const { theme, setTheme } = useTheme()
   const device = useDeviceFlow()
   const [backupMsg, setBackupMsg] = useState<string | null>(null)
   const [firstSyncNote, setFirstSyncNote] = useState(() => {
@@ -227,9 +227,21 @@ export default function SettingsScreen() {
 
       <section className="settings-section">
         <h2 className="section-label"><em>06</em> Appearance</h2>
-        <button type="button" className="btn" onClick={toggle}>
-          {theme === 'dark' ? 'Switch to parchment theme' : 'Switch to leather theme'}
-        </button>
+        <fieldset className="theme-choice">
+          <legend>Theme</legend>
+          {THEMES.map((item) => (
+            <label key={item.id} className={theme === item.id ? 'on' : ''}>
+              <input
+                type="radio"
+                name="fabula-theme"
+                value={item.id}
+                checked={theme === item.id}
+                onChange={() => setTheme(item.id)}
+              />
+              {item.label}
+            </label>
+          ))}
+        </fieldset>
       </section>
 
       <footer className="settings-footer">

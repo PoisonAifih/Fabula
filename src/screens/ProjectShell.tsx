@@ -35,7 +35,7 @@ const TABS = [
 ] as const
 
 export default function ProjectShell() {
-  const { theme, toggle } = useTheme()
+  const { cycle, nextLabel } = useTheme()
   const location = useLocation()
   const { projectId = '', tab = 'overview', entityId } = useParams()
   const project = useLiveQuery(() => db.projects.get(projectId), [projectId], null)
@@ -106,8 +106,8 @@ export default function ProjectShell() {
           >
             ⚙ Settings
           </Link>
-          <button className="rail-theme btn" onClick={toggle} title="Switch theme">
-            {theme === 'dark' ? 'Parchment theme' : 'Leather theme'}
+          <button className="rail-theme btn" onClick={cycle} title="Switch theme">
+            {nextLabel} theme
           </button>
         </div>
       </aside>
