@@ -39,13 +39,8 @@
   text-decoration: none; margin-bottom: 2px;
 }
 .rail-mark {
-  height: 28px; width: auto; display: block;
-  filter: invert(1) sepia(0.3) brightness(1.05);
-  opacity: 0.9;
-}
-:root[data-theme='light'] .rail-mark {
-  filter: invert(1) sepia(0.35) brightness(1.1);
-  opacity: 0.95;
+  height: 44px; width: 44px; display: block;
+  border-radius: var(--radius);
 }
 .back {
   font-family: var(--font-display);

@@ -17,14 +17,8 @@
   flex-wrap: wrap;
 }
 .library-mark {
-  height: 56px; width: auto; display: block;
-  /* Source mark is black ink; invert for parchment on dark leather theme. */
-  filter: invert(1) sepia(0.25) brightness(1.05);
-  opacity: 0.92;
-}
-:root[data-theme='light'] .library-mark {
-  filter: none;
-  opacity: 0.88;
+  height: 88px; width: 88px; display: block;
+  border-radius: var(--radius);
 }
 .library-head h1 { font-size: clamp(2.6rem, 6vw, 4rem); color: var(--gold); text-shadow: 0 2px 12px rgba(0,0,0,0.4); }
 .library-head p { margin: 0; font-style: italic; color: var(--muted); }
