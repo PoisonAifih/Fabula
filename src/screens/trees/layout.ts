@@ -493,6 +493,20 @@ export function buildFamilyGraph(
     if (e.type === 'sibling') links.push(e)
   }
 
+  for (const r of relations) {
+    if (r.type !== 'rival' && r.type !== 'other') continue
+    if (!keep.has(r.fromId) || !keep.has(r.toId)) continue
+    if (!byId.has(r.fromId) || !byId.has(r.toId)) continue
+    links.push({
+      id: r.id,
+      source: r.fromId,
+      target: r.toId,
+      type: r.type,
+      label: r.label,
+      relationIds: [r.id],
+    })
+  }
+
   return { members, unions, gaps, links, positions, hasCycle, siblingGroups, ordinals, homeIds }
 }
 
@@ -809,6 +823,7 @@ export function lineMenuTitle(
   if (r.type === 'adopted') return `${from} is the adoptive parent of ${to}`
   if (r.type === 'sibling') return `${from} is a sibling of ${to}`
   if (r.type === 'descendant') return `${from} is an ancestor of ${to}`
+  if (r.type === 'rival') return `${from} is a rival of ${to}`
   return `${from} is linked to ${to}`
 }
 

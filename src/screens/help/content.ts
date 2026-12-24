@@ -62,7 +62,7 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
         items: [
           { lead: 'Overview', text: 'Title page, story calendar settings, and counts for everything in the story.' },
           { lead: 'Characters', text: 'Cast profiles, relationships, and character detection across chapters.' },
-          { lead: 'Family Trees', text: 'Visual family trees and lineage diagrams.' },
+          { lead: 'Family Trees', text: 'Visual family trees and lineage diagrams. Click a card or a line to edit it. Right-click a card, choose Connect to, then click another card. Line colours and the legend show each relation type.' },
           { lead: 'Timelines', text: 'Plot timelines and dated events anchored to your story calendar.' },
           { lead: 'Timetables', text: 'Day-by-day or repeating schedules for characters and scenes.' },
           { lead: 'Universe Map', text: 'Places, factions, items, and visual map boards.' },

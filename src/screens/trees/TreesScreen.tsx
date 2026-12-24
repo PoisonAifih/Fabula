@@ -6,6 +6,7 @@ import {
   ReactFlow, ReactFlowProvider, getSmoothStepPath, getStraightPath, useReactFlow,
   type Edge, type EdgeProps, type Node, type NodeProps, type NodeTypes,
 } from '@xyflow/react'
+import { RELATION_STYLE, RELATION_TYPES, relationCss, relationDash } from './relationStyle'
 import '@xyflow/react/dist/style.css'
 import {
   addRelation, applyTreeLineDelete, createCharacter, deleteCharacter, isDuplicateRelation,
@@ -336,18 +337,37 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
     return ids
   }, [graph, hoverLinkId, selectedLinkId])
 
+  const legendTypes = useMemo(() => {
+    const present = new Set(graph.links.map((l) => l.type))
+    return RELATION_TYPES.filter((t) => present.has(t))
+  }, [graph.links])
+
+  const [legendOpen, setLegendOpen] = useState(() => {
+    try { return localStorage.getItem('fabula.treeLegendOpen') !== '0' } catch { return true }
+  })
+
+  const obstacles = useMemo(
+    () => graph.members.map((m) => {
+      const p = graph.positions.get(m.id) ?? { x: 0, y: 0 }
+      return { id: m.id, x: p.x, y: p.y, w: TREE_NODE_W, h: TREE_NODE_H }
+    }),
+    [graph.members, graph.positions],
+  )
+
   const edges: Edge[] = useMemo(
     () => graph.links.map((l) => {
       const vertical = ['parent', 'adopted', 'descendant'].includes(l.type)
+      const around = l.type === 'rival' || l.type === 'other'
       const sx = graph.positions.get(l.source)?.x ?? 0
       const tx = graph.positions.get(l.target)?.x ?? 0
-      const flip = !vertical && sx > tx
+      const flip = !vertical && !around && sx > tx
       const source = flip ? l.target : l.source
       const target = flip ? l.source : l.target
       const tooltip = l.type === 'descendant'
         ? 'descendant'
         : l.label ? `${l.type} (${l.label})` : l.type
       const hot = highlightIds.has(l.id)
+      const color = relationCss(l.type)
       return {
         id: l.id,
         source,
@@ -359,23 +379,26 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
         className: `tree-edge type-${l.type}${hot ? ' hot' : ''}${l.id === selectedLinkId ? ' on' : ''}`,
         interactionWidth: 16,
         markerEnd: ['parent', 'adopted'].includes(l.type)
-          ? { type: MarkerType.ArrowClosed, width: 14, height: 14, color: 'var(--accent)' }
+          ? { type: MarkerType.ArrowClosed, width: 14, height: 14, color }
           : l.type === 'descendant'
-            ? { type: MarkerType.ArrowClosed, width: 10, height: 10, color: 'var(--accent)' }
+            ? { type: MarkerType.ArrowClosed, width: 10, height: 10, color }
             : undefined,
         data: {
-          pathKind: vertical ? 'smoothstep' : 'straight',
+          pathKind: around ? 'avoid' : vertical ? 'smoothstep' : 'straight',
           tooltip,
+          obstacles: around ? obstacles : undefined,
+          sourceId: l.source,
+          targetId: l.target,
         },
         style: {
-          stroke: 'var(--paper-ink)',
-          strokeWidth: hot ? 2.2 : 1.4,
-          opacity: hot ? 1 : 0.7,
-          strokeDasharray: l.type === 'partner' ? '6 4' : l.type === 'descendant' ? '2 4' : undefined,
+          stroke: color,
+          strokeWidth: hot ? 2.6 : 2,
+          opacity: 1,
+          strokeDasharray: relationDash(l.type),
         },
       }
     }),
-    [graph.links, graph.positions, highlightIds, selectedLinkId],
+    [graph.links, graph.positions, highlightIds, selectedLinkId, obstacles],
   )
 
   useEffect(() => {
@@ -677,6 +700,7 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
             fromId={connect.fromId}
             x={connectPtr.x}
             y={connectPtr.y}
+            color={relationCss(connectChoiceRelation(connect.fromId, connect.fromId, connect.choice).type)}
           />
         )}
         <ReactFlow
@@ -726,8 +750,44 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
             zoomable
             nodeColor="var(--gold-dim)"
             maskColor="color-mix(in srgb, var(--paper-2) 70%, transparent)"
+            style={{ width: 200, height: 150 }}
           />
         </ReactFlow>
+
+        {legendTypes.length > 0 && (
+          <div className={`tree-legend ${legendOpen ? 'open' : 'shut'}`}>
+            <button
+              type="button"
+              className="tree-legend-toggle"
+              onClick={() => {
+                setLegendOpen((v) => {
+                  const next = !v
+                  try { localStorage.setItem('fabula.treeLegendOpen', next ? '1' : '0') } catch { /* */ }
+                  return next
+                })
+              }}
+            >
+              Legend
+            </button>
+            {legendOpen && (
+              <ul>
+                {legendTypes.map((type) => (
+                  <li key={type}>
+                    <svg width="36" height="10" aria-hidden="true">
+                      <line
+                        x1="1" y1="5" x2="35" y2="5"
+                        stroke={relationCss(type)}
+                        strokeWidth="2"
+                        strokeDasharray={RELATION_STYLE[type].dash}
+                      />
+                    </svg>
+                    <span>{RELATION_STYLE[type].label}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
 
         {menu && menuChar && (
           <div
@@ -1207,11 +1267,12 @@ function UnionNode() {
   )
 }
 
-function ConnectPreview({ canvas, fromId, x, y }: {
+function ConnectPreview({ canvas, fromId, x, y, color }: {
   canvas: HTMLDivElement | null
   fromId: ID
   x: number
   y: number
+  color: string
 }) {
   if (!canvas) return null
   const node = canvas.querySelector(`.react-flow__node[data-id="${fromId}"]`) as HTMLElement | null
@@ -1221,9 +1282,91 @@ function ConnectPreview({ canvas, fromId, x, y }: {
   const y1 = nr ? nr.top + nr.height / 2 - box.top : y
   return (
     <svg className="connect-preview" aria-hidden="true">
-      <line x1={x1} y1={y1} x2={x} y2={y} />
+      <line x1={x1} y1={y1} x2={x} y2={y} style={{ stroke: color }} />
     </svg>
   )
+}
+
+type Obstacle = { id: ID; x: number; y: number; w: number; h: number }
+
+function segmentHitsBox(
+  x1: number, y1: number, x2: number, y2: number,
+  box: Obstacle, pad = 8,
+) {
+  const left = box.x - pad
+  const right = box.x + box.w + pad
+  const top = box.y - pad
+  const bottom = box.y + box.h + pad
+  const dx = x2 - x1
+  const dy = y2 - y1
+  let t0 = 0
+  let t1 = 1
+  const clip = (p: number, q: number) => {
+    if (p === 0) return q >= 0
+    const r = q / p
+    if (p < 0) {
+      if (r > t1) return false
+      if (r > t0) t0 = r
+    } else {
+      if (r < t0) return false
+      if (r < t1) t1 = r
+    }
+    return true
+  }
+  return clip(-dx, x1 - left) && clip(dx, right - x1) && clip(-dy, y1 - top) && clip(dy, bottom - y1) && t0 < t1
+}
+
+function curveHits(
+  sourceX: number, sourceY: number, cx: number, cy: number, targetX: number, targetY: number,
+  blockers: Obstacle[],
+) {
+  let px = sourceX
+  let py = sourceY
+  for (let i = 1; i <= 24; i++) {
+    const t = i / 24
+    const u = 1 - t
+    const x = u * u * sourceX + 2 * u * t * cx + t * t * targetX
+    const y = u * u * sourceY + 2 * u * t * cy + t * t * targetY
+    if (blockers.some((b) => segmentHitsBox(px, py, x, y, b))) return true
+    px = x
+    py = y
+  }
+  return false
+}
+
+function avoidPath(
+  sourceX: number, sourceY: number, targetX: number, targetY: number,
+  obstacles: Obstacle[], sourceId?: ID, targetId?: ID,
+) {
+  const blockers = obstacles.filter((o) => o.id !== sourceId && o.id !== targetId)
+  const hits = (x1: number, y1: number, x2: number, y2: number) =>
+    blockers.some((b) => segmentHitsBox(x1, y1, x2, y2, b))
+  if (!hits(sourceX, sourceY, targetX, targetY)) {
+    return `M ${sourceX} ${sourceY} L ${targetX} ${targetY}`
+  }
+  const mx = (sourceX + targetX) / 2
+  const my = (sourceY + targetY) / 2
+  const dx = targetX - sourceX
+  const dy = targetY - sourceY
+  const len = Math.hypot(dx, dy) || 1
+  const nx = -dy / len
+  const ny = dx / len
+  for (const dist of [48, 80, 120, 170, 230]) {
+    for (const sign of [-1, 1]) {
+      const cx = mx + nx * dist * sign
+      const cy = my + ny * dist * sign
+      if (!curveHits(sourceX, sourceY, cx, cy, targetX, targetY, blockers)) {
+        return `M ${sourceX} ${sourceY} Q ${cx} ${cy} ${targetX} ${targetY}`
+      }
+    }
+  }
+  const top = Math.min(sourceY, targetY, ...blockers.map((b) => b.y)) - 36
+  const bottom = Math.max(sourceY, targetY, ...blockers.map((b) => b.y + b.h)) + 36
+  const above = `M ${sourceX} ${sourceY} L ${sourceX} ${top} L ${targetX} ${top} L ${targetX} ${targetY}`
+  if (!hits(sourceX, sourceY, sourceX, top) && !hits(sourceX, top, targetX, top) && !hits(targetX, top, targetX, targetY)) {
+    return above
+  }
+  return `M ${sourceX} ${sourceY} L ${sourceX} ${bottom} L ${targetX} ${bottom} L ${targetX} ${targetY}`
 }
 
 function FamilyEdge({
@@ -1232,9 +1375,21 @@ function FamilyEdge({
 }: EdgeProps) {
   const pathKind = (data as { pathKind?: string } | undefined)?.pathKind ?? 'straight'
   const tooltip = (data as { tooltip?: string } | undefined)?.tooltip
-  const [edgePath, labelX, labelY] = pathKind === 'smoothstep'
-    ? getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition })
-    : getStraightPath({ sourceX, sourceY, targetX, targetY })
+  const obstacles = (data as { obstacles?: Obstacle[] } | undefined)?.obstacles
+  const sourceId = (data as { sourceId?: ID } | undefined)?.sourceId
+  const targetId = (data as { targetId?: ID } | undefined)?.targetId
+  let edgePath: string
+  let labelX: number
+  let labelY: number
+  if (pathKind === 'avoid') {
+    edgePath = avoidPath(sourceX, sourceY, targetX, targetY, obstacles ?? [], sourceId, targetId)
+    labelX = (sourceX + targetX) / 2
+    labelY = (sourceY + targetY) / 2
+  } else if (pathKind === 'smoothstep') {
+    ;[edgePath, labelX, labelY] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition })
+  } else {
+    ;[edgePath, labelX, labelY] = getStraightPath({ sourceX, sourceY, targetX, targetY })
+  }
 
   return (
     <>

@@ -10,12 +10,15 @@ export type ShortcutId =
   | 'reorderChapterUp'
   | 'reorderChapterDown'
   | 'cancelReorder'
+  | 'treeDeleteLine'
+  | 'treeCardMenu'
+  | 'treeCancelConnect'
 
 export type ShortcutDef = {
   id: ShortcutId
   keys: string
   macKeys?: string
-  scope: 'Editor' | 'Chapter list'
+  scope: 'Editor' | 'Chapter list' | 'Family Trees'
   description: string
 }
 
@@ -96,6 +99,25 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
     scope: 'Chapter list',
     description: 'Cancel chapter drag-and-drop reorder',
   },
+  {
+    id: 'treeDeleteLine',
+    keys: 'Delete / Backspace',
+    scope: 'Family Trees',
+    description: 'Delete the selected family line',
+  },
+  {
+    id: 'treeCardMenu',
+    keys: 'Shift+F10',
+    macKeys: '⇧F10',
+    scope: 'Family Trees',
+    description: 'Open the menu on the focused character card',
+  },
+  {
+    id: 'treeCancelConnect',
+    keys: 'Escape',
+    scope: 'Family Trees',
+    description: 'Cancel connecting two characters',
+  },
 ] as const
 
 export const SHORTCUT_BY_ID: Record<ShortcutId, ShortcutDef> = Object.fromEntries(
@@ -152,5 +174,17 @@ export function chapterReorderShortcut(e: { altKey?: boolean; key: string }): -1
 }
 
 export function matchesCancelReorder(e: { key: string }): boolean {
+  return e.key === 'Escape'
+}
+
+export function matchesTreeDeleteLine(e: { key: string }): boolean {
+  return e.key === 'Delete' || e.key === 'Backspace'
+}
+
+export function matchesTreeCardMenu(e: { key: string; shiftKey?: boolean }): boolean {
+  return e.key === 'ContextMenu' || (e.key === 'F10' && !!e.shiftKey)
+}
+
+export function matchesTreeCancelConnect(e: { key: string }): boolean {
   return e.key === 'Escape'
 }

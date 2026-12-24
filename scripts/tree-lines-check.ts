@@ -7,6 +7,9 @@ import {
   buildFamilyGraph, CONNECT_CHOICES, connectChoiceRelation, lineDeleteChoices, planDeleteLine,
   refuseConnect,
 } from '../src/screens/trees/layout'
+import {
+  contrastRatio, RELATION_STYLE, RELATION_TYPES,
+} from '../src/screens/trees/relationStyle'
 
 function char(id: ID, name: string): Character {
   return {
@@ -195,6 +198,45 @@ await db.relations.put(rel('r-parent', A, B, 'parent'))
     'That would make a parent loop.',
   )
   assert.equal(refuseConnect(A, D, 'married', relations, isDuplicateRelation), null)
+}
+
+{
+  assert.equal(RELATION_TYPES.length, 8)
+  const light = RELATION_TYPES.map((t) => RELATION_STYLE[t].light)
+  const dark = RELATION_TYPES.map((t) => RELATION_STYLE[t].dark)
+  assert.equal(new Set(light).size, light.length)
+  assert.equal(new Set(dark).size, dark.length)
+  for (const t of RELATION_TYPES) {
+    assert.ok(contrastRatio(RELATION_STYLE[t].light, '#fbf5e6') >= 3, `${t} light contrast`)
+    assert.ok(contrastRatio(RELATION_STYLE[t].dark, '#e9dcc0') >= 3, `${t} dark contrast`)
+  }
+}
+
+{
+  const relations = [
+    rel('r-parent', A, B, 'parent'),
+    rel('r-sib', B, E, 'sibling'),
+    rel('r-riv', B, E, 'rival'),
+    rel('r-oth', A, E, 'other'),
+  ]
+  const base = [rel('r-parent', A, B, 'parent'), rel('r-sib', B, E, 'sibling')]
+  const without = buildFamilyGraph([A], base, byId)
+  const withExtra = buildFamilyGraph([A], relations, byId)
+  assert.deepEqual(
+    withExtra.members.map((m) => m.id).sort(),
+    without.members.map((m) => m.id).sort(),
+  )
+  for (const id of without.members.map((m) => m.id)) {
+    assert.deepEqual(withExtra.positions.get(id), without.positions.get(id))
+  }
+  assert.ok(withExtra.links.some((l) => l.type === 'rival' && l.relationIds.includes('r-riv')))
+  assert.ok(withExtra.links.some((l) => l.type === 'other' && l.relationIds.includes('r-oth')))
+  const outsider = buildFamilyGraph([A], [
+    ...base,
+    rel('r-out', B, D, 'rival'),
+  ], byId)
+  assert.ok(!outsider.members.some((m) => m.id === D))
+  assert.ok(!outsider.links.some((l) => l.type === 'rival'))
 }
 
 console.log('tree-lines-check: ok')

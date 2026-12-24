@@ -7,7 +7,8 @@ import {
 } from '../src/screens/help/content.ts'
 import {
   chapterReorderShortcut, editorZoomShortcut, matchesAddComment,
-  matchesCancelReorder, matchesToggleNotes, matchesZoomWheel,
+  matchesCancelReorder, matchesToggleNotes, matchesTreeCancelConnect, matchesTreeCardMenu,
+  matchesTreeDeleteLine, matchesZoomWheel,
   SHORTCUT_BY_ID, SHORTCUTS,
 } from '../src/lib/shortcuts.ts'
 import { MADE_WITH } from '../src/lib/madeWith.ts'
@@ -89,6 +90,11 @@ const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
   assert.equal(chapterReorderShortcut({ altKey: true, key: 'ArrowUp' }), -1)
   assert.equal(chapterReorderShortcut({ altKey: true, key: 'ArrowDown' }), 1)
   assert.equal(matchesCancelReorder({ key: 'Escape' }), true)
+  assert.equal(matchesTreeDeleteLine({ key: 'Delete' }), true)
+  assert.equal(matchesTreeDeleteLine({ key: 'Backspace' }), true)
+  assert.equal(matchesTreeCardMenu({ key: 'F10', shiftKey: true }), true)
+  assert.equal(matchesTreeCardMenu({ key: 'ContextMenu' }), true)
+  assert.equal(matchesTreeCancelConnect({ key: 'Escape' }), true)
 }
 
 // 4. Version matches package.json
