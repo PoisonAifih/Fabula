@@ -7,7 +7,6 @@ import type { CoverColor, Project } from '../db/schema'
 import {
   BackupError, backupFilename, downloadBackup, exportAll, importBackup,
 } from '../lib/backup'
-import { MADE_WITH } from '../lib/madeWith'
 import './Library.css'
 
 const COVERS: CoverColor[] = ['oxblood', 'forest', 'midnight', 'umber', 'plum']
@@ -150,8 +149,7 @@ export default function Library() {
       )}
 
       <footer className="library-foot">
-        <a href="./privacy.html" target="_blank" rel="noopener noreferrer">Privacy</a>
-        <p>{MADE_WITH}</p>
+        <a href="./privacy.html" target="_blank" rel="noopener noreferrer">Privacy &amp; Terms</a>
       </footer>
     </main>
   )

@@ -235,7 +235,7 @@ export default function SettingsScreen() {
       <footer className="settings-footer">
         <span>Fabula runs in your browser.</span>
         <Link to="/help" state={helpLinkState(location.pathname, location.search)}>Help</Link>
-        <a href="./privacy.html" target="_blank" rel="noopener noreferrer">Privacy policy</a>
+        <a href="./privacy.html" target="_blank" rel="noopener noreferrer">Privacy &amp; Terms</a>
       </footer>
     </main>
   )
@@ -600,7 +600,7 @@ function StorageSyncSettings() {
           {' · '}
           Last synced {lastSynced}
           {' · '}
-          <a href="./privacy.html" target="_blank" rel="noopener noreferrer">Privacy policy</a>
+          <a href="./privacy.html" target="_blank" rel="noopener noreferrer">Privacy &amp; Terms</a>
         </p>
       </div>
       {backupWarn && (

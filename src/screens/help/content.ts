@@ -128,7 +128,7 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
         kind: 'links',
         items: [
           { label: 'Open Settings', to: '/settings' },
-          { label: 'Read the Privacy Policy', to: './privacy.html', external: true },
+          { label: 'Read the Privacy Policy & Terms', to: './privacy.html', external: true },
         ],
       },
     ],
@@ -303,7 +303,7 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
       {
         kind: 'links',
         items: [
-          { label: 'Privacy Policy', to: './privacy.html', external: true },
+          { label: 'Privacy & Terms', to: './privacy.html', external: true },
           { label: 'Settings', to: '/settings' },
           { label: 'Library', to: '/' },
         ],

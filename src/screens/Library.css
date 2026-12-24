@@ -60,14 +60,6 @@
 }
 .library-foot a { text-decoration: none; }
 .library-foot a:hover { color: var(--gold); text-decoration: underline; }
-.library-foot p {
-  margin: 0;
-  max-width: 36rem;
-  padding: 0 8px;
-  font-size: 0.78rem;
-  line-height: 1.4;
-  color: var(--muted);
-}
 
 .shelf {
   display: grid;
