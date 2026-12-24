@@ -18,9 +18,10 @@ import type { Character, FamilyTree, ID, Project, Relation, RelationType } from 
 import { monogram } from '../../lib/portrait'
 import { toDisplayYear } from '../../lib/time'
 import {
-  buildFamilyGraph, coupleHalves, lineDeleteChoices, lineMenuTitle, otherChartsShowingRelations,
-  planDeleteLine, planRemoveFromTree, TREE_GAP_H, TREE_GAP_W, TREE_NODE_H, TREE_NODE_W,
-  TREE_UNION_SIZE, type TreeGap, type TreeLink,
+  buildFamilyGraph, CONNECT_CHOICES, connectBannerText, connectChoiceRelation, coupleHalves,
+  lineDeleteChoices, lineMenuTitle, otherChartsShowingRelations, planDeleteLine, planRemoveFromTree,
+  refuseConnect, TREE_GAP_H, TREE_GAP_W, TREE_NODE_H, TREE_NODE_W, TREE_UNION_SIZE,
+  type ConnectChoice, type TreeGap, type TreeLink,
 } from './layout'
 import './trees.css'
 
@@ -182,6 +183,14 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
   const [hoverLinkId, setHoverLinkId] = useState<ID | null>(null)
   const [toast, setToast] = useState<{ text: string; undo: () => Promise<void> } | null>(null)
   const toastTimer = useRef<number | null>(null)
+  const [connect, setConnect] = useState<{
+    fromId: ID
+    choice: ConnectChoice
+    hoverId: ID | null
+    error: string
+  } | null>(null)
+  const [pickingConnect, setPickingConnect] = useState(false)
+  const [connectPtr, setConnectPtr] = useState<{ x: number; y: number } | null>(null)
   const [startingTree, setStartingTree] = useState<{ id: ID; name: string } | null>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -274,6 +283,8 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
           pulse: pulseId === m.id,
           outsideHome: !graph.homeIds.has(m.id),
           yearLabel: personYearLabel(m.character, project),
+          connectSource: connect?.fromId === m.id,
+          connectHover: connect?.hoverId === m.id && connect.fromId !== m.id,
         },
         selected: m.id === selectedNode,
       })),
@@ -304,7 +315,7 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
         },
       })),
     ],
-    [graph, selectedNode, otherTreeMembers, pulseId, project],
+    [graph, selectedNode, otherTreeMembers, pulseId, project, connect],
   )
 
   const memberChars = useMemo(
@@ -428,16 +439,52 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
   const openLineMenu = useCallback((e: React.MouseEvent, edge: Edge) => {
     e.preventDefault()
     e.stopPropagation()
+    if (connect) return
     const pos = menuPos(e.clientX, e.clientY, 240, 180)
     setMenu(null)
     setGapMenu(null)
     setSelectedNode(null)
     setSelectedLinkId(edge.id)
     setLineMenu({ linkId: edge.id, ...pos })
+  }, [menuPos, connect])
+
+  const cancelConnect = useCallback(() => {
+    setConnect(null)
+    setPickingConnect(false)
+    setConnectPtr(null)
+  }, [])
+
+  const finishConnect = useCallback(async (otherId: ID) => {
+    if (!connect) return
+    const why = refuseConnect(connect.fromId, otherId, connect.choice, relations, isDuplicateRelation)
+    if (why) {
+      setConnect({ ...connect, error: why, hoverId: otherId })
+      return
+    }
+    const mapped = connectChoiceRelation(connect.fromId, otherId, connect.choice)
+    const created = await addRelation({ projectId: project.id, ...mapped })
+    cancelConnect()
+    showToast('Line added', async () => {
+      await removeRelation(created.id)
+    })
+  }, [connect, relations, project.id, cancelConnect, showToast])
+
+  const openPersonMenu = useCallback((clientX: number, clientY: number, id: ID) => {
+    const pos = menuPos(clientX, clientY, 240, 480)
+    setGapMenu(null)
+    setLineMenu(null)
+    setSelectedLinkId(null)
+    setSelectedNode(id)
+    setMenu({ id, ...pos })
   }, [menuPos])
 
   const onNodeClick = useCallback((e: React.MouseEvent, node: Node) => {
     if (node.type === 'union') return
+    if (connect) {
+      e.stopPropagation()
+      if (node.type === 'person') void finishConnect(node.id)
+      return
+    }
     const pos = menuPos(e.clientX, e.clientY)
     if (node.type === 'gap') {
       const gap = (node.data as { gap: TreeGap }).gap
@@ -447,12 +494,15 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
       setGapMenu({ gap, ...pos })
       return
     }
-    setGapMenu(null)
-    setLineMenu(null)
-    setSelectedLinkId(null)
-    setSelectedNode(node.id)
-    setMenu({ id: node.id, ...pos })
-  }, [menuPos])
+    openPersonMenu(e.clientX, e.clientY, node.id)
+  }, [menuPos, connect, finishConnect, openPersonMenu])
+
+  const onNodeContextMenu = useCallback((e: React.MouseEvent, node: Node) => {
+    e.preventDefault()
+    if (connect) return
+    if (node.type !== 'person') return
+    openPersonMenu(e.clientX, e.clientY, node.id)
+  }, [connect, openPersonMenu])
 
   const selectedLine: TreeLink | undefined = selectedLinkId
     ? graph.links.find((l) => l.id === selectedLinkId)
@@ -469,17 +519,44 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
     : 0
 
   useEffect(() => {
+    if (!connect) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        cancelConnect()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [connect, cancelConnect])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'ContextMenu' && !(e.key === 'F10' && e.shiftKey)) return
+      const active = document.activeElement as HTMLElement | null
+      const nodeEl = active?.closest('.react-flow__node') as HTMLElement | null
+      const id = nodeEl?.dataset.id
+      if (!id || !memberIdSet.has(id)) return
+      e.preventDefault()
+      const r = nodeEl!.getBoundingClientRect()
+      openPersonMenu(r.left + 12, r.top + 12, id)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [memberIdSet, openPersonMenu])
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Delete' && e.key !== 'Backspace') return
       const t = e.target as HTMLElement | null
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return
-      if (!selectedLine) return
+      if (connect || !selectedLine) return
       e.preventDefault()
       void deleteLineRelations(selectedLine.relationIds)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [selectedLine, deleteLineRelations])
+  }, [selectedLine, deleteLineRelations, connect])
 
   const menuChar = menu ? byId.get(menu.id) : undefined
   const isRoot = menu ? tree.rootIds.includes(menu.id) : false
@@ -574,18 +651,58 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
         className="tree-canvas"
         ref={canvasRef}
         onContextMenu={(e) => e.preventDefault()}
+        onMouseMove={(e) => {
+          if (!connect) return
+          const box = canvasRef.current?.getBoundingClientRect()
+          if (!box) return
+          setConnectPtr({ x: e.clientX - box.left, y: e.clientY - box.top })
+        }}
       >
+        {connect && (
+          <div className="connect-banner" role="status">
+            <span>{connect.error || connectBannerText(byId.get(connect.fromId)?.name ?? 'this person', connect.choice)}</span>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setPickingConnect(true)}
+            >
+              Someone not on this chart...
+            </button>
+            <button type="button" className="btn" onClick={cancelConnect}>Cancel</button>
+          </div>
+        )}
+        {connect && connectPtr && (
+          <ConnectPreview
+            canvas={canvasRef.current}
+            fromId={connect.fromId}
+            x={connectPtr.x}
+            y={connectPtr.y}
+          />
+        )}
         <ReactFlow
           nodes={nodes}
           edges={edges}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           onNodeClick={onNodeClick}
+          onNodeContextMenu={onNodeContextMenu}
+          onNodeMouseEnter={(_e, node) => {
+            if (connect && node.type === 'person') {
+              setConnect((cur) => cur ? { ...cur, hoverId: node.id } : cur)
+            }
+          }}
+          onNodeMouseLeave={() => {
+            if (connect) setConnect((cur) => cur ? { ...cur, hoverId: null } : cur)
+          }}
           onEdgeClick={openLineMenu}
           onEdgeContextMenu={openLineMenu}
           onEdgeMouseEnter={(_e, edge) => setHoverLinkId(edge.id)}
           onEdgeMouseLeave={() => setHoverLinkId(null)}
           onPaneClick={() => {
+            if (connect) {
+              cancelConnect()
+              return
+            }
             setSelectedNode(null)
             setSelectedLinkId(null)
             setMenu(null)
@@ -620,6 +737,22 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
             style={{ left: menu.x, top: menu.y }}
           >
             <div className="node-menu-title">{menuChar.name}</div>
+            <div className="node-menu-sub">Connect to...</div>
+            {CONNECT_CHOICES.map((choice) => (
+              <button
+                key={choice.id}
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setConnect({ fromId: menu.id, choice: choice.id, hoverId: null, error: '' })
+                  setMenu(null)
+                  setConnectPtr(null)
+                }}
+              >
+                {choice.label}
+              </button>
+            ))}
+            <hr />
             <button type="button" role="menuitem" onClick={() => navigate(`/p/${project.id}/characters/${menu.id}`)}>
               Open character details
             </button>
@@ -937,6 +1070,20 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
         />
       )}
 
+      {pickingConnect && connect && (
+        <Picker
+          title="Someone not on this chart"
+          projectId={project.id}
+          characters={characters.filter((c) => !memberIdSet.has(c.id))}
+          onCancel={() => setPickingConnect(false)}
+          onPick={(id) => {
+            setPickingConnect(false)
+            void finishConnect(id)
+          }}
+          empty="Everyone is already on this chart."
+        />
+      )}
+
       {addingRelative && (
         <AddRelativeModal
           projectId={project.id}
@@ -986,6 +1133,8 @@ type PersonData = {
   pulse?: boolean
   outsideHome?: boolean
   yearLabel?: string
+  connectSource?: boolean
+  connectHover?: boolean
 }
 
 function personYearLabel(c: Character, project: Project) {
@@ -1004,7 +1153,7 @@ function PersonNode({ data, selected }: NodeProps<Node<PersonData>>) {
 
   return (
     <div
-      className={`person-node ${selected ? 'on' : ''} ${data.pulse ? 'pulse' : ''} ${ph ? 'placeholder' : ''} ${data.outsideHome ? 'outside-home' : ''}`}
+      className={`person-node ${selected ? 'on' : ''} ${data.pulse ? 'pulse' : ''} ${ph ? 'placeholder' : ''} ${data.outsideHome ? 'outside-home' : ''} ${data.connectSource ? 'connect-source' : ''} ${data.connectHover ? 'connect-hover' : ''}`}
       style={{ width: TREE_NODE_W, height: TREE_NODE_H }}
       title={c.name}
     >
@@ -1055,6 +1204,25 @@ function UnionNode() {
       <Handle type="source" position={Position.Bottom} id="bottom" className="person-handle" isConnectable={false} />
       <Handle type="target" position={Position.Top} id="top" className="person-handle" isConnectable={false} />
     </div>
+  )
+}
+
+function ConnectPreview({ canvas, fromId, x, y }: {
+  canvas: HTMLDivElement | null
+  fromId: ID
+  x: number
+  y: number
+}) {
+  if (!canvas) return null
+  const node = canvas.querySelector(`.react-flow__node[data-id="${fromId}"]`) as HTMLElement | null
+  const box = canvas.getBoundingClientRect()
+  const nr = node?.getBoundingClientRect()
+  const x1 = nr ? nr.left + nr.width / 2 - box.left : x
+  const y1 = nr ? nr.top + nr.height / 2 - box.top : y
+  return (
+    <svg className="connect-preview" aria-hidden="true">
+      <line x1={x1} y1={y1} x2={x} y2={y} />
+    </svg>
   )
 }
 

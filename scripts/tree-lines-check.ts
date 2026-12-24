@@ -2,9 +2,10 @@ import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
 import type { Character, ID, Relation, RelationType } from '../src/db/schema'
 import { db } from '../src/db/db'
-import { applyTreeLineDelete, restoreTreeLineDelete } from '../src/db/characters'
+import { applyTreeLineDelete, isDuplicateRelation, restoreTreeLineDelete } from '../src/db/characters'
 import {
-  buildFamilyGraph, lineDeleteChoices, planDeleteLine,
+  buildFamilyGraph, CONNECT_CHOICES, connectChoiceRelation, lineDeleteChoices, planDeleteLine,
+  refuseConnect,
 } from '../src/screens/trees/layout'
 
 function char(id: ID, name: string): Character {
@@ -149,6 +150,51 @@ await db.relations.put(rel('r-parent', A, B, 'parent'))
   const live2 = (await db.relations.toArray()).filter((r) => !r.deletedAt)
   const restored = buildFamilyGraph(tree2!.rootIds, live2, byId)
   assert.deepEqual(restored.members.map((m) => m.id).sort(), [A, B].sort())
+}
+
+{
+  const self = A
+  const other = B
+  const expect: Record<string, { fromId: ID; toId: ID; type: RelationType }> = {
+    married: { fromId: self, toId: other, type: 'spouse' },
+    partner: { fromId: self, toId: other, type: 'partner' },
+    parent: { fromId: self, toId: other, type: 'parent' },
+    child: { fromId: other, toId: self, type: 'parent' },
+    adoptive_parent: { fromId: self, toId: other, type: 'adopted' },
+    adopted_child: { fromId: other, toId: self, type: 'adopted' },
+    sibling: { fromId: self, toId: other, type: 'sibling' },
+    ancestor: { fromId: self, toId: other, type: 'descendant' },
+    descendant: { fromId: other, toId: self, type: 'descendant' },
+    rival: { fromId: self, toId: other, type: 'rival' },
+    other: { fromId: self, toId: other, type: 'other' },
+  }
+  assert.equal(CONNECT_CHOICES.length, 11)
+  for (const choice of CONNECT_CHOICES) {
+    assert.deepEqual(connectChoiceRelation(self, other, choice.id), expect[choice.id])
+  }
+  assert.equal(connectChoiceRelation(B, A, 'parent').fromId, B)
+  assert.equal(connectChoiceRelation(B, A, 'child').fromId, A)
+}
+
+{
+  const relations = [rel('r-parent', A, B, 'parent')]
+  assert.equal(
+    refuseConnect(A, A, 'parent', relations, isDuplicateRelation),
+    'A person cannot be linked to themselves.',
+  )
+  assert.equal(
+    refuseConnect(A, B, 'parent', relations, isDuplicateRelation),
+    'That bond is already recorded.',
+  )
+  assert.equal(
+    refuseConnect(B, A, 'parent', relations, isDuplicateRelation),
+    'That would make a parent loop.',
+  )
+  assert.equal(
+    refuseConnect(B, A, 'ancestor', relations, isDuplicateRelation),
+    'That would make a parent loop.',
+  )
+  assert.equal(refuseConnect(A, D, 'married', relations, isDuplicateRelation), null)
 }
 
 console.log('tree-lines-check: ok')

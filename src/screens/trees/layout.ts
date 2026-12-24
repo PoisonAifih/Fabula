@@ -919,3 +919,98 @@ export function planDeleteLine(
   }
   return { relationIds: [...relationIds], nextRootIds, leavingIds }
 }
+
+export type ConnectChoice =
+  | 'married' | 'partner' | 'parent' | 'child'
+  | 'adoptive_parent' | 'adopted_child' | 'sibling'
+  | 'ancestor' | 'descendant' | 'rival' | 'other'
+
+export const CONNECT_CHOICES: { id: ConnectChoice; label: string }[] = [
+  { id: 'married', label: 'Married to' },
+  { id: 'partner', label: 'Partner of' },
+  { id: 'parent', label: 'Parent of' },
+  { id: 'child', label: 'Child of' },
+  { id: 'adoptive_parent', label: 'Adoptive parent of' },
+  { id: 'adopted_child', label: 'Adopted child of' },
+  { id: 'sibling', label: 'Sibling of' },
+  { id: 'ancestor', label: 'Ancestor of' },
+  { id: 'descendant', label: 'Descendant of' },
+  { id: 'rival', label: 'Rival of' },
+  { id: 'other', label: 'Other' },
+]
+
+export function connectChoiceRelation(
+  selfId: ID,
+  otherId: ID,
+  choice: ConnectChoice,
+): { fromId: ID; toId: ID; type: RelationType } {
+  switch (choice) {
+    case 'married': return { fromId: selfId, toId: otherId, type: 'spouse' }
+    case 'partner': return { fromId: selfId, toId: otherId, type: 'partner' }
+    case 'parent': return { fromId: selfId, toId: otherId, type: 'parent' }
+    case 'child': return { fromId: otherId, toId: selfId, type: 'parent' }
+    case 'adoptive_parent': return { fromId: selfId, toId: otherId, type: 'adopted' }
+    case 'adopted_child': return { fromId: otherId, toId: selfId, type: 'adopted' }
+    case 'sibling': return { fromId: selfId, toId: otherId, type: 'sibling' }
+    case 'ancestor': return { fromId: selfId, toId: otherId, type: 'descendant' }
+    case 'descendant': return { fromId: otherId, toId: selfId, type: 'descendant' }
+    case 'rival': return { fromId: selfId, toId: otherId, type: 'rival' }
+    case 'other': return { fromId: selfId, toId: otherId, type: 'other' }
+  }
+}
+
+export function connectBannerText(name: string, choice: ConnectChoice): string {
+  switch (choice) {
+    case 'married': return `Click who ${name} is married to. Esc to cancel.`
+    case 'partner': return `Click who ${name} is a partner of. Esc to cancel.`
+    case 'parent': return `Click who ${name} is the parent of. Esc to cancel.`
+    case 'child': return `Click who ${name} is a child of. Esc to cancel.`
+    case 'adoptive_parent': return `Click who ${name} is the adoptive parent of. Esc to cancel.`
+    case 'adopted_child': return `Click who ${name} is an adopted child of. Esc to cancel.`
+    case 'sibling': return `Click who ${name} is a sibling of. Esc to cancel.`
+    case 'ancestor': return `Click who ${name} is an ancestor of. Esc to cancel.`
+    case 'descendant': return `Click who ${name} is a descendant of. Esc to cancel.`
+    case 'rival': return `Click who ${name} is a rival of. Esc to cancel.`
+    case 'other': return `Click who ${name} is linked to. Esc to cancel.`
+  }
+}
+
+export function hasLineagePath(fromId: ID, toId: ID, relations: Relation[]): boolean {
+  const kids = new Map<ID, ID[]>()
+  for (const r of relations) {
+    if (r.type !== 'parent' && r.type !== 'adopted' && r.type !== 'descendant') continue
+    if (!kids.has(r.fromId)) kids.set(r.fromId, [])
+    kids.get(r.fromId)!.push(r.toId)
+  }
+  const seen = new Set<ID>()
+  const q = [fromId]
+  while (q.length) {
+    const id = q.shift()!
+    if (id === toId) return true
+    if (seen.has(id)) continue
+    seen.add(id)
+    for (const k of kids.get(id) ?? []) q.push(k)
+  }
+  return false
+}
+
+export function refuseConnect(
+  selfId: ID,
+  otherId: ID,
+  choice: ConnectChoice,
+  relations: Relation[],
+  isDuplicate: (existing: Relation[], fromId: ID, toId: ID, type: RelationType) => boolean,
+): string | null {
+  if (selfId === otherId) return 'A person cannot be linked to themselves.'
+  const mapped = connectChoiceRelation(selfId, otherId, choice)
+  if (isDuplicate(relations, mapped.fromId, mapped.toId, mapped.type)) {
+    return 'That bond is already recorded.'
+  }
+  if (
+    (mapped.type === 'parent' || mapped.type === 'adopted' || mapped.type === 'descendant')
+    && hasLineagePath(mapped.toId, mapped.fromId, relations)
+  ) {
+    return 'That would make a parent loop.'
+  }
+  return null
+}
