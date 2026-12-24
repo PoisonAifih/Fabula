@@ -22,6 +22,7 @@ export type TreeMember = {
 
 export type TreeUnion = {
   id: ID
+  relationId: ID
   a: ID
   b: ID
   type: 'spouse' | 'partner'
@@ -43,6 +44,7 @@ export type TreeLink = {
   type: RelationType
   label?: string
   generations?: number
+  relationIds: ID[]
 }
 
 export type BuiltTree = {
@@ -273,6 +275,7 @@ export function buildFamilyGraph(
       type: r.type,
       label: r.label,
       generations: r.generations,
+      relationIds: [r.id],
     }))
 
   const parentEdges = rawLinks.filter((l) => HIERARCHY.includes(l.type))
@@ -316,6 +319,7 @@ export function buildFamilyGraph(
       source: g.source,
       target: g.target,
       type: 'descendant' as RelationType,
+      relationIds: [g.relationId],
     })),
   ]
   const xById = dagreXOrder([...keep], dagreEdges)
@@ -328,6 +332,7 @@ export function buildFamilyGraph(
   const coupleRels = rawLinks.filter((l) => COUPLE.includes(l.type))
   const unions: TreeUnion[] = coupleRels.map((l) => ({
     id: `union:${l.id}`,
+    relationId: l.id,
     a: l.source,
     b: l.target,
     type: l.type as 'spouse' | 'partner',
@@ -433,6 +438,7 @@ export function buildFamilyGraph(
       target: u.id,
       type: u.type,
       label: u.label,
+      relationIds: [u.relationId],
     })
     links.push({
       id: `${u.id}:R`,
@@ -440,18 +446,21 @@ export function buildFamilyGraph(
       target: right,
       type: u.type,
       label: u.label,
+      relationIds: [u.relationId],
     })
 
     const kids = coupleKids.get(u.id) ?? []
     for (const childId of kids) {
       const plist = parentsOf.get(childId) ?? []
-      const hitTypes = plist.filter((p) => p.parentId === u.a || p.parentId === u.b).map((p) => p.edge.type)
+      const hits = plist.filter((p) => p.parentId === u.a || p.parentId === u.b)
+      const hitTypes = hits.map((p) => p.edge.type)
       const type: RelationType = hitTypes.includes('parent') ? 'parent' : 'adopted'
       links.push({
         id: `${u.id}->${childId}`,
         source: u.id,
         target: childId,
         type,
+        relationIds: hits.map((h) => h.edge.id),
       })
     }
   }
@@ -468,6 +477,7 @@ export function buildFamilyGraph(
       target: gap.id,
       type: 'descendant',
       generations: gap.generations,
+      relationIds: [gap.relationId],
     })
     links.push({
       id: `${gap.id}:down`,
@@ -475,6 +485,7 @@ export function buildFamilyGraph(
       target: gap.descendantId,
       type: 'descendant',
       generations: gap.generations,
+      relationIds: [gap.relationId],
     })
   }
 
@@ -728,4 +739,183 @@ function acyclicParentEdges(edges: TreeLink[]) {
     kids.get(e.source)!.push(e.target)
   }
   return kept
+}
+
+const LINE_FAMILY: RelationType[] = [
+  'parent', 'adopted', 'spouse', 'partner', 'sibling', 'descendant',
+]
+
+export type DeleteLinePlan = {
+  relationIds: ID[]
+  nextRootIds: ID[]
+  leavingIds: ID[]
+}
+
+export type LineDeleteChoice = {
+  relationIds: ID[]
+  label: string
+}
+
+function nameOf(id: ID, byId: Map<ID, Character>) {
+  return byId.get(id)?.name ?? 'Unknown'
+}
+
+export function treeLinkById(graph: BuiltTree, linkId: ID): TreeLink | undefined {
+  return graph.links.find((l) => l.id === linkId)
+}
+
+export function coupleHalves(graph: BuiltTree, link: TreeLink): TreeLink[] {
+  if (link.type !== 'spouse' && link.type !== 'partner') return [link]
+  const ids = new Set(link.relationIds)
+  return graph.links.filter(
+    (l) => (l.type === 'spouse' || l.type === 'partner')
+      && l.relationIds.some((id) => ids.has(id)),
+  )
+}
+
+export function lineMenuTitle(
+  link: TreeLink,
+  relations: Relation[],
+  byId: Map<ID, Character>,
+): string {
+  const rels = relations.filter((r) => link.relationIds.includes(r.id))
+  if (link.type === 'spouse' || link.type === 'partner') {
+    const r = rels[0]
+    if (!r) return 'Couple line'
+    const a = nameOf(r.fromId, byId)
+    const b = nameOf(r.toId, byId)
+    return link.type === 'spouse' ? `${a} is married to ${b}` : `${a} is a partner of ${b}`
+  }
+  if (link.id.includes('->')) {
+    const child = nameOf(link.target, byId)
+    const parents = rels.map((r) => nameOf(r.fromId, byId))
+    const adopted = rels.length > 0 && rels.every((r) => r.type === 'adopted')
+    if (parents.length >= 2) {
+      return adopted
+        ? `${parents[0]} and ${parents[1]} are the adoptive parents of ${child}`
+        : `${parents[0]} and ${parents[1]} are the parents of ${child}`
+    }
+    if (parents.length === 1) {
+      return adopted
+        ? `${parents[0]} is the adoptive parent of ${child}`
+        : `${parents[0]} is the parent of ${child}`
+    }
+  }
+  const r = rels[0]
+  if (!r) return 'Family line'
+  const from = nameOf(r.fromId, byId)
+  const to = nameOf(r.toId, byId)
+  if (r.type === 'parent') return `${from} is the parent of ${to}`
+  if (r.type === 'adopted') return `${from} is the adoptive parent of ${to}`
+  if (r.type === 'sibling') return `${from} is a sibling of ${to}`
+  if (r.type === 'descendant') return `${from} is an ancestor of ${to}`
+  return `${from} is linked to ${to}`
+}
+
+export function lineDeleteChoices(
+  link: TreeLink,
+  relations: Relation[],
+  byId: Map<ID, Character>,
+): LineDeleteChoice[] {
+  if (link.id.includes('->') && link.relationIds.length >= 2) {
+    const rels = link.relationIds
+      .map((id) => relations.find((r) => r.id === id))
+      .filter((r): r is Relation => !!r)
+    const choices: LineDeleteChoice[] = rels.map((r) => ({
+      relationIds: [r.id],
+      label: `Delete line from ${nameOf(r.fromId, byId)}`,
+    }))
+    choices.push({ relationIds: [...link.relationIds], label: 'Delete both' })
+    return choices
+  }
+  return [{ relationIds: [...link.relationIds], label: 'Delete line' }]
+}
+
+export function otherChartsShowingRelations(
+  relationIds: ID[],
+  relations: Relation[],
+  byId: Map<ID, Character>,
+  otherTrees: { id: ID; rootIds: ID[] }[],
+): number {
+  const rels = relations.filter((r) => relationIds.includes(r.id))
+  if (rels.length === 0) return 0
+  let n = 0
+  for (const t of otherTrees) {
+    const members = new Set(
+      buildFamilyGraph(t.rootIds, relations, byId).members.map((m) => m.id),
+    )
+    if (rels.some((r) => members.has(r.fromId) && members.has(r.toId))) n++
+  }
+  return n
+}
+
+function connectedParts(ids: ID[], relations: Relation[]): ID[][] {
+  const set = new Set(ids)
+  const adj = new Map<ID, ID[]>()
+  const add = (a: ID, b: ID) => {
+    if (!adj.has(a)) adj.set(a, [])
+    adj.get(a)!.push(b)
+  }
+  for (const r of relations) {
+    if (!LINE_FAMILY.includes(r.type)) continue
+    if (!set.has(r.fromId) || !set.has(r.toId)) continue
+    add(r.fromId, r.toId)
+    add(r.toId, r.fromId)
+  }
+  const seen = new Set<ID>()
+  const parts: ID[][] = []
+  for (const id of ids) {
+    if (seen.has(id)) continue
+    const part: ID[] = []
+    const q = [id]
+    seen.add(id)
+    while (q.length) {
+      const cur = q.shift()!
+      part.push(cur)
+      for (const n of adj.get(cur) ?? []) {
+        if (seen.has(n)) continue
+        seen.add(n)
+        q.push(n)
+      }
+    }
+    parts.push(part)
+  }
+  return parts
+}
+
+function topmostOfPart(part: ID[], relations: Relation[], previousRootIds: ID[]): ID {
+  const set = new Set(part)
+  const hasParent = new Set<ID>()
+  for (const r of relations) {
+    if (r.type !== 'parent' && r.type !== 'adopted' && r.type !== 'descendant') continue
+    if (set.has(r.fromId) && set.has(r.toId)) hasParent.add(r.toId)
+  }
+  const tops = part.filter((id) => !hasParent.has(id))
+  const pool = tops.length ? tops : part
+  const prev = pool.find((id) => previousRootIds.includes(id))
+  if (prev) return prev
+  return [...pool].sort()[0]
+}
+
+export function planDeleteLine(
+  relationIds: ID[],
+  rootIds: ID[],
+  relations: Relation[],
+  byId: Map<ID, Character>,
+): DeleteLinePlan {
+  const before = buildFamilyGraph(rootIds, relations, byId).members.map((m) => m.id)
+  const remove = new Set(relationIds)
+  const remaining = relations.filter((r) => !remove.has(r.id))
+  const after = new Set(
+    buildFamilyGraph(rootIds, remaining, byId).members.map((m) => m.id),
+  )
+  const leavingIds = before.filter((id) => !after.has(id))
+  const nextRootIds = [...rootIds]
+  if (leavingIds.length > 0) {
+    for (const part of connectedParts(leavingIds, remaining)) {
+      const root = topmostOfPart(part, remaining, rootIds)
+      if (!nextRootIds.includes(root)) nextRootIds.push(root)
+    }
+  }
+  return { relationIds: [...relationIds], nextRootIds, leavingIds }
 }

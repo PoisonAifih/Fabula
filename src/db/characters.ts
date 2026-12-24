@@ -132,6 +132,38 @@ export function removeRelation(id: ID) {
   return db.relations.update(id, { deletedAt: t, updatedAt: t })
 }
 
+export async function applyTreeLineDelete(
+  treeId: ID,
+  relationIds: ID[],
+  nextRootIds: ID[],
+) {
+  const t = now()
+  await db.transaction('rw', db.relations, db.trees, async () => {
+    for (const id of relationIds) {
+      await db.relations.update(id, { deletedAt: t, updatedAt: t })
+    }
+    await db.trees.update(treeId, { rootIds: nextRootIds, updatedAt: t })
+  })
+}
+
+export async function restoreTreeLineDelete(
+  treeId: ID,
+  relationIds: ID[],
+  rootIds: ID[],
+) {
+  const t = now()
+  await db.transaction('rw', db.relations, db.trees, async () => {
+    for (const id of relationIds) {
+      const row = await db.relations.get(id)
+      if (!row) continue
+      const next = { ...row, updatedAt: t }
+      delete next.deletedAt
+      await db.relations.put(next)
+    }
+    await db.trees.update(treeId, { rootIds, updatedAt: t })
+  })
+}
+
 export function listRelationsFor(characterId: ID) {
   return db.relations
     .where('fromId').equals(characterId)

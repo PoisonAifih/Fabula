@@ -100,6 +100,16 @@
   background: color-mix(in srgb, var(--paper-2) 85%, transparent);
   border: 1px solid var(--paper-muted);
 }
+.tree-canvas .react-flow__edge {
+  cursor: pointer;
+}
+.tree-canvas .react-flow__edge path {
+  cursor: pointer;
+}
+.tree-canvas .react-flow__edge.hot .react-flow__edge-path,
+.tree-canvas .react-flow__edge.on .react-flow__edge-path {
+  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--accent) 55%, transparent));
+}
 .tree-canvas .react-flow__edge-text {
   fill: var(--paper-muted);
   font-family: var(--font-display);
@@ -294,6 +304,29 @@
   border-bottom: 1px solid color-mix(in srgb, var(--paper-muted) 45%, transparent);
   margin-bottom: 4px;
 }
+.node-menu-note {
+  padding: 4px 10px 6px;
+  font-size: 0.82rem;
+  color: var(--paper-muted);
+}
+.tree-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  background: linear-gradient(var(--paper), var(--paper-2));
+  border: 1px solid var(--paper-muted);
+  border-radius: 3px;
+  box-shadow: var(--shadow);
+  color: var(--paper-ink);
+  font-family: var(--font-display);
+}
+.tree-toast .btn { padding: 0.2rem 0.55rem; font-size: 0.72rem; }
 .node-menu button {
   text-align: left;
   padding: 6px 10px;

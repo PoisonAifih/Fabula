@@ -8,8 +8,8 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import {
-  addRelation, createCharacter, deleteCharacter, isDuplicateRelation, listCharacters, listRelations,
-  removeRelation, updateCharacter, updateRelation,
+  addRelation, applyTreeLineDelete, createCharacter, deleteCharacter, isDuplicateRelation,
+  listCharacters, listRelations, removeRelation, restoreTreeLineDelete, updateCharacter, updateRelation,
 } from '../../db/characters'
 import { isPlaceholder } from '../../lib/checks'
 import { db } from '../../db/db'
@@ -18,8 +18,9 @@ import type { Character, FamilyTree, ID, Project, Relation, RelationType } from 
 import { monogram } from '../../lib/portrait'
 import { toDisplayYear } from '../../lib/time'
 import {
-  buildFamilyGraph, planRemoveFromTree, TREE_GAP_H, TREE_GAP_W, TREE_NODE_H, TREE_NODE_W,
-  TREE_UNION_SIZE, type TreeGap,
+  buildFamilyGraph, coupleHalves, lineDeleteChoices, lineMenuTitle, otherChartsShowingRelations,
+  planDeleteLine, planRemoveFromTree, TREE_GAP_H, TREE_GAP_W, TREE_NODE_H, TREE_NODE_W,
+  TREE_UNION_SIZE, type TreeGap, type TreeLink,
 } from './layout'
 import './trees.css'
 
@@ -176,6 +177,11 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
   const [addingRelative, setAddingRelative] = useState<AddingRelative | null>(null)
   const [menu, setMenu] = useState<{ id: ID; x: number; y: number } | null>(null)
   const [gapMenu, setGapMenu] = useState<{ gap: TreeGap; x: number; y: number } | null>(null)
+  const [lineMenu, setLineMenu] = useState<{ linkId: ID; x: number; y: number } | null>(null)
+  const [selectedLinkId, setSelectedLinkId] = useState<ID | null>(null)
+  const [hoverLinkId, setHoverLinkId] = useState<ID | null>(null)
+  const [toast, setToast] = useState<{ text: string; undo: () => Promise<void> } | null>(null)
+  const toastTimer = useRef<number | null>(null)
   const [startingTree, setStartingTree] = useState<{ id: ID; name: string } | null>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -206,13 +212,17 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
   }, [trees, tree.id, relations, byId])
 
   useEffect(() => {
-    if (!menu && !gapMenu) return
+    if (!menu && !gapMenu && !lineMenu) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { setMenu(null); setGapMenu(null) }
+      if (e.key === 'Escape') { setMenu(null); setGapMenu(null); setLineMenu(null) }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [menu, gapMenu])
+  }, [menu, gapMenu, lineMenu])
+
+  useEffect(() => () => {
+    if (toastTimer.current != null) window.clearTimeout(toastTimer.current)
+  }, [])
 
   useEffect(() => {
     if (didCenterFocusRef.current) return
@@ -302,6 +312,19 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
     [graph.members],
   )
 
+  const highlightIds = useMemo(() => {
+    const ids = new Set<ID>()
+    const mark = (linkId: ID | null) => {
+      if (!linkId) return
+      const link = graph.links.find((l) => l.id === linkId)
+      if (!link) return
+      for (const half of coupleHalves(graph, link)) ids.add(half.id)
+    }
+    mark(hoverLinkId)
+    mark(selectedLinkId)
+    return ids
+  }, [graph, hoverLinkId, selectedLinkId])
+
   const edges: Edge[] = useMemo(
     () => graph.links.map((l) => {
       const vertical = ['parent', 'adopted', 'descendant'].includes(l.type)
@@ -313,6 +336,7 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
       const tooltip = l.type === 'descendant'
         ? 'descendant'
         : l.label ? `${l.type} (${l.label})` : l.type
+      const hot = highlightIds.has(l.id)
       return {
         id: l.id,
         source,
@@ -321,7 +345,8 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
         targetHandle: vertical ? 'top' : 'left',
         type: 'family',
         label: l.label || undefined,
-        className: `tree-edge type-${l.type}`,
+        className: `tree-edge type-${l.type}${hot ? ' hot' : ''}${l.id === selectedLinkId ? ' on' : ''}`,
+        interactionWidth: 16,
         markerEnd: ['parent', 'adopted'].includes(l.type)
           ? { type: MarkerType.ArrowClosed, width: 14, height: 14, color: 'var(--accent)' }
           : l.type === 'descendant'
@@ -333,13 +358,13 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
         },
         style: {
           stroke: 'var(--paper-ink)',
-          strokeWidth: 1.4,
-          opacity: 0.7,
+          strokeWidth: hot ? 2.2 : 1.4,
+          opacity: hot ? 1 : 0.7,
           strokeDasharray: l.type === 'partner' ? '6 4' : l.type === 'descendant' ? '2 4' : undefined,
         },
       }
     }),
-    [graph.links, graph.positions],
+    [graph.links, graph.positions, highlightIds, selectedLinkId],
   )
 
   useEffect(() => {
@@ -365,18 +390,51 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
   }, [])
 
   useLayoutEffect(() => {
-    if (!menu && !gapMenu) return
+    if (!menu && !gapMenu && !lineMenu) return
     const el = menuRef.current
     const box = canvasRef.current?.getBoundingClientRect()
     if (!el || !box) return
     const r = el.getBoundingClientRect()
-    let left = menu ? menu.x : gapMenu!.x
-    let top = menu ? menu.y : gapMenu!.y
+    let left = menu ? menu.x : gapMenu ? gapMenu.x : lineMenu!.x
+    let top = menu ? menu.y : gapMenu ? gapMenu.y : lineMenu!.y
     if (left + r.width > box.width - 8) left = Math.max(8, box.width - r.width - 8)
     if (top + r.height > box.height - 8) top = Math.max(8, box.height - r.height - 8)
     el.style.left = `${left}px`
     el.style.top = `${top}px`
-  }, [menu, gapMenu])
+  }, [menu, gapMenu, lineMenu])
+
+  const showToast = useCallback((text: string, undo: () => Promise<void>) => {
+    if (toastTimer.current != null) window.clearTimeout(toastTimer.current)
+    setToast({ text, undo })
+    toastTimer.current = window.setTimeout(() => {
+      setToast(null)
+      toastTimer.current = null
+    }, 8000)
+  }, [])
+
+  const deleteLineRelations = useCallback(async (relationIds: ID[]) => {
+    if (relationIds.length === 0) return
+    const prevRootIds = [...tree.rootIds]
+    const plan = planDeleteLine(relationIds, tree.rootIds, relations, byId)
+    await applyTreeLineDelete(tree.id, plan.relationIds, plan.nextRootIds)
+    setLineMenu(null)
+    setSelectedLinkId(null)
+    setHoverLinkId(null)
+    showToast('Line deleted', async () => {
+      await restoreTreeLineDelete(tree.id, plan.relationIds, prevRootIds)
+    })
+  }, [tree.id, tree.rootIds, relations, byId, showToast])
+
+  const openLineMenu = useCallback((e: React.MouseEvent, edge: Edge) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const pos = menuPos(e.clientX, e.clientY, 240, 180)
+    setMenu(null)
+    setGapMenu(null)
+    setSelectedNode(null)
+    setSelectedLinkId(edge.id)
+    setLineMenu({ linkId: edge.id, ...pos })
+  }, [menuPos])
 
   const onNodeClick = useCallback((e: React.MouseEvent, node: Node) => {
     if (node.type === 'union') return
@@ -384,13 +442,44 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
     if (node.type === 'gap') {
       const gap = (node.data as { gap: TreeGap }).gap
       setMenu(null)
+      setLineMenu(null)
+      setSelectedLinkId(null)
       setGapMenu({ gap, ...pos })
       return
     }
     setGapMenu(null)
+    setLineMenu(null)
+    setSelectedLinkId(null)
     setSelectedNode(node.id)
     setMenu({ id: node.id, ...pos })
   }, [menuPos])
+
+  const selectedLine: TreeLink | undefined = selectedLinkId
+    ? graph.links.find((l) => l.id === selectedLinkId)
+    : undefined
+  const lineMenuLink = lineMenu ? graph.links.find((l) => l.id === lineMenu.linkId) : undefined
+  const lineMenuChoices = lineMenuLink ? lineDeleteChoices(lineMenuLink, relations, byId) : []
+  const lineOtherCharts = lineMenuLink
+    ? otherChartsShowingRelations(
+      lineMenuLink.relationIds,
+      relations,
+      byId,
+      trees.filter((t) => t.id !== tree.id).map((t) => ({ id: t.id, rootIds: t.rootIds })),
+    )
+    : 0
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Delete' && e.key !== 'Backspace') return
+      const t = e.target as HTMLElement | null
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return
+      if (!selectedLine) return
+      e.preventDefault()
+      void deleteLineRelations(selectedLine.relationIds)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [selectedLine, deleteLineRelations])
 
   const menuChar = menu ? byId.get(menu.id) : undefined
   const isRoot = menu ? tree.rootIds.includes(menu.id) : false
@@ -481,15 +570,30 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
         <button type="button" className="btn" onClick={() => fitView({ padding: 0.2, duration: 200 })}>Show all</button>
       </div>
 
-      <div className="tree-canvas" ref={canvasRef}>
+      <div
+        className="tree-canvas"
+        ref={canvasRef}
+        onContextMenu={(e) => e.preventDefault()}
+      >
         <ReactFlow
           nodes={nodes}
           edges={edges}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           onNodeClick={onNodeClick}
-          onPaneClick={() => { setSelectedNode(null); setMenu(null); setGapMenu(null) }}
-          onMoveStart={() => { setMenu(null); setGapMenu(null) }}
+          onEdgeClick={openLineMenu}
+          onEdgeContextMenu={openLineMenu}
+          onEdgeMouseEnter={(_e, edge) => setHoverLinkId(edge.id)}
+          onEdgeMouseLeave={() => setHoverLinkId(null)}
+          onPaneClick={() => {
+            setSelectedNode(null)
+            setSelectedLinkId(null)
+            setMenu(null)
+            setGapMenu(null)
+            setLineMenu(null)
+          }}
+          onPaneContextMenu={(e) => e.preventDefault()}
+          onMoveStart={() => { setMenu(null); setGapMenu(null); setLineMenu(null) }}
           onInit={() => setRfReady(true)}
           nodesDraggable={false}
           nodesConnectable={false}
@@ -771,6 +875,52 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
             </button>
           </div>
         )}
+
+        {lineMenu && lineMenuLink && (
+          <div
+            ref={menuRef}
+            className="node-menu"
+            role="menu"
+            style={{ left: lineMenu.x, top: lineMenu.y }}
+          >
+            <div className="node-menu-title">{lineMenuTitle(lineMenuLink, relations, byId)}</div>
+            {lineOtherCharts > 0 && (
+              <div className="node-menu-note">
+                {lineOtherCharts === 1
+                  ? 'Also shown in 1 other chart'
+                  : `Also shown in ${lineOtherCharts} other charts`}
+              </div>
+            )}
+            {lineMenuChoices.map((choice) => (
+              <button
+                key={choice.label}
+                type="button"
+                role="menuitem"
+                className="danger"
+                onClick={() => { void deleteLineRelations(choice.relationIds) }}
+              >
+                {choice.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {toast && (
+          <div className="tree-toast" role="status">
+            <span>{toast.text}</span>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                if (toastTimer.current != null) window.clearTimeout(toastTimer.current)
+                toastTimer.current = null
+                void toast.undo().finally(() => setToast(null))
+              }}
+            >
+              Undo
+            </button>
+          </div>
+        )}
       </div>
 
       {pickingRoot && (
@@ -910,7 +1060,7 @@ function UnionNode() {
 
 function FamilyEdge({
   id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition,
-  style, markerEnd, label, data,
+  style, markerEnd, label, data, interactionWidth,
 }: EdgeProps) {
   const pathKind = (data as { pathKind?: string } | undefined)?.pathKind ?? 'straight'
   const tooltip = (data as { tooltip?: string } | undefined)?.tooltip
@@ -921,7 +1071,13 @@ function FamilyEdge({
   return (
     <>
       {tooltip ? <title>{tooltip}</title> : null}
-      <BaseEdge id={id} path={edgePath} style={style} markerEnd={markerEnd} />
+      <BaseEdge
+        id={id}
+        path={edgePath}
+        style={style}
+        markerEnd={markerEnd}
+        interactionWidth={interactionWidth ?? 16}
+      />
       {label ? (
         <EdgeLabelRenderer>
           <span
