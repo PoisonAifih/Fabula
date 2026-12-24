@@ -154,7 +154,7 @@ export default function DetectDrawer({
       {step === 'setup' && (
         <div className="detect-body">
           <p className="hand" style={{ marginTop: 0 }}>
-            Scan the manuscript for people, then review before adding them to the roster.
+            Scan the story for people, then review before adding them to the roster.
           </p>
 
           <fieldset className="detect-scope">
@@ -166,7 +166,7 @@ export default function DetectDrawer({
                 checked={scopeKind === 'all'}
                 onChange={() => setScopeKind('all')}
               />
-              Whole manuscript
+              Whole story
             </label>
             <label>
               <input
@@ -236,7 +236,7 @@ export default function DetectDrawer({
           )}
 
           <p className="detect-hint">
-            Offline name guess from capitalised-word frequency in the manuscript.
+            Offline name guess from capitalised-word frequency in the story.
           </p>
 
           <div className="detect-actions">

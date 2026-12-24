@@ -130,7 +130,7 @@ export default function LinkGoogleDocDialog({
         </header>
 
         <p className="hand" style={{ margin: 0, fontSize: '0.85rem' }}>
-          One manuscript doc with tabs → chapters and notes. Public docs (&ldquo;Anyone with the
+          One story doc with tabs → chapters and notes. Public docs (&ldquo;Anyone with the
           link&rdquo;) open without signing in; private docs need Google sign-in.
         </p>
 
@@ -193,7 +193,7 @@ export default function LinkGoogleDocDialog({
         {rows && (
           <div className="ms-link-tabs">
             <p className="hand" style={{ margin: 0, fontSize: '0.8rem' }}>
-              Chapter = manuscript chapter · Notes = project note · Ignore = skip
+              Chapter = story chapter · Notes = project note · Ignore = skip
             </p>
             <ul>
               {rows.map((r) => (

@@ -46,7 +46,7 @@ export async function refreshChapterFromGdoc(chapter: Chapter) {
 
 export async function refreshProjectFromGdoc(project: Project) {
   const docId = project.googleDoc?.id
-  if (!docId) throw new Error('No Google Doc linked to this manuscript.')
+  if (!docId) throw new Error('No Google Doc linked to this story.')
   const fetched = await fetchGoogleDocument(docId, project.googleDoc?.tabs)
   const chapters = await listChapters(project.id)
   const byTab = new Map(fetched.tabs.map((t) => [t.tabId, t]))

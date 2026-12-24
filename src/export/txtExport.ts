@@ -24,7 +24,7 @@ export function buildTxtExport(opts: {
 
   if (opts.titlePage !== false && multi) {
     const words = chapters.reduce((n, c) => n + countChapterWords(c), 0)
-    parts.push(opts.project.title.trim() || 'Manuscript')
+    parts.push(opts.project.title.trim() || 'Story')
     if (opts.author?.trim()) parts.push(opts.author.trim())
     parts.push(`${words} words`)
     parts.push('')
@@ -43,7 +43,7 @@ export function buildTxtExport(opts: {
 
   const text = applyTxtOptions(parts.join('\n').trimEnd() + '\n', txt)
   const base = multi
-    ? sanitizeFilename(opts.project.title, 'manuscript')
+    ? sanitizeFilename(opts.project.title, 'story')
     : sanitizeFilename(chapters[0]?.title || 'chapter', 'chapter')
   return { filename: `${base}.txt`, text }
 }

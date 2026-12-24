@@ -1642,7 +1642,7 @@ function ChapterPane({
 
   return (
     <>
-      <div className="ms-views" role="tablist" aria-label="Manuscript view">
+      <div className="ms-views" role="tablist" aria-label="Story view">
         {([
           ['write', 'Write'],
           ['html', 'HTML'],
@@ -2281,7 +2281,7 @@ function ChapterPane({
 
       <div className="ms-status">
         <span>{chapterWords} words in chapter</span>
-        <span>{totalWords} words in manuscript</span>
+        <span>{totalWords} words in story</span>
         {chapter.eventId && (() => {
           const ev = events.find((e) => e.id === chapter.eventId)
           return ev ? (

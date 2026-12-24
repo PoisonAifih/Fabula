@@ -33,7 +33,7 @@ export function buildHtmlExport(opts: {
 
   const titleBlock = opts.titlePage !== false
     ? `<header class="title-page">
-<h1>${escapeHtml(opts.project.title || 'Manuscript')}</h1>
+<h1>${escapeHtml(opts.project.title || 'Story')}</h1>
 ${opts.author?.trim() ? `<p class="author">${escapeHtml(opts.author.trim())}</p>` : ''}
 <p class="words">${words} words</p>
 </header>`
@@ -56,7 +56,7 @@ ${sections}
 </body></html>`
 
   const base = opts.chapters.length > 1
-    ? sanitizeFilename(opts.project.title, 'manuscript')
+    ? sanitizeFilename(opts.project.title, 'story')
     : sanitizeFilename(opts.chapters[0]?.title || 'chapter', 'chapter')
   return { filename: `${base}.html`, html }
 }
@@ -69,7 +69,7 @@ export function buildMdExport(opts: {
 }): { filename: string; md: string } {
   const parts: string[] = []
   if (opts.titlePage !== false && opts.chapters.length > 1) {
-    parts.push(`# ${opts.project.title.trim() || 'Manuscript'}`)
+    parts.push(`# ${opts.project.title.trim() || 'Story'}`)
     if (opts.author?.trim()) parts.push(`*${opts.author.trim()}*`)
     parts.push('')
   }
@@ -80,7 +80,7 @@ export function buildMdExport(opts: {
     parts.push('')
   })
   const base = opts.chapters.length > 1
-    ? sanitizeFilename(opts.project.title, 'manuscript')
+    ? sanitizeFilename(opts.project.title, 'story')
     : sanitizeFilename(opts.chapters[0]?.title || 'chapter', 'chapter')
   return { filename: `${base}.md`, md: parts.join('\n').trimEnd() + '\n' }
 }

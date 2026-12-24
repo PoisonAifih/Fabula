@@ -188,7 +188,7 @@ export async function buildDocxBlob(opts: {
     children.push(new Paragraph({
       alignment: AlignmentType.CENTER,
       spacing: { before: 2400, after: 200 },
-      children: [run(opts.project.title.trim() || 'Manuscript', { bold: true, size: 36 })],
+      children: [run(opts.project.title.trim() || 'Story', { bold: true, size: 36 })],
     }))
     if (opts.author?.trim()) {
       children.push(new Paragraph({
@@ -287,7 +287,7 @@ export async function buildDocxBlob(opts: {
     type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   })
   const base = opts.chapters.length > 1
-    ? sanitizeFilename(opts.project.title, 'manuscript')
+    ? sanitizeFilename(opts.project.title, 'story')
     : sanitizeFilename(opts.chapters[0]?.title || 'chapter', 'chapter')
   return { filename: `${base}.docx`, blob, bytes: u8 }
 }

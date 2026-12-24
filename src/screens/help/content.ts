@@ -230,7 +230,7 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
     blocks: [
       {
         kind: 'p',
-        text: 'You can import a Google Doc (including multi-tab manuscripts) into your story from Editor → Link Google Doc…',
+        text: 'You can import a Google Doc (including one with several tabs) into your story from Editor → Link Google Doc…',
       },
       {
         kind: 'list',

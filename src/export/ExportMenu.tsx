@@ -132,7 +132,7 @@ export default function ExportMenu({
                 disabled={!chapters.length}
                 onChange={() => setScope('manuscript')}
               />
-              Whole manuscript
+              Whole story
             </label>
           </fieldset>
 

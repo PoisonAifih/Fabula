@@ -227,7 +227,7 @@ const SaveMenu = forwardRef<SaveMenuHandle, {
         }
         lastLink = file.webViewLink
       }
-      const combinedName = `${sanitizeFilename(project.title, 'manuscript')}.txt`
+      const combinedName = `${sanitizeFilename(project.title, 'story')}.txt`
       const combined = await uploadTxtToDrive({
         name: combinedName,
         text: chaptersToCombinedTxt(project.title, chapters),

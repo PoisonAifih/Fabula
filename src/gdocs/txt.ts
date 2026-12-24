@@ -27,7 +27,7 @@ export function chaptersToCombinedTxt(
   projectTitle: string,
   chapters: Pick<Chapter, 'title' | 'content' | 'gdocText'>[],
 ): string {
-  const head = projectTitle.trim() || 'Manuscript'
+  const head = projectTitle.trim() || 'Story'
   const parts = chapters.map((c, i) => {
     const title = c.title.trim() || `Chapter ${i + 1}`
     const body = chapterToPlainTxt(c)

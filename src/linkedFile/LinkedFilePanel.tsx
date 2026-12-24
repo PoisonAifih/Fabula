@@ -94,7 +94,7 @@ export default function LinkedFilePanel({
           await writeLinkedNow(project.id, snapshot)
           return
         }
-        const defaultName = `${sanitizeFilename(project.title, 'manuscript')}.${kind}`
+        const defaultName = `${sanitizeFilename(project.title, 'story')}.${kind}`
         const path = await pickSavePath({
           defaultPath: defaultName,
           filters: kind === 'docx'
@@ -110,7 +110,7 @@ export default function LinkedFilePanel({
       }
       if (webFs) {
         const handle = await pickSaveHandle({
-          suggestedName: `${sanitizeFilename(project.title, 'manuscript')}.${kind}`,
+          suggestedName: `${sanitizeFilename(project.title, 'story')}.${kind}`,
           extensions: [`.${kind}`],
         })
         if (!handle) return
@@ -271,7 +271,7 @@ export default function LinkedFilePanel({
                   disabled={!!cfg}
                   onChange={() => setScope('manuscript')}
                 />
-                Whole manuscript
+                Whole story
               </label>
               <label>
                 <input

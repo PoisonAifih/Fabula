@@ -309,7 +309,7 @@ function Overview({ project }: { project: Project }) {
             </div>
           ))}
           <p className="nb-footnote">
-            Manuscript words · <strong>{manuscriptWords}</strong>
+            Story words · <strong>{manuscriptWords}</strong>
           </p>
         </section>
       </div>
