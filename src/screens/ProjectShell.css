@@ -319,13 +319,17 @@
   border: none !important;
   border-bottom: 1px solid var(--nb-rule) !important;
   border-radius: 0 !important;
-  background: transparent !important;
+  background-color: transparent !important;
   box-shadow: none !important;
   padding: 0.2rem 0 0.35rem !important;
   color: var(--paper-ink) !important;
   font-family: var(--font-hand), var(--font-body);
   font-size: 1.25rem;
   line-height: 1.35;
+}
+.overview.notebook .nb-era select,
+.overview.notebook .nb-line .year-input-era-select {
+  padding-right: 1.6rem !important;
 }
 .overview.notebook .nb-title-input {
   font-family: var(--font-display) !important;

@@ -320,9 +320,9 @@
   font: inherit;
   font-size: 0.72rem;
   color: var(--paper-ink);
-  background: color-mix(in srgb, var(--paper) 80%, transparent);
+  background-color: color-mix(in srgb, var(--paper) 80%, transparent);
   border: 1px solid color-mix(in srgb, var(--paper-muted) 40%, transparent);
-  padding: 0.15rem 0.35rem;
+  padding: 0.15rem 1.45rem 0.15rem 0.35rem;
 }
 .ms-zoom {
   display: inline-flex;

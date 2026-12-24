@@ -430,10 +430,13 @@ body.theme-dark .map-board-shell {
 .map-edge-pop input, .map-edge-pop select {
   font: inherit;
   color: var(--paper-ink);
-  background: var(--paper-2, var(--paper));
+  background-color: var(--paper-2, var(--paper));
   border: 1px solid color-mix(in srgb, var(--paper-muted) 35%, transparent);
   border-radius: 4px;
   padding: 4px 6px;
+}
+.map-edge-pop select {
+  padding-right: 1.55rem;
 }
 .map-swatches { display: flex; gap: 6px; padding: 4px; }
 .map-swatches button {
