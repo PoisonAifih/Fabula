@@ -846,6 +846,10 @@ export function lineDeleteChoices(
   return [{ relationIds: [...link.relationIds], label: 'Delete line' }]
 }
 
+export function lineDeleteKeyAction(choiceCount: number): 'delete' | 'choose' {
+  return choiceCount > 1 ? 'choose' : 'delete'
+}
+
 export function otherChartsShowingRelations(
   relationIds: ID[],
   relations: Relation[],

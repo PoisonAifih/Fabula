@@ -1,15 +1,21 @@
 import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import type { Character, ID, Relation, RelationType } from '../src/db/schema'
 import { db } from '../src/db/db'
 import { applyTreeLineDelete, isDuplicateRelation, restoreTreeLineDelete } from '../src/db/characters'
 import {
-  buildFamilyGraph, CONNECT_CHOICES, connectChoiceRelation, lineDeleteChoices, planDeleteLine,
-  refuseConnect,
+  buildFamilyGraph, CONNECT_CHOICES, connectChoiceRelation, lineDeleteChoices, lineDeleteKeyAction,
+  planDeleteLine, refuseConnect, TREE_NODE_H, TREE_NODE_W,
 } from '../src/screens/trees/layout'
 import {
   contrastRatio, RELATION_STYLE, RELATION_TYPES,
 } from '../src/screens/trees/relationStyle'
+import {
+  avoidPath, curveHitsDrawn, drawnPathHitsCards, facingSideHandles,
+} from '../src/screens/trees/treePaths'
 
 function char(id: ID, name: string): Character {
   return {
@@ -82,6 +88,27 @@ const byId = new Map<ID, Character>([
     'Delete line from Mother',
     'Delete both',
   ])
+  assert.equal(lineDeleteKeyAction(choices.length), 'choose')
+}
+
+{
+  const relations = [rel('r-parent', A, B, 'parent')]
+  const g = buildFamilyGraph([A], relations, byId)
+  const line = g.links.find((l) => l.type === 'parent' && l.source === A && l.target === B)
+  assert.ok(line)
+  const choices = lineDeleteChoices(line!, relations, byId)
+  assert.equal(choices.length, 1)
+  assert.equal(lineDeleteKeyAction(choices.length), 'delete')
+}
+
+{
+  const relations = [rel('r-sp', A, D, 'spouse')]
+  const g = buildFamilyGraph([A], relations, byId)
+  const half = g.links.find((l) => l.id.endsWith(':L') || l.id.endsWith(':R'))
+  assert.ok(half, 'couple line')
+  const choices = lineDeleteChoices(half!, relations, byId)
+  assert.equal(choices.length, 1)
+  assert.equal(lineDeleteKeyAction(choices.length), 'delete')
 }
 
 {
@@ -210,6 +237,54 @@ await db.relations.put(rel('r-parent', A, B, 'parent'))
     assert.ok(contrastRatio(RELATION_STYLE[t].light, '#fbf5e6') >= 3, `${t} light contrast`)
     assert.ok(contrastRatio(RELATION_STYLE[t].dark, '#e9dcc0') >= 3, `${t} dark contrast`)
   }
+  assert.notEqual(RELATION_STYLE.spouse.light, RELATION_STYLE.rival.light)
+  assert.notEqual(RELATION_STYLE.spouse.dark, RELATION_STYLE.rival.dark)
+  assert.ok(RELATION_STYLE.rival.dash, 'rival stays dashed against married')
+  const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/screens/trees/trees.css'), 'utf8')
+  const block = (re: RegExp) => {
+    const m = css.match(re)
+    assert.ok(m, String(re))
+    return m![1]
+  }
+  const darkBlock = block(/\.trees \{([\s\S]*?)display: grid;/)
+  const lightBlock = block(/:root\[data-theme='light'\] \.trees \{([\s\S]*?)\}/)
+  for (const t of RELATION_TYPES) {
+    const v = RELATION_STYLE[t].cssVar
+    assert.match(darkBlock, new RegExp(`${v}:\\s*${RELATION_STYLE[t].dark}`))
+    assert.match(lightBlock, new RegExp(`${v}:\\s*${RELATION_STYLE[t].light}`))
+  }
+}
+
+{
+  assert.deepEqual(facingSideHandles(0, 0, 300, 0), { sourceHandle: 'right', targetHandle: 'left' })
+  assert.deepEqual(facingSideHandles(300, 0, 0, 0), { sourceHandle: 'left-out', targetHandle: 'right-in' })
+  assert.deepEqual(facingSideHandles(0, 0, 0, 200), { sourceHandle: 'bottom', targetHandle: 'top' })
+  assert.deepEqual(facingSideHandles(0, 200, 0, 0), { sourceHandle: 'top-out', targetHandle: 'bottom-in' })
+}
+
+{
+  const source = { id: 's', x: 0, y: 0, w: TREE_NODE_W, h: TREE_NODE_H }
+  const target = { id: 't', x: 400, y: 0, w: TREE_NODE_W, h: TREE_NODE_H }
+  const clear = avoidPath(TREE_NODE_W, TREE_NODE_H / 2, 400, TREE_NODE_H / 2, [source, target], 's', 't')
+  assert.match(clear, /^M .+ L /)
+  assert.equal(clear.includes('Q'), false)
+
+  const mid = { id: 'm', x: 190, y: 0, w: TREE_NODE_W, h: TREE_NODE_H }
+  const routed = avoidPath(TREE_NODE_W, TREE_NODE_H / 2, 400, TREE_NODE_H / 2, [source, mid, target], 's', 't')
+  assert.equal(drawnPathHitsCards(routed, [mid]), false, routed)
+  const straight = `M ${TREE_NODE_W} ${TREE_NODE_H / 2} L 400 ${TREE_NODE_H / 2}`
+  assert.equal(drawnPathHitsCards(straight, [mid]), true)
+
+  const sx = 0, sy = 100, cx = 100, cy = 0, tx = 200, ty = 100
+  const card = { id: 'c', x: 85, y: 42, w: 30, h: 20 }
+  const tentHits = drawnPathHitsCards(`M ${sx} ${sy} L ${cx} ${cy} L ${tx} ${ty}`, [card])
+  const curveHit = curveHitsDrawn(sx, sy, cx, cy, tx, ty, [card])
+  assert.equal(tentHits, false, 'control-point segments miss the card')
+  assert.equal(curveHit, true, 'drawn quadratic must be sampled')
+  assert.equal(
+    drawnPathHitsCards(`M ${sx} ${sy} Q ${cx} ${cy} ${tx} ${ty}`, [card]),
+    curveHit,
+  )
 }
 
 {

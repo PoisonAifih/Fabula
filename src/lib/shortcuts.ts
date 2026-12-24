@@ -103,7 +103,7 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
     id: 'treeDeleteLine',
     keys: 'Delete / Backspace',
     scope: 'Family Trees',
-    description: 'Delete the selected family line',
+    description: 'Delete the selected family line, or choose when two parent lines share it',
   },
   {
     id: 'treeCardMenu',

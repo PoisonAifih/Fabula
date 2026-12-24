@@ -7,6 +7,7 @@ import {
   type Edge, type EdgeProps, type Node, type NodeProps, type NodeTypes,
 } from '@xyflow/react'
 import { RELATION_STYLE, RELATION_TYPES, relationCss, relationDash } from './relationStyle'
+import { avoidPath, facingSideHandles, parseQuadratic } from './treePaths'
 import '@xyflow/react/dist/style.css'
 import {
   addRelation, applyTreeLineDelete, createCharacter, deleteCharacter, isDuplicateRelation,
@@ -20,7 +21,7 @@ import { monogram } from '../../lib/portrait'
 import { toDisplayYear } from '../../lib/time'
 import {
   buildFamilyGraph, CONNECT_CHOICES, connectBannerText, connectChoiceRelation, coupleHalves,
-  lineDeleteChoices, lineMenuTitle, otherChartsShowingRelations, planDeleteLine, planRemoveFromTree,
+  lineDeleteChoices, lineDeleteKeyAction, lineMenuTitle, otherChartsShowingRelations, planDeleteLine, planRemoveFromTree,
   refuseConnect, TREE_GAP_H, TREE_GAP_W, TREE_NODE_H, TREE_NODE_W, TREE_UNION_SIZE,
   type ConnectChoice, type TreeGap, type TreeLink,
 } from './layout'
@@ -146,6 +147,17 @@ function TreesInner({ project }: { project: Project }) {
 const TREE_MIN_ZOOM = 0.2
 const TREE_MAX_ZOOM = 2
 const TREE_FOCUS_ZOOM = 1.3
+const TREE_NARROW = 600
+
+function treeViewPadding(canvasW: number, legendOpen: boolean) {
+  if (canvasW > 0 && canvasW < TREE_NARROW) return 0.18
+  return {
+    top: '28px' as const,
+    left: '28px' as const,
+    right: '236px' as const,
+    bottom: legendOpen ? '360px' as const : '200px' as const,
+  }
+}
 
 function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
   tree: FamilyTree
@@ -197,19 +209,45 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
   const menuRef = useRef<HTMLDivElement>(null)
   const memberIdSet = useMemo(() => new Set(graph.members.map((m) => m.id)), [graph.members])
 
+  const [legendOpen, setLegendOpen] = useState(() => {
+    try {
+      const stored = localStorage.getItem('fabula.treeLegendOpen')
+      if (stored === '0') return false
+      if (stored === '1') return true
+    } catch { /* */ }
+    return true
+  })
+
+  useEffect(() => {
+    const el = canvasRef.current
+    if (!el) return
+    const apply = () => {
+      try {
+        if (localStorage.getItem('fabula.treeLegendOpen') != null) return
+      } catch { return }
+      if (el.clientWidth > 0 && el.clientWidth < TREE_NARROW) setLegendOpen(false)
+    }
+    apply()
+    const ro = new ResizeObserver(apply)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [rfReady])
+
   const fitHome = useCallback((duration = 200) => {
+    const canvasW = canvasRef.current?.clientWidth ?? 0
+    const padding = treeViewPadding(canvasW, legendOpen)
     const ids = [...graph.homeIds].filter((id) => memberIdSet.has(id))
     if (ids.length === 0) {
-      fitView({ padding: 0.2, duration })
+      fitView({ padding, duration })
       return
     }
     fitView({
       nodes: ids.map((id) => ({ id })),
-      padding: 0.2,
+      padding,
       duration,
       maxZoom: TREE_FOCUS_ZOOM,
     })
-  }, [graph.homeIds, memberIdSet, fitView])
+  }, [graph.homeIds, memberIdSet, fitView, legendOpen])
 
   const otherTreeMembers = useMemo(() => {
     return trees
@@ -342,10 +380,6 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
     return RELATION_TYPES.filter((t) => present.has(t))
   }, [graph.links])
 
-  const [legendOpen, setLegendOpen] = useState(() => {
-    try { return localStorage.getItem('fabula.treeLegendOpen') !== '0' } catch { return true }
-  })
-
   const obstacles = useMemo(
     () => graph.members.map((m) => {
       const p = graph.positions.get(m.id) ?? { x: 0, y: 0 }
@@ -357,12 +391,15 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
   const edges: Edge[] = useMemo(
     () => graph.links.map((l) => {
       const vertical = ['parent', 'adopted', 'descendant'].includes(l.type)
-      const around = l.type === 'rival' || l.type === 'other'
+      const around = l.type === 'rival' || l.type === 'other' || l.type === 'sibling'
       const sx = graph.positions.get(l.source)?.x ?? 0
+      const sy = graph.positions.get(l.source)?.y ?? 0
       const tx = graph.positions.get(l.target)?.x ?? 0
+      const ty = graph.positions.get(l.target)?.y ?? 0
       const flip = !vertical && !around && sx > tx
       const source = flip ? l.target : l.source
       const target = flip ? l.source : l.target
+      const facing = around ? facingSideHandles(sx, sy, tx, ty) : null
       const tooltip = l.type === 'descendant'
         ? 'descendant'
         : l.label ? `${l.type} (${l.label})` : l.type
@@ -372,8 +409,8 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
         id: l.id,
         source,
         target,
-        sourceHandle: vertical ? 'bottom' : 'right',
-        targetHandle: vertical ? 'top' : 'left',
+        sourceHandle: facing ? facing.sourceHandle : vertical ? 'bottom' : 'right',
+        targetHandle: facing ? facing.targetHandle : vertical ? 'top' : 'left',
         type: 'family',
         label: l.label || undefined,
         className: `tree-edge type-${l.type}${hot ? ' hot' : ''}${l.id === selectedLinkId ? ' on' : ''}`,
@@ -410,7 +447,7 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
     }
     const t = window.setTimeout(() => fitHome(200), 50)
     return () => window.clearTimeout(t)
-  }, [tree.id, graph.members.length, graph.unions.length, graph.gaps.length, rfReady, fitHome])
+  }, [tree.id, graph.members.length, graph.unions.length, graph.gaps.length, rfReady, fitHome, legendOpen])
 
   const menuPos = useCallback((clientX: number, clientY: number, estW = 240, estH = 420) => {
     const box = canvasRef.current?.getBoundingClientRect()
@@ -575,11 +612,26 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return
       if (connect || !selectedLine) return
       e.preventDefault()
+      const choices = lineDeleteChoices(selectedLine, relations, byId)
+      if (lineDeleteKeyAction(choices.length) === 'choose') {
+        const path = canvasRef.current?.querySelector(
+          `.react-flow__edge[data-id="${CSS.escape(selectedLine.id)}"] .react-flow__edge-path`,
+        ) as SVGPathElement | null
+        const box = canvasRef.current?.getBoundingClientRect()
+        const r = path?.getBoundingClientRect()
+        const clientX = r ? r.left + r.width / 2 : (box?.left ?? 0) + 80
+        const clientY = r ? r.top + r.height / 2 : (box?.top ?? 0) + 80
+        const pos = menuPos(clientX, clientY, 240, 180)
+        setMenu(null)
+        setGapMenu(null)
+        setLineMenu({ linkId: selectedLine.id, ...pos })
+        return
+      }
       void deleteLineRelations(selectedLine.relationIds)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [selectedLine, deleteLineRelations, connect])
+  }, [selectedLine, deleteLineRelations, connect, relations, byId, menuPos])
 
   const menuChar = menu ? byId.get(menu.id) : undefined
   const isRoot = menu ? tree.rootIds.includes(menu.id) : false
@@ -667,7 +719,16 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
         <button type="button" className="btn" onClick={() => zoomIn({ duration: 150 })}>Zoom in</button>
         <button type="button" className="btn" onClick={() => zoomOut({ duration: 150 })}>Zoom out</button>
         <button type="button" className="btn" onClick={() => fitHome(200)}>Fit view</button>
-        <button type="button" className="btn" onClick={() => fitView({ padding: 0.2, duration: 200 })}>Show all</button>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => fitView({
+            padding: treeViewPadding(canvasRef.current?.clientWidth ?? 0, legendOpen),
+            duration: 200,
+          })}
+        >
+          Show all
+        </button>
       </div>
 
       <div
@@ -1218,9 +1279,13 @@ function PersonNode({ data, selected }: NodeProps<Node<PersonData>>) {
       title={c.name}
     >
       <Handle type="target" position={Position.Top} id="top" className="person-handle" isConnectable={false} />
+      <Handle type="source" position={Position.Top} id="top-out" className="person-handle" isConnectable={false} />
       <Handle type="source" position={Position.Bottom} id="bottom" className="person-handle" isConnectable={false} />
+      <Handle type="target" position={Position.Bottom} id="bottom-in" className="person-handle" isConnectable={false} />
       <Handle type="target" position={Position.Left} id="left" className="person-handle" isConnectable={false} />
+      <Handle type="source" position={Position.Left} id="left-out" className="person-handle" isConnectable={false} />
       <Handle type="source" position={Position.Right} id="right" className="person-handle" isConnectable={false} />
+      <Handle type="target" position={Position.Right} id="right-in" className="person-handle" isConnectable={false} />
       <div className="person-inner">
         {data.ordinal && <span className="person-ordinal">{data.ordinal}</span>}
         {data.otherTrees && data.otherTrees.length > 0 && (
@@ -1287,95 +1352,13 @@ function ConnectPreview({ canvas, fromId, x, y, color }: {
   )
 }
 
-type Obstacle = { id: ID; x: number; y: number; w: number; h: number }
-
-function segmentHitsBox(
-  x1: number, y1: number, x2: number, y2: number,
-  box: Obstacle, pad = 8,
-) {
-  const left = box.x - pad
-  const right = box.x + box.w + pad
-  const top = box.y - pad
-  const bottom = box.y + box.h + pad
-  const dx = x2 - x1
-  const dy = y2 - y1
-  let t0 = 0
-  let t1 = 1
-  const clip = (p: number, q: number) => {
-    if (p === 0) return q >= 0
-    const r = q / p
-    if (p < 0) {
-      if (r > t1) return false
-      if (r > t0) t0 = r
-    } else {
-      if (r < t0) return false
-      if (r < t1) t1 = r
-    }
-    return true
-  }
-  return clip(-dx, x1 - left) && clip(dx, right - x1) && clip(-dy, y1 - top) && clip(dy, bottom - y1) && t0 < t1
-}
-
-function curveHits(
-  sourceX: number, sourceY: number, cx: number, cy: number, targetX: number, targetY: number,
-  blockers: Obstacle[],
-) {
-  let px = sourceX
-  let py = sourceY
-  for (let i = 1; i <= 24; i++) {
-    const t = i / 24
-    const u = 1 - t
-    const x = u * u * sourceX + 2 * u * t * cx + t * t * targetX
-    const y = u * u * sourceY + 2 * u * t * cy + t * t * targetY
-    if (blockers.some((b) => segmentHitsBox(px, py, x, y, b))) return true
-    px = x
-    py = y
-  }
-  return false
-}
-
-function avoidPath(
-  sourceX: number, sourceY: number, targetX: number, targetY: number,
-  obstacles: Obstacle[], sourceId?: ID, targetId?: ID,
-) {
-  const blockers = obstacles.filter((o) => o.id !== sourceId && o.id !== targetId)
-  const hits = (x1: number, y1: number, x2: number, y2: number) =>
-    blockers.some((b) => segmentHitsBox(x1, y1, x2, y2, b))
-  if (!hits(sourceX, sourceY, targetX, targetY)) {
-    return `M ${sourceX} ${sourceY} L ${targetX} ${targetY}`
-  }
-  const mx = (sourceX + targetX) / 2
-  const my = (sourceY + targetY) / 2
-  const dx = targetX - sourceX
-  const dy = targetY - sourceY
-  const len = Math.hypot(dx, dy) || 1
-  const nx = -dy / len
-  const ny = dx / len
-  for (const dist of [48, 80, 120, 170, 230]) {
-    for (const sign of [-1, 1]) {
-      const cx = mx + nx * dist * sign
-      const cy = my + ny * dist * sign
-      if (!curveHits(sourceX, sourceY, cx, cy, targetX, targetY, blockers)) {
-        return `M ${sourceX} ${sourceY} Q ${cx} ${cy} ${targetX} ${targetY}`
-      }
-    }
-  }
-  const top = Math.min(sourceY, targetY, ...blockers.map((b) => b.y)) - 36
-  const bottom = Math.max(sourceY, targetY, ...blockers.map((b) => b.y + b.h)) + 36
-  const above = `M ${sourceX} ${sourceY} L ${sourceX} ${top} L ${targetX} ${top} L ${targetX} ${targetY}`
-  if (!hits(sourceX, sourceY, sourceX, top) && !hits(sourceX, top, targetX, top) && !hits(targetX, top, targetX, targetY)) {
-    return above
-  }
-  return `M ${sourceX} ${sourceY} L ${sourceX} ${bottom} L ${targetX} ${bottom} L ${targetX} ${targetY}`
-}
-
 function FamilyEdge({
   id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition,
   style, markerEnd, label, data, interactionWidth,
 }: EdgeProps) {
   const pathKind = (data as { pathKind?: string } | undefined)?.pathKind ?? 'straight'
   const tooltip = (data as { tooltip?: string } | undefined)?.tooltip
-  const obstacles = (data as { obstacles?: Obstacle[] } | undefined)?.obstacles
+  const obstacles = (data as { obstacles?: { id: ID; x: number; y: number; w: number; h: number }[] } | undefined)?.obstacles
   const sourceId = (data as { sourceId?: ID } | undefined)?.sourceId
   const targetId = (data as { targetId?: ID } | undefined)?.targetId
   let edgePath: string
@@ -1383,8 +1366,14 @@ function FamilyEdge({
   let labelY: number
   if (pathKind === 'avoid') {
     edgePath = avoidPath(sourceX, sourceY, targetX, targetY, obstacles ?? [], sourceId, targetId)
-    labelX = (sourceX + targetX) / 2
-    labelY = (sourceY + targetY) / 2
+    const q = parseQuadratic(edgePath)
+    if (q) {
+      labelX = 0.25 * q.sx + 0.5 * q.cx + 0.25 * q.tx
+      labelY = 0.25 * q.sy + 0.5 * q.cy + 0.25 * q.ty
+    } else {
+      labelX = (sourceX + targetX) / 2
+      labelY = (sourceY + targetY) / 2
+    }
   } else if (pathKind === 'smoothstep') {
     ;[edgePath, labelX, labelY] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition })
   } else {
