@@ -174,7 +174,7 @@ export default function LinkGoogleDocDialog({
 
         {err && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <p className="settings-err" style={{ color: 'crimson', margin: 0 }}>{err}</p>
+            <p className="settings-err gdoc-err" style={{ color: 'crimson', margin: 0 }}>{err}</p>
             {errNeedsConnect && !connected && clientId && !isTauriShell() && (
               <div>
                 <button

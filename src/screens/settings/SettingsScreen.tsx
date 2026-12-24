@@ -41,7 +41,8 @@ import {
   isGoogleConnected, isGoogleSessionKnown, isTauriShell, setGoogleApiKey, setGoogleClientId,
   subscribeGoogleAuth,
 } from '../../gdocs/auth'
-import { THEMES, useTheme } from '../../theme/useTheme'
+import { THEMES } from '../../theme/theme'
+import { useTheme } from '../../theme/useTheme'
 import './settings.css'
 
 export default function SettingsScreen() {

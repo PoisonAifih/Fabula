@@ -329,3 +329,23 @@
 .detect-inline { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 0.85rem; }
 .detect-rels { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .detect-rels .muted { opacity: 0.55; }
+
+:root[data-theme='obsidian'] .chars .parchment-card {
+  background: linear-gradient(var(--paper), var(--paper-2));
+  box-shadow: var(--shadow), inset 0 0 0 1px var(--panel-edge);
+}
+:root[data-theme='obsidian'] .stamp { color: var(--accent); border-color: var(--accent); }
+:root[data-theme='obsidian'] .detect-warn { color: var(--gold); }
+:root[data-theme='obsidian'] .detect-err { color: var(--accent); }
+:root[data-theme='obsidian'] .detect-toast { color: #7dcea0; }
+:root[data-theme='obsidian'] .dossier-thumb,
+:root[data-theme='obsidian'] .dossier-mono,
+:root[data-theme='obsidian'] .portrait,
+:root[data-theme='obsidian'] .portrait-empty {
+  background: #141414;
+  box-shadow: none;
+}
+:root[data-theme='obsidian'] .dossier-card:hover,
+:root[data-theme='obsidian'] .appears-link:hover {
+  background: rgba(255,255,255,0.06);
+}

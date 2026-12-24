@@ -39,8 +39,8 @@
   border: 1px solid var(--paper-muted);
   border-radius: 3px;
   box-shadow: var(--shadow), inset 0 0 18px rgba(120, 85, 40, 0.18);
-  --btn-ink: #5a2a1a;
-  --btn-edge: #8a5a3a;
+  --btn-ink: var(--paper-btn-ink);
+  --btn-edge: var(--paper-btn-edge);
 }
 .account-menu > strong {
   padding: 6px 10px 8px;
@@ -97,4 +97,7 @@
   color: inherit;
   font-size: 1.3rem;
   cursor: pointer;
+}
+:root[data-theme='obsidian'] .account-menu {
+  box-shadow: var(--shadow), inset 0 0 0 1px var(--panel-edge);
 }

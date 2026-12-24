@@ -22,6 +22,9 @@
   --accent-ink: #f3e6d0;
   --btn-ink: var(--gold);
   --btn-edge: var(--gold-dim);
+  --paper-btn-ink: #5a2a1a;
+  --paper-btn-edge: #8a5a3a;
+  --paper-btn-disabled: #5a4630;
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
   --radius: 4px;
 }
@@ -45,7 +48,36 @@
   --accent-ink: #fbf5e6;
   --btn-ink: var(--gold);
   --btn-edge: var(--gold-dim);
+  --paper-btn-ink: #5a2a1a;
+  --paper-btn-edge: #8a5a3a;
+  --paper-btn-disabled: #5a4630;
   --shadow: 0 10px 26px rgba(80, 55, 25, 0.25);
+}
+
+:root[data-theme='obsidian'] {
+  color-scheme: dark;
+  --bg: #050505;
+  --bg-grain: #0a0a0a;
+  --desk-1: #0a0a0a;
+  --desk-2: #000000;
+  --panel: #101010;
+  --panel-edge: #3d3d3d;
+  --paper: #000000;
+  --paper-2: #0c0c0c;
+  --paper-ink: #ffffff;
+  --paper-muted: #c8c8c8;
+  --ink: #ffffff;
+  --muted: #c8c8c8;
+  --gold: #e6e6e6;
+  --gold-dim: #9a9a9a;
+  --accent: #ff5a5a;
+  --accent-ink: #ffffff;
+  --btn-ink: var(--gold);
+  --btn-edge: var(--gold-dim);
+  --paper-btn-ink: #f2f2f2;
+  --paper-btn-edge: #bdbdbd;
+  --paper-btn-disabled: #9a9a9a;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
 }
 
 * { box-sizing: border-box; }
@@ -132,23 +164,23 @@ button { font: inherit; cursor: pointer; }
 
 /* Desk pages (Settings, etc.): gold on leather; brown on parchment desk */
 :root[data-theme='light'] .page:not(.workspace) {
-  --btn-ink: #5a2a1a;
-  --btn-edge: #8a5a3a;
+  --btn-ink: var(--paper-btn-ink);
+  --btn-edge: var(--paper-btn-edge);
 }
 :root[data-theme='light'] .page:not(.workspace) .btn:hover {
-  background: color-mix(in srgb, #5a2a1a 10%, transparent);
+  background: color-mix(in srgb, var(--paper-btn-ink) 10%, transparent);
 }
 :root[data-theme='light'] .page:not(.workspace) .btn:disabled {
-  color: #5a4630;
-  border-color: #5a4630;
+  color: var(--paper-btn-disabled);
+  border-color: var(--paper-btn-disabled);
 }
 
 /* Stronger outline buttons on parchment surfaces only */
 .workspace.page,
 .parchment-card,
 .node-menu {
-  --btn-ink: #5a2a1a;
-  --btn-edge: #8a5a3a;
+  --btn-ink: var(--paper-btn-ink);
+  --btn-edge: var(--paper-btn-edge);
 }
 .workspace.page .btn,
 .parchment-card .btn,
@@ -158,13 +190,13 @@ button { font: inherit; cursor: pointer; }
 .workspace.page .btn:hover,
 .parchment-card .btn:hover,
 .node-menu .btn:hover {
-  background: color-mix(in srgb, #5a2a1a 10%, transparent);
+  background: color-mix(in srgb, var(--paper-btn-ink) 10%, transparent);
 }
 .workspace.page .btn:disabled,
 .parchment-card .btn:disabled,
 .node-menu .btn:disabled {
-  color: #5a4630;
-  border-color: #5a4630;
+  color: var(--paper-btn-disabled);
+  border-color: var(--paper-btn-disabled);
 }
 
 .field { display: grid; gap: 0.25rem; }
@@ -207,6 +239,43 @@ select {
 }
 :root[data-theme='light'] select {
   background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%237a6850' d='M1.4 1.2 6 5.8l4.6-4.6 1.2 1.2L6 8.2.2 2.4z'/%3E%3C/svg%3E");
+}
+:root[data-theme='obsidian'] select {
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%23c8c8c8' d='M1.4 1.2 6 5.8l4.6-4.6 1.2 1.2L6 8.2.2 2.4z'/%3E%3C/svg%3E");
+}
+:root[data-theme='obsidian'] .page:not(.workspace) {
+  --btn-ink: var(--gold);
+  --btn-edge: var(--gold-dim);
+}
+:root[data-theme='obsidian'] img {
+  filter: none;
+}
+:root[data-theme='obsidian'] .parchment-card {
+  background: linear-gradient(var(--paper), var(--paper-2));
+  box-shadow: var(--shadow), inset 0 0 0 1px var(--panel-edge);
+}
+:root[data-theme='obsidian'] .btn.danger-ghost,
+:root[data-theme='obsidian'] .danger-ghost {
+  border-color: color-mix(in srgb, var(--accent) 65%, #3d3d3d);
+}
+:root[data-theme='obsidian'] .btn.primary {
+  background: #b42318;
+  border-color: #b42318;
+  color: #ffffff;
+}
+:root[data-theme='obsidian'] .btn.primary:disabled {
+  color: #ffffff;
+  border-color: color-mix(in srgb, #b42318 70%, #1a1a1a);
+  background: color-mix(in srgb, #b42318 55%, #1a1a1a);
+}
+:root[data-theme='obsidian'] button.back {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--panel-edge);
+  border-radius: var(--radius);
+  padding: 0.3rem 0.7rem;
 }
 select option {
   background: var(--paper);

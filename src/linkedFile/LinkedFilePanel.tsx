@@ -331,7 +331,7 @@ export default function LinkedFilePanel({
       </button>
 
       {importErr && (
-        <p className="ed-hint" style={{ color: '#9e3b2a', margin: '4px 0 0' }}>{importErr}</p>
+        <p className="ed-hint" style={{ color: 'var(--accent)', margin: '4px 0 0' }}>{importErr}</p>
       )}
 
       {importPreview && (

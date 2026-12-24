@@ -37,7 +37,7 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
     blocks: [
       {
         kind: 'p',
-        text: 'Fabula is a writing and story-organization workspace that runs directly in your browser. Your shelf of stories lives on the Library screen.',
+        text: 'Fabula is a writing and story-organization workspace that runs directly in your browser. Your shelf of stories lives on the Library screen. Leather, Parchment, and Obsidian themes are on the Library header, the story sidebar, and Settings.',
         link: { label: 'Open Library', to: '/' },
       },
       {

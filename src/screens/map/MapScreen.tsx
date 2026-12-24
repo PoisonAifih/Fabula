@@ -749,7 +749,7 @@ function BoardView({
           defaultEdgeOptions={{ type: 'string' }}
         >
           <Controls showInteractive={false} />
-          <MiniMap pannable zoomable nodeColor="#8a5e3b" maskColor="rgba(60,40,20,0.45)" />
+          <MiniMap pannable zoomable nodeColor="var(--map-mini-node, #8a5e3b)" maskColor="var(--map-mini-mask, rgba(60,40,20,0.45))" />
         </ReactFlow>
 
         {drawerOpen && (

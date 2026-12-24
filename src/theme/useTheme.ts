@@ -1,33 +1,13 @@
 import { useSyncExternalStore } from 'react'
+import {
+  DEFAULT_THEME, nextTheme, parseTheme, THEME_KEY, themeLabel, type Theme,
+} from './theme'
 
-export type Theme = 'dark' | 'light' | 'obsidian'
-
-export const THEMES: { id: Theme; label: string }[] = [
-  { id: 'dark', label: 'Leather' },
-  { id: 'light', label: 'Parchment' },
-  { id: 'obsidian', label: 'Obsidian' },
-]
-
-const KEY = 'fabula.theme'
-const DEFAULT_THEME: Theme = 'dark'
-
-export function parseTheme(value: string | null | undefined): Theme {
-  if (value === 'dark' || value === 'light' || value === 'obsidian') return value
-  return DEFAULT_THEME
-}
-
-export function nextTheme(theme: Theme): Theme {
-  const i = THEMES.findIndex((t) => t.id === theme)
-  return THEMES[(i + 1) % THEMES.length].id
-}
-
-export function themeLabel(theme: Theme): string {
-  return THEMES.find((t) => t.id === theme)?.label ?? THEMES[0].label
-}
+export { THEMES, nextTheme, parseTheme, themeLabel, type Theme } from './theme'
 
 function readTheme(): Theme {
   try {
-    return parseTheme(localStorage.getItem(KEY))
+    return parseTheme(localStorage.getItem(THEME_KEY))
   } catch {
     return DEFAULT_THEME
   }
@@ -40,7 +20,7 @@ document.documentElement.dataset.theme = current
 export function setTheme(next: Theme) {
   current = parseTheme(next)
   document.documentElement.dataset.theme = current
-  try { localStorage.setItem(KEY, current) } catch { /* */ }
+  try { localStorage.setItem(THEME_KEY, current) } catch { /* */ }
   listeners.forEach((l) => l())
 }
 

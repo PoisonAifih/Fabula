@@ -99,6 +99,8 @@
 .map-toolbar .hint { font-size: 0.72rem; color: var(--paper-muted); }
 
 .map-board-shell {
+  --map-mini-node: #8a5e3b;
+  --map-mini-mask: rgba(60,40,20,0.45);
   position: relative;
   margin: 0 12px 12px;
   min-height: 0;
@@ -490,4 +492,58 @@ body.theme-dark .map-board-shell {
     left: 12px;
     bottom: calc(45vh + 24px);
   }
+}
+
+:root[data-theme='obsidian'] .map-board-shell {
+  --map-mini-node: #9a9a9a;
+  --map-mini-mask: rgba(0,0,0,0.55);
+  border: 10px solid #2a2a2a;
+  border-image: none;
+  box-shadow: inset 0 0 0 2px #1a1a1a, 0 8px 24px rgba(0,0,0,0.55);
+  background: #0a0a0a;
+  background-color: #0a0a0a;
+}
+:root[data-theme='obsidian'] .map-board-shell .react-flow__minimap {
+  background: #141414;
+  border-color: #3d3d3d;
+}
+:root[data-theme='obsidian'] .map-board-shell .react-flow__controls {
+  border-color: #3d3d3d;
+}
+:root[data-theme='obsidian'] .map-board-shell .react-flow__controls-button {
+  background: #1a1a1a;
+  border-bottom-color: #3d3d3d;
+  fill: #ffffff;
+}
+:root[data-theme='obsidian'] .map-polaroid,
+:root[data-theme='obsidian'] .map-index,
+:root[data-theme='obsidian'] .map-scrap,
+:root[data-theme='obsidian'] .map-sticky,
+:root[data-theme='obsidian'] .map-edge-tag {
+  background: #121212;
+  color: #ffffff;
+  box-shadow: 1px 3px 8px rgba(0,0,0,0.55);
+  border: 1px solid #3d3d3d;
+}
+:root[data-theme='obsidian'] .map-polaroid-photo { background: #1c1c1c; }
+:root[data-theme='obsidian'] .map-polaroid-photo .mono,
+:root[data-theme='obsidian'] .map-polaroid em,
+:root[data-theme='obsidian'] .map-index .kind,
+:root[data-theme='obsidian'] .map-index em,
+:root[data-theme='obsidian'] .map-scrap em { color: #c8c8c8; }
+:root[data-theme='obsidian'] .map-pushpin {
+  box-shadow:
+    0 0 0 1px #c8c8c8,
+    0 2px 4px rgba(0,0,0,0.55);
+}
+:root[data-theme='obsidian'] .react-flow__edge-path {
+  filter: drop-shadow(0 0 0.7px #e6e6e6);
+}
+:root[data-theme='obsidian'] .map-item:hover {
+  background: rgba(255,255,255,0.06);
+}
+:root[data-theme='obsidian'] .map-scrap.is-location,
+:root[data-theme='obsidian'] .map-scrap.is-faction,
+:root[data-theme='obsidian'] .map-scrap.is-item {
+  background: #121212;
 }

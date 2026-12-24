@@ -831,3 +831,33 @@
   .strip-lane-gutter span { font-size: 0.72rem; }
   .binder-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 16px; }
 }
+
+:root[data-theme='obsidian'] .polaroid {
+  background: #121212;
+  color: #ffffff;
+  box-shadow: none;
+  border-color: #3d3d3d;
+}
+:root[data-theme='obsidian'] .polaroid-tape {
+  background: #3d3d3d;
+  box-shadow: none;
+}
+:root[data-theme='obsidian'] .tl-editor,
+:root[data-theme='obsidian'] .strip-scroll,
+:root[data-theme='obsidian'] .binder-grid {
+  background: var(--paper);
+  box-shadow: var(--shadow), inset 0 0 0 1px var(--panel-edge);
+}
+:root[data-theme='obsidian'] .polaroid-monos span {
+  background: #1a1a1a;
+  color: #ffffff;
+}
+:root[data-theme='obsidian'] .strip-lane-gutter span {
+  color: color-mix(in srgb, var(--lane-color, #ffffff) 40%, #ffffff);
+}
+:root[data-theme='obsidian'] .wax-seal {
+  color: #ffffff;
+}
+:root[data-theme='obsidian'] .tl-seg button:not(.on):hover {
+  background: rgba(255,255,255,0.08);
+}

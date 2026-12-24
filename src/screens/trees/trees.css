@@ -19,6 +19,16 @@
   --tree-rival: #c62828;
   --tree-other: #5c5348;
 }
+:root[data-theme='obsidian'] .trees {
+  --tree-spouse: #ff7eb6;
+  --tree-parent: #7eb6ff;
+  --tree-partner: #d4a0ff;
+  --tree-sibling: #6ee08a;
+  --tree-adopted: #5ee0d4;
+  --tree-descendant: #ffb45a;
+  --tree-rival: #ff6b6b;
+  --tree-other: #d0d0d0;
+}
 .trees {
   grid-template-columns: minmax(160px, 220px) minmax(0, 1fr);
   gap: 24px;
@@ -463,3 +473,35 @@
 }
 .node-menu hr { border: none; border-top: 1px dashed color-mix(in srgb, var(--paper-muted) 45%, transparent); margin: 4px 6px; }
 @keyframes node-menu-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+:root[data-theme='obsidian'] .tree-canvas {
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--panel-edge);
+}
+:root[data-theme='obsidian'] .tree-canvas .react-flow__controls-button {
+  background: var(--paper-2);
+}
+:root[data-theme='obsidian'] .person-node {
+  background: var(--paper-2);
+  box-shadow: none;
+}
+:root[data-theme='obsidian'] .person-node,
+:root[data-theme='obsidian'] .gap-node,
+:root[data-theme='obsidian'] .trees .parchment-card,
+:root[data-theme='obsidian'] .node-menu,
+:root[data-theme='obsidian'] .tree-legend,
+:root[data-theme='obsidian'] .tree-toast {
+  background: var(--paper-2);
+  box-shadow: none;
+  border-color: var(--panel-edge);
+}
+:root[data-theme='obsidian'] .person-thumb,
+:root[data-theme='obsidian'] .person-mono {
+  background: #141414;
+}
+:root[data-theme='obsidian'] .trees-item:hover {
+  background: rgba(255,255,255,0.06);
+}
+:root[data-theme='obsidian'] .tree-canvas .react-flow__controls-button:hover {
+  background: #1a1a1a;
+}

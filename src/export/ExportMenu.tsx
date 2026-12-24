@@ -217,7 +217,7 @@ export default function ExportMenu({
           </button>
         </div>
       )}
-      {err && <span className="ed-hint" style={{ color: '#9e3b2a' }}>{err}</span>}
+      {err && <span className="ed-hint" style={{ color: 'var(--accent)' }}>{err}</span>}
       {toast && <span className="ed-progress" role="status">{toast}</span>}
     </div>
   )

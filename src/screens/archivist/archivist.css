@@ -142,3 +142,13 @@
     max-height: 200px;
   }
 }
+
+:root[data-theme='obsidian'] .arch-card {
+  background: var(--paper-2);
+  border-color: var(--panel-edge);
+}
+:root[data-theme='obsidian'] .arch-badge,
+:root[data-theme='obsidian'] .arch-err { color: var(--accent); }
+:root[data-theme='obsidian'] .arch-seal.critical { box-shadow: 0 0 0 1px var(--gold); }
+:root[data-theme='obsidian'] .arch-seal.warning { background: #c43a3a; }
+:root[data-theme='obsidian'] .arch-seal.info { background: #4a7a9a; }

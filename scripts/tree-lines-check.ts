@@ -231,14 +231,18 @@ await db.relations.put(rel('r-parent', A, B, 'parent'))
   assert.equal(RELATION_TYPES.length, 8)
   const light = RELATION_TYPES.map((t) => RELATION_STYLE[t].light)
   const dark = RELATION_TYPES.map((t) => RELATION_STYLE[t].dark)
+  const obsidian = RELATION_TYPES.map((t) => RELATION_STYLE[t].obsidian)
   assert.equal(new Set(light).size, light.length)
   assert.equal(new Set(dark).size, dark.length)
+  assert.equal(new Set(obsidian).size, obsidian.length)
   for (const t of RELATION_TYPES) {
     assert.ok(contrastRatio(RELATION_STYLE[t].light, '#fbf5e6') >= 3, `${t} light contrast`)
     assert.ok(contrastRatio(RELATION_STYLE[t].dark, '#e9dcc0') >= 3, `${t} dark contrast`)
+    assert.ok(contrastRatio(RELATION_STYLE[t].obsidian, '#000000') >= 4.5, `${t} obsidian contrast`)
   }
   assert.notEqual(RELATION_STYLE.spouse.light, RELATION_STYLE.rival.light)
   assert.notEqual(RELATION_STYLE.spouse.dark, RELATION_STYLE.rival.dark)
+  assert.notEqual(RELATION_STYLE.spouse.obsidian, RELATION_STYLE.rival.obsidian)
   assert.ok(RELATION_STYLE.rival.dash, 'rival stays dashed against married')
   const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/screens/trees/trees.css'), 'utf8')
   const block = (re: RegExp) => {
@@ -248,10 +252,12 @@ await db.relations.put(rel('r-parent', A, B, 'parent'))
   }
   const darkBlock = block(/\.trees \{([\s\S]*?)display: grid;/)
   const lightBlock = block(/:root\[data-theme='light'\] \.trees \{([\s\S]*?)\}/)
+  const obsBlock = block(/:root\[data-theme='obsidian'\] \.trees \{([\s\S]*?)\}/)
   for (const t of RELATION_TYPES) {
     const v = RELATION_STYLE[t].cssVar
     assert.match(darkBlock, new RegExp(`${v}:\\s*${RELATION_STYLE[t].dark}`))
     assert.match(lightBlock, new RegExp(`${v}:\\s*${RELATION_STYLE[t].light}`))
+    assert.match(obsBlock, new RegExp(`${v}:\\s*${RELATION_STYLE[t].obsidian}`))
   }
 }
 

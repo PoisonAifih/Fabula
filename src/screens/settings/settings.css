@@ -109,3 +109,5 @@
   align-items: center;
 }
 .settings-footer a:hover { color: var(--gold); }
+:root[data-theme='obsidian'] .settings-err { color: #ff8a8a; }
+:root[data-theme='obsidian'] .theme-choice { border-color: var(--panel-edge); }

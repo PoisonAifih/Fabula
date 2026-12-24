@@ -1837,9 +1837,9 @@ function ChapterPane({
               }
             }}
           />
-          {gdocError && <span style={{ color: 'crimson', fontSize: '0.72rem' }}>{gdocError}</span>}
+          {gdocError && <span className="ms-err">{gdocError}</span>}
           {chapter.googleDocTabMissing && (
-            <span style={{ color: 'crimson', fontSize: '0.72rem' }}>
+            <span className="ms-err">
               Tab missing in Google Doc
             </span>
           )}
