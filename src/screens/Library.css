@@ -50,14 +50,24 @@
   padding-top: 16px;
   border-top: 1px solid color-mix(in srgb, var(--gold-dim) 40%, transparent);
   display: flex;
+  flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   font-size: 0.9rem;
   color: var(--muted);
+  text-align: center;
 }
 .library-foot a { text-decoration: none; }
 .library-foot a:hover { color: var(--gold); text-decoration: underline; }
+.library-foot p {
+  margin: 0;
+  max-width: 36rem;
+  padding: 0 8px;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
 
 .shelf {
   display: grid;

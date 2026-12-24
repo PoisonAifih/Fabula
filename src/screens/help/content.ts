@@ -1,3 +1,4 @@
+import { MADE_WITH } from '../../lib/madeWith'
 import { SHORTCUTS } from '../../lib/shortcuts'
 
 export const APP_VERSION = '0.1.0'
@@ -294,6 +295,10 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
       {
         kind: 'p',
         text: `Fabula v${APP_VERSION} runs locally in your browser so your stories stay under your control. A desktop app build is also supported with the same local workspace.`,
+      },
+      {
+        kind: 'p',
+        text: MADE_WITH,
       },
       {
         kind: 'links',

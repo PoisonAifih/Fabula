@@ -10,6 +10,7 @@ import {
   matchesCancelReorder, matchesToggleNotes, matchesZoomWheel,
   SHORTCUT_BY_ID, SHORTCUTS,
 } from '../src/lib/shortcuts.ts'
+import { MADE_WITH } from '../src/lib/madeWith.ts'
 import { saveShortcutKind } from '../src/screens/manuscript/saveShortcut.ts'
 import { backLabelForPath, helpLinkState, resolveBackTarget } from '../src/lib/navBack.ts'
 
@@ -104,6 +105,11 @@ const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
   const sc = filterHelpSections(HELP_SECTIONS, 'Ctrl+Shift+S')
   assert.ok(sc.some((s) => s.id === 'shortcuts'))
   assert.equal(filterHelpSections(HELP_SECTIONS, 'zzzz-nonexistent-term').length, 0)
+  assert.equal(MADE_WITH, 'Fabula was made with AI assistance, including its code.')
+  const made = filterHelpSections(HELP_SECTIONS, 'AI assistance')
+  assert.ok(made.some((s) => s.id === 'about'))
+  const about = HELP_SECTIONS.find((s) => s.id === 'about')
+  assert.ok(about?.blocks.some((b) => b.kind === 'p' && b.text === MADE_WITH))
 }
 
 // 6. Help back navigation
