@@ -499,6 +499,20 @@
 :root[data-theme='obsidian'] .person-mono {
   background: #141414;
 }
+:root[data-theme='obsidian'] .person-mono {
+  color: #ffffff;
+}
+:root[data-theme='obsidian'] .node-menu-title {
+  color: #ffffff;
+}
+:root[data-theme='obsidian'] .person-ordinal,
+:root[data-theme='obsidian'] .person-cross-tab {
+  color: #ffffff;
+}
+:root[data-theme='obsidian'] .trees-item.on {
+  background: rgba(255,255,255,0.08);
+  box-shadow: inset 3px 0 0 #ffffff;
+}
 :root[data-theme='obsidian'] .trees-item:hover {
   background: rgba(255,255,255,0.06);
 }

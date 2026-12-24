@@ -154,7 +154,7 @@
 .card-actions { display: flex; justify-content: flex-end; gap: 10px; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-:root[data-theme='obsidian'] .library-head h1 { text-shadow: none; }
+:root[data-theme='obsidian'] .library-head h1 { text-shadow: none; color: #ffffff; }
 :root[data-theme='obsidian'] .book-face {
   color: #f2f2f2;
   box-shadow: var(--shadow), inset 0 0 0 1px rgba(230, 230, 230, 0.28), inset -6px 0 10px rgba(0,0,0,0.45);

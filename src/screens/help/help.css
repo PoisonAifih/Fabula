@@ -229,3 +229,11 @@
     gap: 4px 12px;
   }
 }
+
+:root[data-theme='obsidian'] .help-toc-label,
+:root[data-theme='obsidian'] .help-shortcuts th {
+  color: #ffffff;
+}
+:root[data-theme='obsidian'] .help-shortcuts th {
+  background: #1a1a1a;
+}

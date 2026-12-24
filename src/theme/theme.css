@@ -68,13 +68,13 @@
   --paper-muted: #c8c8c8;
   --ink: #ffffff;
   --muted: #c8c8c8;
-  --gold: #e6e6e6;
+  --gold: #ffffff;
   --gold-dim: #9a9a9a;
   --accent: #ff5a5a;
   --accent-ink: #ffffff;
   --btn-ink: var(--gold);
   --btn-edge: var(--gold-dim);
-  --paper-btn-ink: #f2f2f2;
+  --paper-btn-ink: #ffffff;
   --paper-btn-edge: #bdbdbd;
   --paper-btn-disabled: #9a9a9a;
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
@@ -259,23 +259,51 @@ select {
   border-color: color-mix(in srgb, var(--accent) 65%, #3d3d3d);
 }
 :root[data-theme='obsidian'] .btn.primary {
-  background: #b42318;
-  border-color: #b42318;
-  color: #ffffff;
+  background: #ffffff;
+  border-color: #ffffff;
+  color: #000000;
+}
+:root[data-theme='obsidian'] .btn.primary:hover {
+  filter: none;
+  background: #e6e6e6;
+  border-color: #e6e6e6;
+  color: #000000;
 }
 :root[data-theme='obsidian'] .btn.primary:disabled {
-  color: #ffffff;
-  border-color: color-mix(in srgb, #b42318 70%, #1a1a1a);
-  background: color-mix(in srgb, #b42318 55%, #1a1a1a);
+  color: #c8c8c8;
+  border-color: #3d3d3d;
+  background: #3d3d3d;
 }
+:root[data-theme='obsidian'] .back,
 :root[data-theme='obsidian'] button.back {
   appearance: none;
   -webkit-appearance: none;
   background: transparent;
-  color: var(--muted);
-  border: 1px solid var(--panel-edge);
-  border-radius: var(--radius);
-  padding: 0.3rem 0.7rem;
+  color: #ffffff;
+  border: none;
+  padding: 0;
+}
+:root[data-theme='obsidian'] h1,
+:root[data-theme='obsidian'] .section-label,
+:root[data-theme='obsidian'] .workspace.page .section-label,
+:root[data-theme='obsidian'] .section-label em,
+:root[data-theme='obsidian'] .workspace.page .section-label em,
+:root[data-theme='obsidian'] .field span,
+:root[data-theme='obsidian'] .settings .field span,
+:root[data-theme='obsidian'] .bookmark,
+:root[data-theme='obsidian'] .btn:not(.danger-ghost):not(.primary):not(.btn-delete) {
+  color: #ffffff;
+}
+:root[data-theme='obsidian'] .btn.danger-ghost,
+:root[data-theme='obsidian'] .danger-ghost {
+  color: var(--accent);
+}
+:root[data-theme='obsidian'] .btn:disabled:not(.primary) {
+  color: #c8c8c8;
+}
+:root[data-theme='obsidian'] .btn.btn-delete {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 65%, #3d3d3d);
 }
 select option {
   background: var(--paper);

@@ -1863,7 +1863,7 @@ function ChapterPane({
         </label>
         <button
           type="button"
-          className="btn"
+          className="btn btn-delete"
           style={{ alignSelf: 'end' }}
           onClick={async () => {
             if (!confirm('Delete this chapter?')) return

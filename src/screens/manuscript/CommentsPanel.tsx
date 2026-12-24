@@ -159,7 +159,7 @@ export default function CommentsPanel({
               <button type="button" className="btn" onClick={() => onResolve(c.id, !c.resolved)}>
                 {c.resolved ? 'Reopen' : 'Resolve'}
               </button>
-              <button type="button" className="btn" onClick={() => onDelete(c.id)}>Delete</button>
+              <button type="button" className="btn btn-delete" onClick={() => onDelete(c.id)}>Delete</button>
             </div>
           </li>
         ))}

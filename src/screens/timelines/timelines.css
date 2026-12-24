@@ -861,3 +861,12 @@
 :root[data-theme='obsidian'] .tl-seg button:not(.on):hover {
   background: rgba(255,255,255,0.08);
 }
+:root[data-theme='obsidian'] .tl-seg button.on {
+  background: rgba(255,255,255,0.12);
+  color: #ffffff;
+}
+:root[data-theme='obsidian'] .tl-toggle-label,
+:root[data-theme='obsidian'] .strip-marker b,
+:root[data-theme='obsidian'] .binder-page {
+  color: #ffffff;
+}

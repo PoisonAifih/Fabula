@@ -29,7 +29,15 @@ import type {
 } from '../../db/schema'
 import { monogram } from '../../lib/portrait'
 import { formatStoryRange, type TimeMode } from '../../lib/time'
+import { useTheme } from '../../theme/useTheme'
 import './map.css'
+
+function paintBoardInk(color: string, theme: string) {
+  if (theme !== 'obsidian') return color
+  const n = color.trim().toLowerCase()
+  if (n === '#2a2420' || n === '#222222') return '#d0d0d0'
+  return color
+}
 
 const DISPLAY_KEY = 'fabula.timeDisplay'
 const VIEW_KEY = (id: ID) => `fabula.boardViewport.${id}`
@@ -110,12 +118,13 @@ function PinShell({
   children: ReactNode
 }) {
   const rot = data.node.rot ?? 0
+  const { theme } = useTheme()
   return (
     <div
       className={`map-pin-node ${selected ? 'selected' : ''}`}
       style={{
         transform: `rotate(${rot}deg)`,
-        ['--pin-color' as string]: data.node.pinColor ?? PIN_COLORS[0],
+        ['--pin-color' as string]: paintBoardInk(data.node.pinColor ?? PIN_COLORS[0], theme),
       }}
       onContextMenu={(e) => {
         e.preventDefault()
@@ -246,6 +255,7 @@ function StringEdge({
   style, markerEnd, data, selected,
 }: EdgeProps) {
   const d = (data ?? {}) as StringEdgeData
+  const { theme } = useTheme()
   const midX = (sourceX + targetX) / 2
   const midY = (sourceY + targetY) / 2
   const len = Math.hypot(targetX - sourceX, targetY - sourceY)
@@ -259,7 +269,7 @@ function StringEdge({
     targetPosition,
     curvature: 0.25,
   })
-  const color = d.color || YARN_COLORS.red
+  const color = paintBoardInk(d.color || YARN_COLORS.red, theme)
   const edgeStyle = d.style || 'string'
   const implied = !!d.implied
   const strokeDash = implied
@@ -416,6 +426,7 @@ function BoardView({
   onDeleted: () => void
 }) {
   const navigate = useNavigate()
+  const { theme } = useTheme()
   const { fitView, setViewport, screenToFlowPosition } = useReactFlow()
   const characters = useLiveQuery(() => listCharacters(project.id), [project.id], [])
   const events = useLiveQuery(() => listEvents(project.id), [project.id], [])
@@ -807,7 +818,7 @@ function BoardView({
                   key={c}
                   type="button"
                   className={menuNode.pinColor === c ? 'on' : ''}
-                  style={{ background: c }}
+                  style={{ background: paintBoardInk(c, theme) }}
                   title="Pin colour"
                   onClick={() => void updateBoardNode(board.id, menuNode.id, { pinColor: c })}
                 />
@@ -871,7 +882,7 @@ function BoardView({
                   type="button"
                   title={name}
                   className={edgeEdit.color === c ? 'on' : ''}
-                  style={{ background: c }}
+                  style={{ background: paintBoardInk(c, theme) }}
                   onClick={() => void updateBoardEdge(board.id, edgeEdit.id, { color: c })}
                 />
               ))}

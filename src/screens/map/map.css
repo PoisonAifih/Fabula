@@ -530,7 +530,7 @@ body.theme-dark .map-board-shell {
 :root[data-theme='obsidian'] .map-polaroid em,
 :root[data-theme='obsidian'] .map-index .kind,
 :root[data-theme='obsidian'] .map-index em,
-:root[data-theme='obsidian'] .map-scrap em { color: #c8c8c8; }
+:root[data-theme='obsidian'] .map-scrap em { color: #ffffff; }
 :root[data-theme='obsidian'] .map-pushpin {
   box-shadow:
     0 0 0 1px #c8c8c8,
@@ -541,6 +541,10 @@ body.theme-dark .map-board-shell {
 }
 :root[data-theme='obsidian'] .map-item:hover {
   background: rgba(255,255,255,0.06);
+}
+:root[data-theme='obsidian'] .map-item.on {
+  background: rgba(255,255,255,0.08);
+  box-shadow: inset 0 0 0 1px #3d3d3d;
 }
 :root[data-theme='obsidian'] .map-scrap.is-location,
 :root[data-theme='obsidian'] .map-scrap.is-faction,
