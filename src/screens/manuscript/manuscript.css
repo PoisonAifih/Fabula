@@ -785,7 +785,7 @@
   letter-spacing: 0.02em;
   font-weight: 600;
 }
-.ed-save-menu .btn:hover {
+.ed-save-menu .btn:where(:not(.primary)):hover {
   background: color-mix(in srgb, var(--gold) 18%, transparent);
   border-color: transparent;
 }
