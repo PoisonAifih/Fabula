@@ -11,10 +11,10 @@ import { listEvents } from '../../db/timelines'
 import type { Chapter, Project } from '../../db/schema'
 import { isPlaceholder } from '../../lib/checks'
 import AddNoteForm from './AddNoteForm'
-import { clippingStyleFor } from './clipping'
 import Favicon from './Favicon'
 import type { LinkOption } from './LinkedPicker'
 import NoteEditor from './NoteEditor'
+import { postItStyleFor } from './postIt'
 import './references.css'
 
 function hostOf(url: string) {
@@ -143,7 +143,7 @@ export default function ReferencesScreen({ project }: { project: Project }) {
             onDeleted={() => navigate(`/p/${project.id}/references`)}
           />
         ) : (
-          <div className="refs-scrapbook">
+          <div className="refs-wall">
             {filtered.length === 0 ? (
               <div className="coming">
                 <h2>Notes</h2>
@@ -152,51 +152,46 @@ export default function ReferencesScreen({ project }: { project: Project }) {
                 </p>
               </div>
             ) : filtered.map((n) => {
-              const clip = clippingStyleFor(n.id)
+              const look = postItStyleFor(n.id)
               return (
                 <Link
                   key={n.id}
                   to={`/p/${project.id}/references/${n.id}`}
-                  className={`ref-card fastener-${clip.fastener}`}
+                  className="ref-card"
                   title={n.url || noteLabel(n)}
-                  style={{
-                    ['--tilt' as string]: String(clip.tilt),
-                    ['--fastener-angle' as string]: `${clip.fastenerAngle}deg`,
-                  }}
+                  style={{ ['--tilt' as string]: String(look.tilt) }}
                 >
-                  <span className={`ref-fastener ref-fastener-${clip.fastener}`} aria-hidden="true" />
-                  <div className="ref-card-drop">
-                    <div
-                      className={`ref-card-paper tone-${clip.tone}`}
-                      style={{ clipPath: clip.clipPath }}
-                    >
-                      <div className="ref-where">{whereOf(n)}</div>
-                      {(n.title || n.url || !n.body) && (
-                        <div className="ref-card-head">
-                          {n.url && <Favicon key={n.url} url={n.url} />}
-                          <div className="ref-card-meta">
-                            <strong className="ref-card-title">{noteLabel(n)}</strong>
-                            {n.url && <div className="domain" title={n.url}>{hostOf(n.url)}</div>}
+                  <div className={`ref-card-paper tone-${look.tone}`}>
+                    <div className="ref-where">{whereOf(n)}</div>
+                    {(n.title || n.url || !n.body) && (
+                      <div className="ref-card-head">
+                        {n.url && <Favicon key={n.url} url={n.url} />}
+                        <div className="ref-card-meta">
+                          <strong className="ref-card-title">{noteLabel(n)}</strong>
+                          {n.url && <div className="domain" title={n.url}>{hostOf(n.url)}</div>}
+                        </div>
+                      </div>
+                    )}
+                    {n.body && <p className="ref-note">{n.body}</p>}
+                    {(n.tags.length > 0 || n.linkedIds.length > 0) && (
+                      <div className="ref-card-foot">
+                        {n.tags.length > 0 && (
+                          <div className="ref-tags">
+                            {n.tags.map((t) => <span key={t} className="ref-tag">{t}</span>)}
                           </div>
-                        </div>
-                      )}
-                      {n.body && <p className="ref-note">{n.body}</p>}
-                      {n.tags.length > 0 && (
-                        <div className="ref-tags">
-                          {n.tags.map((t) => <span key={t} className="ref-tag">{t}</span>)}
-                        </div>
-                      )}
-                      {n.linkedIds.length > 0 && (
-                        <div className="ref-links">
-                          {n.linkedIds.map((id) => {
-                            const hit = options.find((o) => o.id === id)
-                            return hit
-                              ? <span key={id} className="ref-chip">{hit.label}</span>
-                              : null
-                          })}
-                        </div>
-                      )}
-                    </div>
+                        )}
+                        {n.linkedIds.length > 0 && (
+                          <div className="ref-links">
+                            {n.linkedIds.map((id) => {
+                              const hit = options.find((o) => o.id === id)
+                              return hit
+                                ? <span key={id} className="ref-chip">{hit.label}</span>
+                                : null
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </Link>
               )
