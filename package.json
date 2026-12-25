@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:mobile": "vite build --mode mobile --config vite.mobile.config.ts",
     "preview": "vite preview",
     "tauri": "tauri",
     "icons": "node scripts/make-icons.mjs && tauri icon assets/icon.png"

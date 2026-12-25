@@ -9,6 +9,7 @@ import {
 } from '../gdocs/auth'
 import { friendlyGoogleError } from '../gdocs/friendlyError'
 import { settingsLinkState } from '../lib/navBack'
+import { inPhoneApp } from '../lib/phoneApp'
 import { connectDriveSync } from '../sync/connectDrive'
 import { syncEngine } from '../sync/engine'
 import { getStorageProviderId, setStorageProviderId } from '../sync/settings'
@@ -94,6 +95,9 @@ export default function AccountChip() {
     }
     disconnectGoogleDocs()
   }
+
+  // Google log in does not work inside the phone app.
+  if (inPhoneApp) return null
 
   if (!signedIn || reconnect || busy) {
     return (

@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import BackLink from '../../components/BackLink'
 import { helpLinkState } from '../../lib/navBack'
+import { inPhoneApp, PHONE_LATER } from '../../lib/phoneApp'
 import {
   formatSyncPill, refreshOwner, signOutOwner, useDeviceFlow,
   useOwnerState, useSyncStatus,
@@ -83,7 +84,7 @@ export default function SettingsScreen() {
         </div>
       </header>
 
-      <StorageSyncSettings />
+      {inPhoneApp ? <PhoneStorageSettings /> : <StorageSyncSettings />}
 
       {apiEnabled() && (
         <section className="settings-section">
@@ -167,14 +168,14 @@ export default function SettingsScreen() {
         </section>
       )}
 
-      <GoogleDocsSettings />
-      <GoogleDriveSettings />
+      {!inPhoneApp && <GoogleDocsSettings />}
+      {!inPhoneApp && <GoogleDriveSettings />}
       <GrammarSettingsPanel />
 
       <section className="settings-section">
-        <h2 className="section-label"><em>05</em> Backup</h2>
+        <h2 className="section-label"><em>{inPhoneApp ? '03' : '05'}</em> Backup</h2>
         <div className="settings-row">
-          <button
+          {!inPhoneApp && <button
             type="button"
             className="btn"
             onClick={async () => {
@@ -189,7 +190,7 @@ export default function SettingsScreen() {
             }}
           >
             Export all
-          </button>
+          </button>}
           <button
             type="button"
             className="btn"
@@ -227,7 +228,7 @@ export default function SettingsScreen() {
       </section>
 
       <section className="settings-section">
-        <h2 className="section-label"><em>06</em> Appearance</h2>
+        <h2 className="section-label"><em>{inPhoneApp ? '04' : '06'}</em> Appearance</h2>
         <fieldset className="theme-choice">
           <legend>Theme</legend>
           {THEMES.map((item) => (
@@ -246,11 +247,21 @@ export default function SettingsScreen() {
       </section>
 
       <footer className="settings-footer">
-        <span>Fabula runs in your browser.</span>
+        <span>{inPhoneApp ? 'Fabula runs on this phone.' : 'Fabula runs in your browser.'}</span>
         <Link to="/help" state={helpLinkState(location.pathname, location.search)}>Help</Link>
         <a href="./privacy.html" target="_blank" rel="noopener noreferrer">Privacy &amp; Terms</a>
       </footer>
     </main>
+  )
+}
+
+function PhoneStorageSettings() {
+  return (
+    <section className="settings-section">
+      <h2 className="section-label"><em>01</em> Save your work</h2>
+      <p>Your stories are saved on this phone, inside this app. Clearing the app&apos;s data removes them.</p>
+      <p className="settings-note">Google log in, sync and backup downloads: {PHONE_LATER.toLowerCase()}</p>
+    </section>
   )
 }
 
@@ -272,7 +283,7 @@ function GrammarSettingsPanel() {
 
   return (
     <section className="settings-section">
-      <h2 className="section-label"><em>04</em> Grammar</h2>
+      <h2 className="section-label"><em>{inPhoneApp ? '02' : '04'}</em> Grammar</h2>
       <p className="settings-note">
         Local offline engine (spelling + rule-based grammar). Runs in a background worker.
       </p>

@@ -63,6 +63,7 @@ import {
 import { friendlyGoogleError } from '../../gdocs/friendlyError'
 import { syncEngine } from '../../sync/engine'
 import { getStorageProviderId } from '../../sync/settings'
+import { inPhoneApp, PHONE_LATER, useFlushOnHide } from '../../lib/phoneApp'
 import { useChapterCheck } from './useChapterCheck'
 import WorkSkinPanel from './WorkSkinPanel'
 import './manuscript.css'
@@ -440,10 +441,15 @@ function ChapterList({
       stopWin()
       clearDrag()
     }
+    const holdScroll = (e: TouchEvent) => {
+      if (dragRef.current?.active) e.preventDefault()
+    }
+    window.addEventListener('touchmove', holdScroll, { passive: false })
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
     window.addEventListener('pointercancel', onCancel)
     detachWin.current = () => {
+      window.removeEventListener('touchmove', holdScroll)
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onCancel)
@@ -619,6 +625,10 @@ export default function ManuscriptScreen({ project }: { project: Project }) {
   mentionItemsRef.current = mentionItems
 
   const [linkOpen, setLinkOpen] = useState(false)
+  // Phone width only: the chapter list folds away once a chapter is open.
+  const [listToggled, setListToggled] = useState<boolean | null>(null)
+  useEffect(() => setListToggled(null), [chapterId])
+  const listOpen = listToggled ?? !chapterId
   const [syncMsg, setSyncMsg] = useState<string | null>(null)
   const [syncBusy, setSyncBusy] = useState(false)
   const [viewMode, setViewMode] = useState<ViewMode>(() => loadViewMode(project.id))
@@ -670,15 +680,24 @@ export default function ManuscriptScreen({ project }: { project: Project }) {
   }
 
   return (
-    <div className="ms">
+    <div className={`ms${listOpen ? ' ms-list-open' : ''}`}>
+      <button
+        type="button"
+        className="btn ms-chapters-toggle"
+        aria-expanded={listOpen}
+        onClick={() => setListToggled(!listOpen)}
+      >
+        <span>Chapters{selected ? ` · ${selected.title || 'Untitled'}` : ''}</span>
+        <span aria-hidden>▾</span>
+      </button>
       <aside className="ms-rail">
         <div className="ms-rail-head">
           <h2 className="section-label">Chapters</h2>
           <button type="button" className="btn" onClick={onNew}>+ New</button>
-          <button type="button" className="btn" onClick={() => setLinkOpen(true)}>
+          {!inPhoneApp && <button type="button" className="btn" onClick={() => setLinkOpen(true)}>
             Link Google Doc…
-          </button>
-          {project.googleDoc?.id && (
+          </button>}
+          {!inPhoneApp && project.googleDoc?.id && (
             <button
               type="button"
               className="btn"
@@ -688,13 +707,13 @@ export default function ManuscriptScreen({ project }: { project: Project }) {
               {syncBusy ? 'Refreshing…' : 'Refresh from Google Docs'}
             </button>
           )}
-          <ExportMenu
+          {!inPhoneApp && <ExportMenu
             project={project}
             chapter={selected}
             chapters={chapters}
             nameById={nameById}
             includeWorkSkinDefault
-          />
+          />}
           <LinkedFilePanel project={project} chapters={chapters} />
           {(syncMsg || project.googleDoc?.syncedAt) && (
             <p className="hand" style={{ margin: 0, fontSize: '0.75rem' }}>
@@ -711,7 +730,10 @@ export default function ManuscriptScreen({ project }: { project: Project }) {
           selectedId={selected?.id ?? null}
           isPaste={isPaste}
           chapterWords={chapterWords}
-          onOpen={(id) => navigate(`/p/${project.id}/manuscript/${id}`)}
+          onOpen={(id) => {
+            setListToggled(null)
+            navigate(`/p/${project.id}/manuscript/${id}`)
+          }}
           onOpenPaste={() => navigate(`/p/${project.id}/manuscript/${PASTE_ID}`)}
         />
         {chapters.length === 0 && !isPaste && (
@@ -805,6 +827,7 @@ function ChapterPane({
   const [pagePrefs, setPagePrefs] = useState<PagePrefs>(() => loadPagePrefs())
   const [zoom, setZoomState] = useState(() => loadZoom())
   const [zoomMenuOpen, setZoomMenuOpen] = useState(false)
+  const [detailsOpen, setDetailsOpen] = useState(false)
   const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.innerWidth < 800)
   const [htmlDraft, setHtmlDraft] = useState<string | null>(null)
   const pageWrapRef = useRef<HTMLDivElement>(null)
@@ -837,7 +860,7 @@ function ChapterPane({
   const parsedGdoc = parseGoogleDocUrl(gdocUrl)
   const gdocId = parsedGdoc?.docId ?? null
   const gdocTabId = chapter.googleDocTabId ?? parsedGdoc?.tabId
-  const showGdoc = !!gdocId && !preferLocal
+  const showGdoc = !!gdocId && !preferLocal && !inPhoneApp
 
   const check = useChapterCheck({
     project,
@@ -1089,6 +1112,8 @@ function ChapterPane({
     ],
     content: parseDoc(chapter.content),
     editorProps: {
+      // Phone width: keep the caret clear of the sticky toolbar.
+      ...(window.matchMedia?.('(max-width: 600px)').matches ? { scrollThreshold: 64, scrollMargin: 64 } : {}),
       attributes: {
         class: 'ms-editor',
         spellcheck: getGrammarSettings().browserSpellcheck ? 'true' : 'false',
@@ -1587,6 +1612,12 @@ function ChapterPane({
     return () => window.removeEventListener('keydown', onKey)
   }, [flushSave, project, chapterId, navigate])
 
+  useFlushOnHide(() => {
+    if (pendingUnsavedJson.current == null) return
+    if (saveTimer.current) clearTimeout(saveTimer.current)
+    void flushSave(pendingUnsavedJson.current)
+  })
+
   useEffect(() => () => {
     if (saveTimer.current) {
       clearTimeout(saveTimer.current)
@@ -1788,7 +1819,7 @@ function ChapterPane({
         )}
       </div>
 
-      <div className="ms-meta">
+      <div className={`ms-meta${detailsOpen ? ' ms-meta-open' : ''}`}>
         <label className="field" style={{ flex: 1 }}>
           <span>Title <AlertBadge projectId={project.id} sourceId={chapterId} /></span>
           <input
@@ -1801,7 +1832,15 @@ function ChapterPane({
             }}
           />
         </label>
-        <label className="field" style={{ flex: 1.2 }}>
+        <button
+          type="button"
+          className="btn ms-details-toggle"
+          aria-expanded={detailsOpen}
+          onClick={() => setDetailsOpen((o) => !o)}
+        >
+          Details
+        </button>
+        {!inPhoneApp && <label className="field" style={{ flex: 1.2 }}>
           <span>Linked Google Doc</span>
           <input
             value={gdocUrl}
@@ -1843,7 +1882,7 @@ function ChapterPane({
               Tab missing in Google Doc
             </span>
           )}
-        </label>
+        </label>}
         <label className="field">
           <span>Story time</span>
           <select
@@ -1873,6 +1912,9 @@ function ChapterPane({
         >
           Delete
         </button>
+        {inPhoneApp && (
+          <p className="phone-note">Google Docs, Drive and file downloads: {PHONE_LATER.toLowerCase()}</p>
+        )}
       </div>
 
       {!showGdoc && viewMode === 'write' && (

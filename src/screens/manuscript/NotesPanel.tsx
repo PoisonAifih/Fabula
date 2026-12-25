@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { chapterNoteId, getNote, projectNoteId, saveNote } from '../../db/notes'
 import type { ID } from '../../db/schema'
+import { useFlushOnHide } from '../../lib/phoneApp'
 
 type Scope = 'chapter' | 'project'
 
@@ -42,6 +43,10 @@ export default function NotesPanel({
       setSaved(true)
     }
   }
+
+  useFlushOnHide(() => {
+    for (const id of [...pending.current.keys()]) void flush(id)
+  })
 
   useEffect(() => {
     shownId.current = noteId

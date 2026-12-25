@@ -1,0 +1,182 @@
+/* Phone widths (portrait phones). Everything that changes layout stays inside the media query. */
+
+.ms .ms-chapters-toggle,
+.ms .ms-details-toggle { display: none; }
+.phone-note { margin: 0; font-size: 0.85rem; font-style: italic; }
+
+@media (max-width: 600px) {
+  body { overflow-wrap: break-word; }
+
+  /* Below 16px a phone zooms the page when a field gets focus. */
+  input, select, textarea { font-size: max(16px, 1em) !important; }
+
+  /* ---- tap targets ---- */
+  .btn,
+  a.back, button.back,
+  .backup-pop .btn,
+  summary,
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select { min-height: 44px; }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    text-align: center;
+  }
+  a.back, button.back { display: inline-flex; align-items: center; }
+  summary { padding-block: 10px; }
+  .theme-choice label,
+  .settings-section label.settings-note,
+  .checkbox-field,
+  .ed-export-fieldset label { display: flex; flex-wrap: nowrap; align-items: center; min-height: 44px; }
+  input[type='checkbox'], input[type='radio'] { width: 20px; height: 20px; flex: none; }
+  .library-foot a,
+  .settings-footer a,
+  .save-guide-check a,
+  a.ms-check-hint,
+  .help-link { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+  a.back, button.back { min-width: 44px; }
+  .help-toc-btn { min-height: 44px; }
+
+  /* ---- library ---- */
+  .library-head:not(:has(> .account-chip)) { padding-top: 68px; }
+  body:not(:has(.account-chip)) .library-top-actions { position: absolute; top: 12px; }
+  .library-top-actions { right: 12px; }
+  .book-burn { opacity: 1; }
+  .book-burn::after { content: ''; position: absolute; inset: -10px; }
+  .swatch { width: 44px; height: 44px; }
+  .swatches { flex-wrap: wrap; }
+  .parchment-card { padding: 24px 18px 20px; }
+  .veil { overflow-y: auto; }
+
+  /* ---- story navigation: the header scrolls away so the page gets the screen ---- */
+  .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; align-content: start; }
+  .shell .shelf-rail { position: static; padding: 8px 12px; gap: 4px 8px; }
+  .rail-account:empty, .rail-brand { display: none; }
+  .rail-title { flex: 1 1 40%; }
+  .rail-foot { order: 2; display: flex; flex-wrap: wrap; margin-top: 0; }
+  .rail-foot .rail-theme { flex: 1; min-height: 44px; white-space: nowrap; }
+  .bookmarks { min-width: 0; }
+  .bookmarks { scrollbar-width: none; }
+  .bookmark, .bookmark.on { min-height: 44px; }
+
+  .nb-toc-row { min-height: 44px; align-items: center; }
+  .nb-stamp { min-height: 44px; }
+  .overview.notebook { min-height: 0; }
+  .nb-left, .nb-right { padding-left: 16px; padding-right: 16px; }
+
+  /* ---- editor: one column, the whole page scrolls ---- */
+  .workspace.page:has(.ms) { display: block; height: auto; overflow: visible; }
+  .ms {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 100vh;
+  }
+  .ms .ms-chapters-toggle {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 8px 12px;
+  }
+  .ms-chapters-toggle span:first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ms-rail {
+    display: none;
+    max-height: none;
+    overflow: visible;
+  }
+  .ms.ms-list-open .ms-rail { display: flex; }
+  .ms-rail .btn { padding: 0.25rem 0.75rem; font-size: 0.8rem; }
+  .ms-rail-head > .ms-linked { flex-basis: 100%; justify-items: start; }
+  .ms-item { min-height: 48px; touch-action: pan-y; }
+  .ms-item-grip { opacity: 0.65; }
+
+  .ms-main { display: flex; flex-direction: column; flex: 1; overflow: visible; }
+
+  .ms-views { flex-wrap: nowrap; overflow-x: auto; padding: 0 12px; scrollbar-width: none; }
+  .ms-views > .btn { flex: none; white-space: nowrap; font-size: 0.75rem; }
+  /* Page view and zoom need a wider window. */
+  .ms-page-controls { display: none; }
+
+  .ms-meta { display: flex; gap: 8px; padding: 8px 12px; flex-wrap: wrap; }
+  .ms-meta .field { min-width: 0; flex: 1 1 100% !important; }
+  .ms-meta > .field:first-child { flex: 1 1 0% !important; }
+  .ms .ms-details-toggle { display: inline-flex; align-self: end; }
+  .ms-meta:not(.ms-meta-open) > :not(:first-child):not(.ms-details-toggle) { display: none; }
+
+  .ms-toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 4px 8px;
+    scrollbar-width: none;
+  }
+  .ms-toolbar .btn { flex: none; min-height: 44px; padding: 0 0.7rem; font-size: 0.8rem; }
+  .ms-toolbar .ms-tb-icon { width: 44px; height: 44px; padding: 0; font-size: 1rem; }
+  .ms-save { flex: none; margin-left: 8px; white-space: nowrap; }
+
+  /* The panel buttons sit under the text instead of in a side gutter. */
+  .ms-check-layout,
+  .ms-check-layout.ms-side-closed,
+  .ms-check-layout.ms-side-open {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    overflow: visible;
+    transition: none;
+  }
+  .ms-check-layout > .ms-page-wrap,
+  .ms-page-wrap:has(.ms-pageless) { flex: 1; overflow: visible; }
+  .ms-pageless { padding: 12px 14px 32px; min-height: 55vh; }
+  .ms-pageless.ms-published { padding: 0; }
+  .ms-pageless .ms-editor p { margin: 0.8em 0; }
+  .ms-comment-add { display: none; }
+
+  .ms-check-layout .ms-side-gutter,
+  .ms-check-layout.ms-side-open > .ms-side-gutter {
+    position: sticky;
+    bottom: 0;
+    top: auto;
+    right: auto;
+    width: auto;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 0;
+    padding: 0;
+    border-top: 1px solid color-mix(in srgb, var(--paper-muted) 45%, transparent);
+  }
+  /* While typing, leave the screen to the text. */
+  .ms-check-layout:has(.ProseMirror-focused) > .ms-side-gutter { position: static; }
+  .ms-side-gutter .ms-index-tab {
+    writing-mode: horizontal-tb;
+    flex: 1;
+    width: auto;
+    min-height: 44px;
+    margin: 0;
+    padding: 0;
+    border-width: 0 1px 0 0;
+    border-radius: 0;
+  }
+
+  .ms-check-layout > .ms-side-stack,
+  .ms-check-layout.ms-side-open > .ms-side-stack {
+    position: fixed;
+    inset: 0;
+    width: auto;
+    z-index: 40;
+  }
+  .ms-side-stack .ms-check { flex: 1; min-height: 0; max-height: none; border-top: 0; }
+  .ms-side-collapse { width: 44px; height: 44px; font-size: 1.4rem; top: 2px; right: 2px; }
+  .ms-side-stack .ms-side-head,
+  .ms-side-stack .ms-check-summary { padding-right: 48px; min-height: 44px; }
+
+  .ms-status { padding-bottom: 12px; }
+  .ms-html-pre { min-height: 50vh; }
+
+  .help-table-wrap { overflow-x: auto; }
+}

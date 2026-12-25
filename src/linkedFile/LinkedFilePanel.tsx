@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createChapter, updateChapter } from '../db/chapters'
+import { inPhoneApp, PHONE_LATER } from '../lib/phoneApp'
 import type { Chapter, Project } from '../db/schema'
 import { sanitizeFilename } from '../gdocs/txt'
 import {
@@ -43,7 +44,7 @@ export default function LinkedFilePanel({
 }) {
   const tauri = canUseTauriFs()
   const webFs = !tauri && supportsFileSystemAccess()
-  const linkSupported = tauri || webFs
+  const linkSupported = !inPhoneApp && (tauri || webFs)
   const [cfg, setCfg] = useState<LinkedFileConfig | null>(() => getLinkedFileConfig(project.id))
   const [status, setStatus] = useState<LinkedStatus>(() => getLinkedStatus(project.id))
   const [kind, setKind] = useState<LinkedKind>(cfg?.kind ?? 'docx')
@@ -227,11 +228,15 @@ export default function LinkedFilePanel({
 
   return (
     <div className="ms-linked">
-      <p className="ed-hint" style={{ margin: '6px 0 4px' }}>
+      {!inPhoneApp && <p className="ed-hint" style={{ margin: '6px 0 4px' }}>
         Linked output is one-way (Fabula → file). Changes made in Word won&apos;t come back. Use Import to bring a copy in.
-      </p>
+      </p>}
 
-      {!linkSupported && (
+      {inPhoneApp && (
+        <p className="ed-hint" style={{ margin: '6px 0' }}>Linked files: {PHONE_LATER.toLowerCase()}</p>
+      )}
+
+      {!linkSupported && !inPhoneApp && (
         <p className="ed-hint" style={{ margin: '0 0 8px' }}>
           Link a Word file needs the desktop app or Chromium. Here you can still Export or Import.
         </p>

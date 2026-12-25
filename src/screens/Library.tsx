@@ -7,6 +7,7 @@ import type { CoverColor, Project } from '../db/schema'
 import {
   BackupError, backupFilename, downloadBackup, exportAll, importBackup,
 } from '../lib/backup'
+import { inPhoneApp, PHONE_LATER } from '../lib/phoneApp'
 import './Library.css'
 
 const COVERS: CoverColor[] = ['oxblood', 'forest', 'midnight', 'umber', 'plum']
@@ -75,9 +76,13 @@ export default function Library() {
             </button>
             {backupOpen && (
               <div className="backup-pop" role="menu">
-                <button type="button" className="btn" role="menuitem" onClick={() => void runExportAll()}>
-                  Export all
-                </button>
+                {inPhoneApp ? (
+                  <p className="phone-note">Backup downloads: {PHONE_LATER.toLowerCase()}</p>
+                ) : (
+                  <button type="button" className="btn" role="menuitem" onClick={() => void runExportAll()}>
+                    Export all
+                  </button>
+                )}
                 <button type="button" className="btn" role="menuitem" onClick={() => onPickImport('merge')}>
                   Import file… (Merge)
                 </button>
@@ -102,7 +107,7 @@ export default function Library() {
         />
       </header>
 
-      {saveBanner && (
+      {saveBanner && !inPhoneApp && (
         <div className="library-save-banner">
           <p>Your stories live only in this browser. Back them up or sync them.</p>
           <div className="library-save-banner-actions">

@@ -19,6 +19,7 @@ import {
   BackupError, backupFilename, downloadBackup, exportProject,
 } from '../lib/backup'
 import { settingsLinkState } from '../lib/navBack'
+import { inPhoneApp } from '../lib/phoneApp'
 import { useTheme } from '../theme/useTheme'
 import './ProjectShell.css'
 
@@ -84,7 +85,7 @@ export default function ProjectShell() {
 
         <div className="rail-foot">
           <SyncPill className="rail-theme" />
-          <button
+          {!inPhoneApp && <button
             type="button"
             className="rail-theme btn"
             onClick={async () => {
@@ -97,7 +98,7 @@ export default function ProjectShell() {
             }}
           >
             Export this story
-          </button>
+          </button>}
           <Link
             to="/settings"
             state={settingsLinkState(location.pathname, location.search)}

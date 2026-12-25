@@ -14,6 +14,7 @@ import {
   chaptersToCombinedTxt, chapterToPlainTxt, chapterTxtFilename,
   sanitizeFilename,
 } from '../../gdocs/txt'
+import { inPhoneApp } from '../../lib/phoneApp'
 
 export type SaveMenuHandle = { open: () => void }
 
@@ -250,6 +251,9 @@ const SaveMenu = forwardRef<SaveMenuHandle, {
       setBusy(false)
     }
   }
+
+  // Drive needs a Google log in, which does not work inside the phone app.
+  if (inPhoneApp) return null
 
   return (
     <div className="ed-save" ref={rootRef}>
