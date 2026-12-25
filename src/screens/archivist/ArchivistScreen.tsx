@@ -6,6 +6,7 @@ import { listChapters } from '../../db/chapters'
 import { listCharacters, listRelations } from '../../db/characters'
 import { updateProject } from '../../db/db'
 import { listEntities } from '../../db/entities'
+import { fromReference, noteLabel } from '../../db/noteView'
 import { listReferences } from '../../db/references'
 import { listEvents, listTimelines } from '../../db/timelines'
 import type { ArchivistAlert, ID, Project } from '../../db/schema'
@@ -76,7 +77,7 @@ export default function ArchivistScreen({ project }: { project: Project }) {
     eventTitles: new Map(events.map((e) => [e.id, e.title])),
     chapterTitles: new Map(chapters.map((c) => [c.id, c.title])),
     entityNames: new Map(entities.map((e) => [e.id, e.name])),
-    refTitles: new Map(references.map((r) => [r.id, r.title])),
+    refTitles: new Map(references.map((r) => [r.id, noteLabel(fromReference(r))])),
   }), [characters, events, chapters, entities, references, timelines])
 
   const filtered = useMemo(() => {

@@ -302,6 +302,32 @@
   filter: blur(0.6px);
 }
 
+.ref-where {
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--paper-muted);
+  overflow-wrap: anywhere;
+}
+.ref-card-paper .ref-where { color: var(--clip-muted); }
+/* Twice the class so it outranks the roomier .btn defaults on parchment. */
+.btn.ref-link-btn {
+  justify-self: start;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.72rem;
+}
+.ref-link-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.ref-add {
+  width: min(460px, 100%);
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+}
+.ref-add > * { min-width: 0; }
+.ref-add .ref-link-pick { max-height: 120px; }
 .ref-card-head {
   display: flex;
   gap: 10px;
@@ -450,7 +476,7 @@
   .refs-rail {
     border-right: none;
     border-bottom: 1px solid color-mix(in srgb, var(--paper-muted) 30%, transparent);
-    max-height: 200px;
+    max-height: 290px;
   }
 }
 

@@ -187,7 +187,8 @@ function validateTables(tables: unknown) {
         }
       }
       if (name === 'references') {
-        if (!Array.isArray(row.linkedIds) || !Array.isArray(row.tags)) {
+        if (!Array.isArray(row.linkedIds) || !Array.isArray(row.tags)
+          || (row.chapterId !== undefined && typeof row.chapterId !== 'string')) {
           throw new BackupError(`Invalid references[${i}].`)
         }
       }
@@ -207,6 +208,10 @@ function validateTables(tables: unknown) {
         if (typeof row.text !== 'string') throw new BackupError(`Invalid notes[${i}].text.`)
         if (row.chapterId !== undefined && typeof row.chapterId !== 'string') {
           throw new BackupError(`Invalid notes[${i}].chapterId.`)
+        }
+        if ([row.title, row.url].some((v) => v !== undefined && typeof v !== 'string')
+          || [row.tags, row.linkedIds].some((v) => v !== undefined && !Array.isArray(v))) {
+          throw new BackupError(`Invalid notes[${i}].`)
         }
       }
       if (name === 'alerts') {
@@ -338,6 +343,7 @@ function remapRow(table: BackupTable, row: Record<string, unknown>, map: Map<ID,
   }
   if (table === 'references') {
     next.linkedIds = mapIds(map, (row.linkedIds as ID[]) ?? [])
+    if (typeof row.chapterId === 'string') next.chapterId = mapId(map, row.chapterId)
   }
   if (table === 'chapters') {
     if (typeof row.eventId === 'string') next.eventId = mapId(map, row.eventId)
@@ -347,6 +353,7 @@ function remapRow(table: BackupTable, row: Record<string, unknown>, map: Map<ID,
     next.chapterId = mapId(map, row.chapterId as ID)
   }
   if (table === 'notes') {
+    if (Array.isArray(row.linkedIds)) next.linkedIds = mapIds(map, row.linkedIds as ID[])
     if (typeof row.chapterId === 'string') {
       next.chapterId = mapId(map, row.chapterId)
       next.id = next.chapterId

@@ -12,7 +12,8 @@ import {
   descendantIdsOf, directChildrenOf, isBlockEvent, listEvents, listTimelines,
   topLevelEvents, updateEvent, updateTimeline, wouldCreateCycle,
 } from '../../db/timelines'
-import { listReferencesForLinked } from '../../db/references'
+import { listNotesForLinked } from '../../db/notes'
+import { noteLabel } from '../../db/noteView'
 import type { Character, ID, Project, StoryEvent, Timeline } from '../../db/schema'
 import { checkChildInParent, checkEvent, isPlaceholder } from '../../lib/checks'
 import { monogram } from '../../lib/portrait'
@@ -1430,18 +1431,18 @@ function BinderView({
 
 function EventReferences({ projectId, eventId }: { projectId: ID; eventId: ID }) {
   const refs = useLiveQuery(
-    () => listReferencesForLinked(projectId, eventId),
+    () => listNotesForLinked(projectId, eventId),
     [projectId, eventId],
     [],
   )
   if (refs.length === 0) return null
   return (
     <div className="field">
-      <span>References</span>
+      <span>Linked notes</span>
       <div className="tl-ref-chips">
         {refs.map((r) => (
           <Link key={r.id} to={`/p/${projectId}/references/${r.id}`} className="tl-chip">
-            {r.title}
+            {noteLabel(r)}
           </Link>
         ))}
       </div>

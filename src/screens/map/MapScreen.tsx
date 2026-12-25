@@ -19,6 +19,7 @@ import { db } from '../../db/db'
 import {
   createEntity, deleteEntity, listEntities, updateEntity,
 } from '../../db/entities'
+import { fromReference, noteLabel } from '../../db/noteView'
 import { listReferences, parseSafeHttpUrl } from '../../db/references'
 import {
   createEvent, createTimeline, isBlockEvent, listEvents, listTimelines,
@@ -70,8 +71,8 @@ const ENTITY_TABS: { id: 'character' | 'event' | 'reference' | WorldEntityKind; 
   { id: 'location', label: 'Places' },
   { id: 'faction', label: 'Factions' },
   { id: 'item', label: 'Items' },
-  { id: 'note', label: 'Notes' },
-  { id: 'reference', label: 'Refs' },
+  { id: 'note', label: 'Cards' },
+  { id: 'reference', label: 'Notes' },
 ]
 
 const KIND_GLYPH: Record<WorldEntityKind, string> = {
@@ -195,10 +196,10 @@ function EntityPin({ data, selected }: NodeProps & { data: PinData }) {
             suppressContentEditableWarning
             onBlur={(e) => {
               if (!ent || !data.onNoteChange) return
-              data.onNoteChange(ent.id, e.currentTarget.textContent?.trim() || 'Note', ent.body)
+              data.onNoteChange(ent.id, e.currentTarget.textContent?.trim() || 'Card', ent.body)
             }}
           >
-            {ent?.name ?? 'Note'}
+            {ent?.name ?? 'Card'}
           </strong>
           <textarea
             defaultValue={ent?.body ?? ''}
@@ -226,17 +227,15 @@ function EntityPin({ data, selected }: NodeProps & { data: PinData }) {
 
 function ReferencePin({ data, selected }: NodeProps & { data: PinData }) {
   const ref = data.reference
-  let domain = ''
-  if (ref) {
-    const u = parseSafeHttpUrl(ref.url)
-    domain = u?.hostname ?? ''
-  }
+  const domain = ref ? parseSafeHttpUrl(ref.url ?? '')?.hostname ?? '' : ''
+  // Without a link, show the start of the note instead of the domain.
+  const firstLine = ref && !domain ? (ref.note ?? '').split('\n').find((l) => l.trim()) ?? '' : ''
   return (
     <PinShell data={data} selected={selected}>
       <div className="map-scrap is-item">
         <span className="glyph">✉</span>
-        <strong>{ref?.title ?? 'Missing reference'}</strong>
-        {domain && <em>{domain}</em>}
+        <strong>{ref ? noteLabel(fromReference(ref)) : 'Missing note'}</strong>
+        {(domain || firstLine) && <em>{domain || firstLine}</em>}
       </div>
     </PinShell>
   )
@@ -968,12 +967,12 @@ function PinDrawer({
     }
     if (tab === 'reference') {
       return references
-        .filter((r) => !qq || r.title.toLowerCase().includes(qq) || r.url.toLowerCase().includes(qq))
+        .filter((r) => !qq || [r.title, r.url, r.note].some((s) => s?.toLowerCase().includes(qq)))
         .map((r) => ({
           key: r.id,
           kind: 'reference' as EntityKind,
           refId: r.id,
-          label: r.title,
+          label: noteLabel(fromReference(r)),
           onBoard: onBoard.has(`reference:${r.id}`),
         }))
     }
@@ -1001,7 +1000,7 @@ function PinDrawer({
     if (tab === 'location') return 'No places yet. Create one below.'
     if (tab === 'faction') return 'No factions yet. Create one below.'
     if (tab === 'item') return 'No items yet. Create one below.'
-    if (tab === 'note') return 'No notes yet. Create one below.'
+    if (tab === 'note') return 'No cards yet. Create one below.'
     return null
   })()
 
@@ -1039,7 +1038,7 @@ function PinDrawer({
         {emptyHint && <li className="map-drawer-empty">{emptyHint}</li>}
         {tab === 'reference' && (
           <li className="map-drawer-empty">
-            Add references in the <Link to={`/p/${projectId}/references`}>References</Link> section.
+            Add notes on the <Link to={`/p/${projectId}/references`}>Notes</Link> page.
           </li>
         )}
       </ul>
@@ -1112,7 +1111,7 @@ function PinDrawer({
       {canCreateEntity && (
         <div className="map-create-mini">
           <input
-            placeholder={`New ${tab} name`}
+            placeholder={`New ${tab === 'note' ? 'card' : tab} name`}
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
@@ -1166,7 +1165,7 @@ function EntityPanel({
   return (
     <aside className="map-entity-panel">
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-        <h3>{entity.kind}</h3>
+        <h3>{entity.kind === 'note' ? 'card' : entity.kind}</h3>
         <button type="button" className="btn" onClick={onClose}>Close</button>
       </div>
       <label className="field">
