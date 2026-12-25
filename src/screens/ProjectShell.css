@@ -53,6 +53,12 @@
 .back:hover { color: var(--gold); }
 :root[data-theme='light'] .shelf-rail .back { color: #e8cf94; }
 :root[data-theme='light'] .shelf-rail .back:hover { color: #fff4d4; }
+/* The sidebar stays brown in Parchment, so its buttons need the light ink. */
+:root[data-theme='light'] .shelf-rail .rail-theme,
+:root[data-theme='light'] .shelf-rail .account-chip {
+  --btn-ink: #e8cf94;
+  --btn-edge: #c9a45c;
+}
 
 .rail-title {
   margin: 4px 0 0;
@@ -133,6 +139,7 @@
   z-index: 1;
 }
 .bookmark.on:hover { transform: translateX(10px); color: var(--paper-ink); }
+:root[data-theme='light'] .bookmark.on { color: var(--paper-ink); }
 
 .bookmark-glyph { color: var(--gold-dim); flex: none; }
 .bookmark.on .bookmark-glyph { color: var(--accent); }
