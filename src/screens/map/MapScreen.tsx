@@ -32,7 +32,7 @@ import { monogram } from '../../lib/portrait'
 import { formatStoryRange, type TimeMode } from '../../lib/time'
 import { useTheme } from '../../theme/useTheme'
 import './map.css'
-import { Circle, Flag, Gem, Map as MapIcon, MapPin, Plus, SquareSquare, StickyNote, type LucideIcon } from 'lucide-react'
+import { Circle, Flag, Gem, Map as MapIcon, MapPin, Plus, RectangleHorizontal, StickyNote, type LucideIcon } from 'lucide-react'
 
 function paintBoardInk(color: string, theme: string) {
   if (theme !== 'obsidian') return color
@@ -177,7 +177,7 @@ function EventPin({ data, selected }: NodeProps & { data: PinData }) {
         className="map-index"
         style={{ ['--stripe' as string]: data.timeline?.color ?? '#9e3b2a' }}
       >
-        <span className="kind">{block ? <><SquareSquare size={11} /> Block</> : <><Circle size={9} fill="currentColor" /> Marker</>}</span>
+        <span className="kind">{block ? <><RectangleHorizontal size={11} /> Block</> : <><Circle size={9} fill="currentColor" /> Marker</>}</span>
         <strong>{ev?.title ?? 'Missing event'}</strong>
         {range && <em>{range}</em>}
       </div>

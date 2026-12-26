@@ -1972,7 +1972,7 @@ function ChapterPane({
           </button>
           <button type="button" title="Em dash" aria-label="Em dash"
             className="btn ms-tb-icon"
-            onClick={() => editor?.chain().focus().insertContent('—').run()}><Minus size={16} /></button>
+            onClick={() => editor?.chain().focus().insertContent('—').run()}>—</button>
           <button type="button" title="Bulleted list" aria-label="Bulleted list"
             className={`btn ms-tb-icon ${editor?.isActive('bulletList') ? 'on' : ''}`}
             onClick={() => editor?.chain().focus().toggleBulletList().run()}>

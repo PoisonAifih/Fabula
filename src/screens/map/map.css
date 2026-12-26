@@ -140,7 +140,7 @@
 .map-board-shell .react-flow__controls-button {
   background: #d4b48a;
   border-bottom-color: #5a3a22;
-  fill: #2a1810;
+  color: #2a1810;
 }
 
 /* cork warm even in leather theme */
@@ -516,7 +516,7 @@ body.theme-dark .map-board-shell {
 :root[data-theme='obsidian'] .map-board-shell .react-flow__controls-button {
   background: #1a1a1a;
   border-bottom-color: #3d3d3d;
-  fill: #ffffff;
+  color: #ffffff;
 }
 :root[data-theme='obsidian'] .map-polaroid,
 :root[data-theme='obsidian'] .map-index,

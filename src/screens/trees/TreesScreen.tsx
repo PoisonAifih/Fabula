@@ -26,7 +26,7 @@ import {
   type ConnectChoice, type TreeGap, type TreeLink,
 } from './layout'
 import './trees.css'
-import { ArrowLeft, ArrowRight, ArrowUpRight, Network, Plus, UserRound } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, Network, Plus, CircleQuestionMark } from 'lucide-react'
 
 export default function TreesScreen({ project }: { project: Project }) {
   return (
@@ -1293,7 +1293,7 @@ function PersonNode({ data, selected }: NodeProps<Node<PersonData>>) {
           <span className="person-cross-tab" title={crossTitle}><ArrowUpRight size={12} /></span>
         )}
         {ph && !c.portrait
-          ? <span className="person-mono placeholder-sil"><UserRound size={20} /></span>
+          ? <span className="person-mono placeholder-sil"><CircleQuestionMark size={20} /></span>
           : c.portrait
             ? <img src={c.portrait} alt="" className="person-thumb" />
             : <span className="person-mono">{monogram(c.name)}</span>}

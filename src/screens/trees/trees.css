@@ -124,7 +124,7 @@
 .tree-canvas .react-flow__controls-button {
   background: color-mix(in srgb, var(--paper) 80%, #fff);
   border-bottom-color: var(--paper-muted);
-  fill: var(--paper-ink);
+  color: var(--paper-ink);
 }
 .tree-canvas .react-flow__minimap {
   background: color-mix(in srgb, var(--paper-2) 85%, transparent);

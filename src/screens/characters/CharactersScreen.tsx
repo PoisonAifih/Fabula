@@ -20,7 +20,7 @@ import YearInput from '../../components/YearInput'
 import { formatStoryRange } from '../../lib/time'
 import DetectDrawer from './DetectDrawer'
 import './characters.css'
-import { ChevronDown, ChevronRight, Plus, Sparkles, UserRound, Users, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, Plus, Sparkles, CircleQuestionMark, Users, X } from 'lucide-react'
 
 type BondKind =
   | 'parent_of' | 'child_of'
@@ -226,7 +226,7 @@ function RosterCard({ projectId, character: c, selectedId }: {
 
 function Thumb({ character: c }: { character: Character }) {
   if (isPlaceholder(c) && !c.portrait) {
-    return <span className="dossier-mono placeholder-sil" aria-hidden><UserRound size={18} /></span>
+    return <span className="dossier-mono placeholder-sil" aria-hidden><CircleQuestionMark size={18} /></span>
   }
   if (c.portrait) return <img src={c.portrait} alt="" className="dossier-thumb" />
   return <span className="dossier-mono" aria-hidden>{monogram(c.name)}</span>
@@ -296,7 +296,7 @@ function Dossier({ character: c, project, characters, onDeleted }: {
           {c.portrait ? (
             <img src={c.portrait} alt="" className="portrait" />
           ) : isPlaceholder(c) ? (
-            <span className="portrait-empty placeholder-sil" aria-hidden><UserRound size={48} /></span>
+            <span className="portrait-empty placeholder-sil" aria-hidden><CircleQuestionMark size={48} /></span>
           ) : (
             <span className="portrait-empty" aria-hidden>{monogram(c.name)}</span>
           )}
