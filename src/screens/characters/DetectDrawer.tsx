@@ -14,6 +14,7 @@ import { listCharacters } from '../../db/characters'
 import { listEntitiesByKind } from '../../db/entities'
 import type { ID, Project } from '../../db/schema'
 import { refreshProjectFromGdoc } from '../../gdocs/sync'
+import { ArrowLeft, Sparkles, X } from 'lucide-react'
 
 type Step = 'setup' | 'results'
 
@@ -145,7 +146,7 @@ export default function DetectDrawer({
   return (
     <div className="detect-drawer" role="dialog" aria-modal="true" aria-label="Detect characters">
       <header className="detect-head">
-        <h2>✦ Detect from story</h2>
+        <h2><Sparkles size={20} /> Detect from story</h2>
         <div className="detect-head-actions">
           <button type="button" className="btn" onClick={onClose}>Close</button>
         </div>
@@ -266,7 +267,7 @@ export default function DetectDrawer({
             Rough guess from capitalised-word frequency. No relations suggested.
           </p>
           <div className="detect-actions">
-            <button type="button" className="btn" onClick={() => setStep('setup')}>← Scope</button>
+            <button type="button" className="btn" onClick={() => setStep('setup')}><ArrowLeft size={16} /> Scope</button>
             <button
               type="button"
               className="btn primary"
@@ -319,7 +320,7 @@ export default function DetectDrawer({
                           aliases: row.aliases.filter((x) => x !== a),
                         })}
                       >
-                        {a} ×
+                        {a} <X size={14} />
                       </button>
                     ))}
                   </div>

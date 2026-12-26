@@ -16,6 +16,7 @@ import type { LinkOption } from './LinkedPicker'
 import NoteEditor from './NoteEditor'
 import { postItStyleFor } from './postIt'
 import './references.css'
+import { Plus, StickyNote } from 'lucide-react'
 
 function hostOf(url: string) {
   try { return new URL(url).hostname } catch { return url }
@@ -84,8 +85,8 @@ export default function ReferencesScreen({ project }: { project: Project }) {
     <div className="refs">
       <aside className="refs-rail">
         <div className="refs-rail-head">
-          <h2 className="section-label"><em>✉</em> Notes</h2>
-          <button type="button" className="btn" onClick={() => setAdding(true)}>+ Add note</button>
+          <h2 className="section-label"><StickyNote size={20} /> Notes</h2>
+          <button type="button" className="btn" onClick={() => setAdding(true)}><Plus size={16} /> Add note</button>
         </div>
         <div className="refs-filters">
           <input placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />

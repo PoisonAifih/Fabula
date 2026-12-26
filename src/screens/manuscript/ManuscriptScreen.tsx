@@ -67,6 +67,7 @@ import { inPhoneApp, PHONE_LATER, useFlushOnHide } from '../../lib/phoneApp'
 import { useChapterCheck } from './useChapterCheck'
 import WorkSkinPanel from './WorkSkinPanel'
 import './manuscript.css'
+import { ArrowLeft, ArrowRight, Bold, ChevronDown, ChevronRight, GripVertical, Image as ImageIcon, Italic, Link as LinkIcon, List, ListOrdered, MessageCirclePlus, Minus, Plus, Quote, Strikethrough, TextAlignCenter, TextAlignEnd, TextAlignJustify, TextAlignStart, Underline } from 'lucide-react'
 
 const PASTE_ID = '__paste__'
 
@@ -534,7 +535,7 @@ function ChapterList({
                   void moveByKeyboard(c.id, dir)
                 }}
               >
-                <span className="ms-item-grip" aria-hidden>⠿</span>
+                <GripVertical className="ms-item-grip" size={14} />
                 <a
                   className="ms-item-link"
                   href={`#/p/${projectId}/manuscript/${c.id}`}
@@ -688,12 +689,12 @@ export default function ManuscriptScreen({ project }: { project: Project }) {
         onClick={() => setListToggled(!listOpen)}
       >
         <span>Chapters{selected ? ` · ${selected.title || 'Untitled'}` : ''}</span>
-        <span aria-hidden>▾</span>
+        <ChevronDown size={16} />
       </button>
       <aside className="ms-rail">
         <div className="ms-rail-head">
           <h2 className="section-label">Chapters</h2>
-          <button type="button" className="btn" onClick={onNew}>+ New</button>
+          <button type="button" className="btn" onClick={onNew}><Plus size={16} /> New</button>
           {!inPhoneApp && <button type="button" className="btn" onClick={() => setLinkOpen(true)}>
             Link Google Doc…
           </button>}
@@ -769,7 +770,7 @@ export default function ManuscriptScreen({ project }: { project: Project }) {
           <div className="coming" style={{ padding: '2rem' }}>
             <h2>Editor</h2>
             <p className="hand">Pick a chapter, or start a new one.</p>
-            <button type="button" className="btn" onClick={onNew}>+ New chapter</button>
+            <button type="button" className="btn" onClick={onNew}><Plus size={16} /> New chapter</button>
           </div>
         )}
       </div>
@@ -1342,7 +1343,7 @@ function ChapterPane({
       aria-label="Collapse panel"
       onClick={closeSidePanel}
     >
-      ›
+      <ChevronRight size={16} />
     </button>
   )
 
@@ -1697,7 +1698,7 @@ function ChapterPane({
         {viewMode === 'published' && (
           <>
             <button type="button" className="btn" disabled={chapterIndex <= 0} onClick={() => goChapter(-1)}>
-              ← Prev
+              <ArrowLeft size={16} /> Prev
             </button>
             <button
               type="button"
@@ -1705,7 +1706,7 @@ function ChapterPane({
               disabled={chapterIndex < 0 || chapterIndex >= chapters.length - 1}
               onClick={() => goChapter(1)}
             >
-              Next →
+              Next <ArrowRight size={16} />
             </button>
             <button
               type="button"
@@ -1766,7 +1767,7 @@ function ChapterPane({
                 disabled={zoom <= ZOOM_MIN}
                 onClick={() => setZoom((z) => z - ZOOM_STEP)}
               >
-                −
+                <Minus size={16} />
               </button>
               <button
                 type="button"
@@ -1784,7 +1785,7 @@ function ChapterPane({
                 disabled={zoom >= ZOOM_MAX}
                 onClick={() => setZoom((z) => z + ZOOM_STEP)}
               >
-                +
+                <Plus size={16} />
               </button>
               <div className="ms-zoom-presets">
                 <button
@@ -1794,7 +1795,7 @@ function ChapterPane({
                   aria-expanded={zoomMenuOpen}
                   onClick={() => setZoomMenuOpen((o) => !o)}
                 >
-                  ▾
+                  <ChevronDown size={16} />
                 </button>
                 {zoomMenuOpen && (
                   <ul className="ms-zoom-menu" role="listbox" aria-label="Zoom presets">
@@ -1920,17 +1921,17 @@ function ChapterPane({
       {!showGdoc && viewMode === 'write' && (
         <div className="ms-toolbar" role="toolbar" aria-label="Formatting">
           <button type="button" title="Bold" aria-label="Bold"
-            className={`btn ms-tb-icon ms-tb-b ${editor?.isActive('bold') ? 'on' : ''}`}
-            onClick={() => editor?.chain().focus().toggleBold().run()}>B</button>
+            className={`btn ms-tb-icon ${editor?.isActive('bold') ? 'on' : ''}`}
+            onClick={() => editor?.chain().focus().toggleBold().run()}><Bold size={16} /></button>
           <button type="button" title="Italic" aria-label="Italic"
-            className={`btn ms-tb-icon ms-tb-i ${editor?.isActive('italic') ? 'on' : ''}`}
-            onClick={() => editor?.chain().focus().toggleItalic().run()}>I</button>
+            className={`btn ms-tb-icon ${editor?.isActive('italic') ? 'on' : ''}`}
+            onClick={() => editor?.chain().focus().toggleItalic().run()}><Italic size={16} /></button>
           <button type="button" title="Underline" aria-label="Underline"
-            className={`btn ms-tb-icon ms-tb-u ${editor?.isActive('underline') ? 'on' : ''}`}
-            onClick={() => editor?.chain().focus().toggleUnderline().run()}>U</button>
+            className={`btn ms-tb-icon ${editor?.isActive('underline') ? 'on' : ''}`}
+            onClick={() => editor?.chain().focus().toggleUnderline().run()}><Underline size={16} /></button>
           <button type="button" title="Strikethrough" aria-label="Strikethrough"
-            className={`btn ms-tb-icon ms-tb-s ${editor?.isActive('strike') ? 'on' : ''}`}
-            onClick={() => editor?.chain().focus().toggleStrike().run()}>S</button>
+            className={`btn ms-tb-icon ${editor?.isActive('strike') ? 'on' : ''}`}
+            onClick={() => editor?.chain().focus().toggleStrike().run()}><Strikethrough size={16} /></button>
           <button type="button" title="Link" aria-label="Link"
             className={`btn ms-tb-icon ${editor?.isActive('link') ? 'on' : ''}`}
             onClick={() => {
@@ -1948,7 +1949,7 @@ function ChapterPane({
                 ed.chain().focus().extendMarkRange('link').setLink({ href: ok }).run()
               })
             }}>
-            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            <LinkIcon size={16} />
           </button>
           <button type="button" title="Image" aria-label="Image"
             className="btn ms-tb-icon"
@@ -1962,45 +1963,45 @@ function ChapterPane({
                 ed.chain().focus().setImage({ src, alt }).run()
               })
             }}>
-            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+            <ImageIcon size={16} />
           </button>
           <button type="button" title="Blockquote" aria-label="Blockquote"
             className={`btn ms-tb-icon ${editor?.isActive('blockquote') ? 'on' : ''}`}
             onClick={() => editor?.chain().focus().toggleBlockquote().run()}>
-            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M7 7h4v4H8.5A2.5 2.5 0 0 0 6 13.5V17H3v-3.5A6.5 6.5 0 0 1 9.5 7H11zm10 0h4v4h-2.5A2.5 2.5 0 0 0 16 13.5V17h-3v-3.5A6.5 6.5 0 0 1 19.5 7H21z"/></svg>
+            <Quote size={16} />
           </button>
           <button type="button" title="Em dash" aria-label="Em dash"
             className="btn ms-tb-icon"
-            onClick={() => editor?.chain().focus().insertContent('—').run()}>—</button>
+            onClick={() => editor?.chain().focus().insertContent('—').run()}><Minus size={16} /></button>
           <button type="button" title="Bulleted list" aria-label="Bulleted list"
             className={`btn ms-tb-icon ${editor?.isActive('bulletList') ? 'on' : ''}`}
             onClick={() => editor?.chain().focus().toggleBulletList().run()}>
-            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="7" r="1.5"/><circle cx="5" cy="12" r="1.5"/><circle cx="5" cy="17" r="1.5"/><rect x="9" y="6" width="12" height="2" rx="1"/><rect x="9" y="11" width="12" height="2" rx="1"/><rect x="9" y="16" width="12" height="2" rx="1"/></svg>
+            <List size={16} />
           </button>
           <button type="button" title="Numbered list" aria-label="Numbered list"
             className={`btn ms-tb-icon ${editor?.isActive('orderedList') ? 'on' : ''}`}
             onClick={() => editor?.chain().focus().toggleOrderedList().run()}>
-            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><text x="2" y="9" fontSize="8">1</text><text x="2" y="14" fontSize="8">2</text><text x="2" y="19" fontSize="8">3</text><rect x="9" y="6" width="12" height="2" rx="1"/><rect x="9" y="11" width="12" height="2" rx="1"/><rect x="9" y="16" width="12" height="2" rx="1"/></svg>
+            <ListOrdered size={16} />
           </button>
           <button type="button" title="Align left" aria-label="Align left"
             className={`btn ms-tb-icon ${editor?.isActive({ textAlign: 'left' }) ? 'on' : ''}`}
             onClick={() => editor?.chain().focus().setTextAlign('left').run()}>
-            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><rect x="3" y="5" width="18" height="2"/><rect x="3" y="10" width="12" height="2"/><rect x="3" y="15" width="16" height="2"/><rect x="3" y="20" width="10" height="2"/></svg>
+            <TextAlignStart size={16} />
           </button>
           <button type="button" title="Center" aria-label="Center"
             className={`btn ms-tb-icon ${editor?.isActive({ textAlign: 'center' }) ? 'on' : ''}`}
             onClick={() => editor?.chain().focus().setTextAlign('center').run()}>
-            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><rect x="3" y="5" width="18" height="2"/><rect x="6" y="10" width="12" height="2"/><rect x="4" y="15" width="16" height="2"/><rect x="7" y="20" width="10" height="2"/></svg>
+            <TextAlignCenter size={16} />
           </button>
           <button type="button" title="Align right" aria-label="Align right"
             className={`btn ms-tb-icon ${editor?.isActive({ textAlign: 'right' }) ? 'on' : ''}`}
             onClick={() => editor?.chain().focus().setTextAlign('right').run()}>
-            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><rect x="3" y="5" width="18" height="2"/><rect x="9" y="10" width="12" height="2"/><rect x="5" y="15" width="16" height="2"/><rect x="11" y="20" width="10" height="2"/></svg>
+            <TextAlignEnd size={16} />
           </button>
           <button type="button" title="Justify" aria-label="Justify"
             className={`btn ms-tb-icon ${editor?.isActive({ textAlign: 'justify' }) ? 'on' : ''}`}
             onClick={() => editor?.chain().focus().setTextAlign('justify').run()}>
-            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><rect x="3" y="5" width="18" height="2"/><rect x="3" y="10" width="18" height="2"/><rect x="3" y="15" width="18" height="2"/><rect x="3" y="20" width="18" height="2"/></svg>
+            <TextAlignJustify size={16} />
           </button>
           <button type="button" className="btn"
             onClick={() => editor?.chain().focus().undo().run()}>Undo</button>
@@ -2108,10 +2109,7 @@ function ChapterPane({
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => beginComment()}
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.7L4 19.5l1.4-4.2A7.5 7.5 0 1 1 20 11.5z" />
-                  <path d="M12 8v7M8.5 11.5h7" />
-                </svg>
+                <MessageCirclePlus size={16} />
               </button>
             )}
             {pageBreaks}

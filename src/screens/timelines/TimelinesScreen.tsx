@@ -31,6 +31,7 @@ const ROW_DRAG_DEAD = 4
 const ROW_TOUCH_MS = 300
 import { buildRuler, stickyContextLabel } from './ruler'
 import './timelines.css'
+import { ArrowLeft, ArrowRight, ChevronRight, Hourglass, Plus, X } from 'lucide-react'
 
 const DISPLAY_KEY = 'fabula.timeDisplay'
 const NESTED_KEY = 'fabula.showNested'
@@ -347,7 +348,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
     <div className={`timelines ${selected || draft ? 'has-editor' : ''}`}>
       <div className="tl-top">
         <div className="tl-top-row">
-          <h2 className="section-label"><em>⧗</em> Timelines</h2>
+          <h2 className="section-label"><Hourglass size={20} /> Timelines</h2>
           {!focusValid && (
             <button
               type="button"
@@ -356,12 +357,12 @@ export default function TimelinesScreen({ project }: { project: Project }) {
                 await createTimeline(project.id, `Timeline ${timelines.length + 1}`)
               }}
             >
-              + New timeline
+              <Plus size={16} /> New timeline
             </button>
           )}
           <div className="tl-split">
-            <button type="button" className="btn primary" onClick={() => startDraft('marker')}>+ Marker</button>
-            <button type="button" className="btn primary" onClick={() => startDraft('block')}>+ Block</button>
+            <button type="button" className="btn primary" onClick={() => startDraft('marker')}><Plus size={16} /> Marker</button>
+            <button type="button" className="btn primary" onClick={() => startDraft('block')}><Plus size={16} /> Block</button>
           </div>
           <div className="tl-top-group">
             <span className="tl-toggle-label">Display as</span>
@@ -407,7 +408,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
         {focusValid ? (
           <nav className="tl-crumbs" aria-label="Nested timeline">
             <button type="button" className="btn tl-back" onClick={exitFocus}>
-              ← Back
+              <ArrowLeft size={16} /> Back
             </button>
             <button type="button" className="tl-crumb" onClick={() => goToFocus(undefined)}>
               All timelines
@@ -421,7 +422,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
               )})`
               return (
                 <span key={c.id} className="tl-crumb-wrap">
-                  <span className="tl-crumb-sep" aria-hidden>›</span>
+                  <ChevronRight className="tl-crumb-sep" size={14} />
                   {last ? (
                     <span className="tl-crumb on">{label}</span>
                   ) : (
@@ -467,15 +468,15 @@ export default function TimelinesScreen({ project }: { project: Project }) {
                     else e.target.value = t.name
                   }}
                 />
-                <button type="button" className="btn tl-icon" title="Move left" onClick={() => moveTimeline(t.id, -1)}>←</button>
-                <button type="button" className="btn tl-icon" title="Move right" onClick={() => moveTimeline(t.id, 1)}>→</button>
+                <button type="button" className="btn tl-icon" title="Move left" onClick={() => moveTimeline(t.id, -1)}><ArrowLeft size={16} /></button>
+                <button type="button" className="btn tl-icon" title="Move right" onClick={() => moveTimeline(t.id, 1)}><ArrowRight size={16} /></button>
                 <button
                   type="button"
                   className="btn tl-icon"
                   title="Add marker on this timeline"
                   onClick={() => startDraft('marker', t.id)}
                 >
-                  +
+                  <Plus size={16} />
                 </button>
                 <input
                   type="color"
@@ -493,7 +494,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
                     await deleteTimeline(t.id)
                   }}
                 >
-                  ×
+                  <X size={16} />
                 </button>
               </li>
             ))}
@@ -1008,7 +1009,7 @@ function StripView({
               onClick={() => { onForceNow(); onForceAnchor() }}
               title="Show Now and anchor on the strip"
             >
-              {pillLeft ? '←' : '→'} Now / {anchorLabel}
+              {pillLeft ? <ArrowLeft size={12} /> : <ArrowRight size={12} />} Now / {anchorLabel}
               {' · '}
               {markerDeltaLabel(
                 pillLeft
@@ -1027,7 +1028,7 @@ function StripView({
                   onClick={onForceNow}
                   title="Show Now on the strip"
                 >
-                  {nowLeft ? '←' : '→'} Now · {nowLabel}
+                  {nowLeft ? <ArrowLeft size={12} /> : <ArrowRight size={12} />} Now · {nowLabel}
                   {' · '}
                   {markerDeltaLabel(project.presentTime, min, max)}
                 </button>
@@ -1039,7 +1040,7 @@ function StripView({
                   onClick={onForceAnchor}
                   title="Show anchor on the strip"
                 >
-                  {anchorLeft ? '←' : '→'} {anchorLabel}
+                  {anchorLeft ? <ArrowLeft size={12} /> : <ArrowRight size={12} />} {anchorLabel}
                   {' · '}
                   {markerDeltaLabel(0, min, max)}
                 </button>
@@ -1313,7 +1314,7 @@ function StripView({
                                   role="button"
                                   tabIndex={0}
                                 >
-                                  ▸ {nested}
+                                  <ChevronRight size={12} />{nested}
                                 </span>
                               )}
                               {warns.length > 0 && (
@@ -1877,7 +1878,7 @@ function EventEditor({
                     if (event) updateEvent(event.id, { characterIds: next })
                   }}
                 >
-                  {c.name} ×
+                  {c.name} <X size={14} />
                 </button>
               )
             })}

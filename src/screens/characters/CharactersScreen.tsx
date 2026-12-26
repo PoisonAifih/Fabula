@@ -20,6 +20,7 @@ import YearInput from '../../components/YearInput'
 import { formatStoryRange } from '../../lib/time'
 import DetectDrawer from './DetectDrawer'
 import './characters.css'
+import { ChevronDown, ChevronRight, Plus, Sparkles, UserRound, Users, X } from 'lucide-react'
 
 type BondKind =
   | 'parent_of' | 'child_of'
@@ -103,9 +104,9 @@ export default function CharactersScreen({ project }: { project: Project }) {
     <div className="chars">
       <aside className="chars-rail">
         <div className="chars-rail-head">
-          <h2 className="section-label"><em>☉</em> Roster</h2>
+          <h2 className="section-label"><Users size={20} /> Roster</h2>
           <div className="chars-rail-actions">
-            <button type="button" className="btn" onClick={() => setCreating(true)}>+ New character</button>
+            <button type="button" className="btn" onClick={() => setCreating(true)}><Plus size={16} /> New character</button>
             <button
               type="button"
               className="btn"
@@ -114,10 +115,10 @@ export default function CharactersScreen({ project }: { project: Project }) {
                 navigate(`/p/${project.id}/characters/${c.id}`)
               }}
             >
-              + Placeholder
+              <Plus size={16} /> Placeholder
             </button>
             <button type="button" className="btn" onClick={() => setDetectOpen(true)}>
-              ✦ Detect from story
+              <Sparkles size={16} /> Detect from story
             </button>
           </div>
         </div>
@@ -149,7 +150,7 @@ export default function CharactersScreen({ project }: { project: Project }) {
                   aria-expanded={searching || placeholdersOpen}
                 >
                   Placeholders ({placeholderList.length})
-                  <span aria-hidden>{(searching || placeholdersOpen) ? '▾' : '▸'}</span>
+                  {(searching || placeholdersOpen) ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                 </button>
                 {(searching || placeholdersOpen) && (
                   <ul className="chars-list placeholder-list">
@@ -225,7 +226,7 @@ function RosterCard({ projectId, character: c, selectedId }: {
 
 function Thumb({ character: c }: { character: Character }) {
   if (isPlaceholder(c) && !c.portrait) {
-    return <span className="dossier-mono placeholder-sil" aria-hidden>?</span>
+    return <span className="dossier-mono placeholder-sil" aria-hidden><UserRound size={18} /></span>
   }
   if (c.portrait) return <img src={c.portrait} alt="" className="dossier-thumb" />
   return <span className="dossier-mono" aria-hidden>{monogram(c.name)}</span>
@@ -295,7 +296,7 @@ function Dossier({ character: c, project, characters, onDeleted }: {
           {c.portrait ? (
             <img src={c.portrait} alt="" className="portrait" />
           ) : isPlaceholder(c) ? (
-            <span className="portrait-empty placeholder-sil" aria-hidden>?</span>
+            <span className="portrait-empty placeholder-sil" aria-hidden><UserRound size={48} /></span>
           ) : (
             <span className="portrait-empty" aria-hidden>{monogram(c.name)}</span>
           )}
@@ -456,13 +457,15 @@ function Dossier({ character: c, project, characters, onDeleted }: {
               <button
                 type="button"
                 className="btn"
+                aria-label="Remove field"
+                title="Remove field"
                 onClick={() => {
                   const next = { ...c.fields }
                   delete next[key]
                   updateCharacter(c.id, { fields: next })
                 }}
               >
-                ×
+                <X size={16} />
               </button>
             </div>
           ))}
@@ -660,7 +663,7 @@ function RelationEditor({ projectId, character, characters, relations, byId, all
                   </span>
                 )}
               </span>
-              <button type="button" className="btn" onClick={() => removeRelation(r.id)}>×</button>
+              <button type="button" className="btn" aria-label="Remove relation" title="Remove relation" onClick={() => removeRelation(r.id)}><X size={16} /></button>
             </li>
           )
         })}

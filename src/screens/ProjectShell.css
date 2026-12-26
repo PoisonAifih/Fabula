@@ -204,7 +204,7 @@
     radial-gradient(ellipse at 100% 100%, rgba(120, 85, 40, 0.2), transparent 55%);
 }
 .workspace.page .section-label { color: var(--accent); border-color: var(--paper-muted); }
-.workspace.page .section-label em { color: var(--paper-muted); }
+.workspace.page .section-label .lucide { color: var(--paper-muted); }
 
 .checkbox-field {
   display: flex;
@@ -261,9 +261,8 @@
 .nb-clip {
   position: absolute;
   top: -8px;
-  left: calc(50% - 14px);
-  width: 28px;
-  height: 48px;
+  left: calc(50% - 22px);
+  transform: rotate(-45deg);
   color: color-mix(in srgb, var(--paper-muted) 70%, #5a4a35);
   z-index: 4;
   pointer-events: none;
@@ -466,19 +465,7 @@ a.nb-toc-row:focus-visible {
   letter-spacing: 0.02em;
 }
 .nb-toc-warn .nb-toc-count { color: var(--accent); }
-.nb-warn-stamp {
-  display: inline-grid;
-  place-items: center;
-  width: 1.1rem;
-  height: 1.1rem;
-  border: 1.5px solid var(--accent);
-  border-radius: 50%;
-  color: var(--accent);
-  font-family: var(--font-display);
-  font-size: 0.72rem;
-  font-weight: 700;
-  line-height: 1;
-}
+.nb-warn-stamp { color: var(--accent); }
 .nb-footnote {
   margin-top: auto;
   padding-top: 18px;
@@ -616,7 +603,7 @@ a.nb-toc-row:focus-visible {
   background-color: var(--paper);
 }
 :root[data-theme='obsidian'] .workspace.page .section-label,
-:root[data-theme='obsidian'] .workspace.page .section-label em {
+:root[data-theme='obsidian'] .workspace.page .section-label .lucide {
   color: #ffffff;
   border-color: var(--panel-edge);
 }

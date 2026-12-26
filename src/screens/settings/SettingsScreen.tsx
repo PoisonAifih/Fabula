@@ -45,6 +45,7 @@ import {
 import { THEMES } from '../../theme/theme'
 import { useTheme } from '../../theme/useTheme'
 import './settings.css'
+import { Check, X } from 'lucide-react'
 
 export default function SettingsScreen() {
   const location = useLocation()
@@ -618,9 +619,9 @@ function StorageSyncSettings() {
           </ol>
         )}
         <p className="save-guide-check">
-          Storage chosen ✓
+          Storage chosen <Check size={14} role="img" aria-label="yes" />
           {' · '}
-          Google connected {googleOk ? '✓' : '✗'}
+          Google connected {googleOk ? <Check size={14} role="img" aria-label="yes" /> : <X size={14} role="img" aria-label="no" />}
           {' · '}
           Last synced {lastSynced}
           {' · '}

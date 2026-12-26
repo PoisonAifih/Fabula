@@ -224,7 +224,7 @@
   overflow: hidden;
 }
 .ref-favicon img { width: 20px; height: 20px; }
-.ref-favicon .glyph { font-size: 0.95rem; opacity: 0.85; }
+.ref-favicon .glyph { opacity: 0.85; }
 .ref-card-title,
 .ref-card strong {
   display: -webkit-box;

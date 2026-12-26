@@ -1,5 +1,6 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { resolveBackTarget, type BackLocationState } from '../lib/navBack'
+import { ChevronLeft } from 'lucide-react'
 
 export default function BackLink({ className = 'back' }: { className?: string }) {
   const location = useLocation()
@@ -21,14 +22,14 @@ export default function BackLink({ className = 'back' }: { className?: string })
         className={className}
         onClick={() => navigate(-1)}
       >
-        ‹ Back
+        <ChevronLeft size={16} />Back
       </button>
     )
   }
 
   return (
     <Link to={target.path} className={className}>
-      ‹ Back to {target.label}
+      <ChevronLeft size={16} />Back to {target.label}
     </Link>
   )
 }

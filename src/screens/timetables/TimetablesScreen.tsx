@@ -14,6 +14,7 @@ import type {
 import { isPlaceholder } from '../../lib/checks'
 import { formatStoryRange } from '../../lib/time'
 import './timetables.css'
+import { ArrowDown, ArrowUp, CalendarDays, Plus, X } from 'lucide-react'
 
 function packNote(location: string, note: string) {
   const loc = location.trim()
@@ -57,8 +58,8 @@ export default function TimetablesScreen({ project }: { project: Project }) {
     <div className="ttables">
       <aside className="ttables-rail">
         <div className="ttables-rail-head">
-          <h2 className="section-label"><em>▦</em> Timetables</h2>
-          <button type="button" className="btn" onClick={() => setCreating(true)}>+ New timetable</button>
+          <h2 className="section-label"><CalendarDays size={20} /> Timetables</h2>
+          <button type="button" className="btn" onClick={() => setCreating(true)}><Plus size={16} /> New timetable</button>
         </div>
         {tables.length === 0 ? (
           <p className="hand empty-hint">No schedules yet.</p>
@@ -466,7 +467,7 @@ function CellPopover({
                   className="ttable-chip"
                   onClick={() => setCharacterIds((prev) => prev.filter((x) => x !== id))}
                 >
-                  {c.name} ×
+                  {c.name} <X size={14} />
                 </button>
               )
             })}
@@ -606,7 +607,7 @@ function DaysDialog({
                   setDraft((prev) => prev.map((x, j) => (j === i ? { ...x, name: v } : x)))
                 }}
               />
-              <button type="button" className="btn tl-icon" disabled={draft.length <= 1} onClick={() => removeAt(i)}>×</button>
+              <button type="button" className="btn tl-icon" disabled={draft.length <= 1} aria-label="Remove" title="Remove" onClick={() => removeAt(i)}><X size={16} /></button>
             </li>
           ))}
         </ul>
@@ -615,7 +616,7 @@ function DaysDialog({
           className="btn"
           onClick={() => setDraft((d) => [...d, { name: `Day ${d.length + 1}`, oldIndex: -1 }])}
         >
-          + Add day
+          <Plus size={16} /> Add day
         </button>
         <div className="card-actions">
           <button type="button" className="btn" onClick={onCancel}>Cancel</button>
@@ -702,9 +703,9 @@ function SlotsDialog({
                   setDraft((prev) => prev.map((x, j) => (j === i ? { ...x, end: v || undefined } : x)))
                 }}
               />
-              <button type="button" className="btn tl-icon" disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
-              <button type="button" className="btn tl-icon" disabled={i === draft.length - 1} onClick={() => move(i, 1)}>↓</button>
-              <button type="button" className="btn tl-icon" disabled={draft.length <= 1} onClick={() => removeAt(i)}>×</button>
+              <button type="button" className="btn tl-icon" disabled={i === 0} aria-label="Move up" title="Move up" onClick={() => move(i, -1)}><ArrowUp size={16} /></button>
+              <button type="button" className="btn tl-icon" disabled={i === draft.length - 1} aria-label="Move down" title="Move down" onClick={() => move(i, 1)}><ArrowDown size={16} /></button>
+              <button type="button" className="btn tl-icon" disabled={draft.length <= 1} aria-label="Remove" title="Remove" onClick={() => removeAt(i)}><X size={16} /></button>
             </li>
           ))}
         </ul>
@@ -713,7 +714,7 @@ function SlotsDialog({
           className="btn"
           onClick={() => setDraft((d) => [...d, { id: crypto.randomUUID(), label: `Period ${d.length + 1}` }])}
         >
-          + Add slot
+          <Plus size={16} /> Add slot
         </button>
         <div className="card-actions">
           <button type="button" className="btn" onClick={onCancel}>Cancel</button>

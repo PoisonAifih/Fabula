@@ -26,6 +26,7 @@ import {
   type ConnectChoice, type TreeGap, type TreeLink,
 } from './layout'
 import './trees.css'
+import { ArrowLeft, ArrowRight, ArrowUpRight, Network, Plus, UserRound } from 'lucide-react'
 
 export default function TreesScreen({ project }: { project: Project }) {
   return (
@@ -72,8 +73,8 @@ function TreesInner({ project }: { project: Project }) {
     <div className="trees">
       <aside className="trees-rail">
         <div className="trees-rail-head">
-          <h2 className="section-label"><em>⚘</em> Charts</h2>
-          <button type="button" className="btn" onClick={() => setCreating(true)}>+ New tree</button>
+          <h2 className="section-label"><Network size={20} /> Charts</h2>
+          <button type="button" className="btn" onClick={() => setCreating(true)}><Plus size={16} /> New tree</button>
         </div>
         {trees.length === 0 ? (
           <p className="hand empty-hint">No lineage charts yet.</p>
@@ -937,12 +938,12 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
                 <hr />
                 {menuSiblingIndex > 0 && (
                   <button type="button" role="menuitem" onClick={() => moveSibling(-1)}>
-                    Move older ←
+                    Move older <ArrowLeft size={14} />
                   </button>
                 )}
                 {menuSiblingIndex >= 0 && menuSiblingIndex < menuSiblingGroup.length - 1 && (
                   <button type="button" role="menuitem" onClick={() => moveSibling(1)}>
-                    Move younger →
+                    Move younger <ArrowRight size={14} />
                   </button>
                 )}
               </>
@@ -1289,10 +1290,10 @@ function PersonNode({ data, selected }: NodeProps<Node<PersonData>>) {
       <div className="person-inner">
         {data.ordinal && <span className="person-ordinal">{data.ordinal}</span>}
         {data.otherTrees && data.otherTrees.length > 0 && (
-          <span className="person-cross-tab" title={crossTitle}>↗</span>
+          <span className="person-cross-tab" title={crossTitle}><ArrowUpRight size={12} /></span>
         )}
         {ph && !c.portrait
-          ? <span className="person-mono placeholder-sil">?</span>
+          ? <span className="person-mono placeholder-sil"><UserRound size={20} /></span>
           : c.portrait
             ? <img src={c.portrait} alt="" className="person-thumb" />
             : <span className="person-mono">{monogram(c.name)}</span>}

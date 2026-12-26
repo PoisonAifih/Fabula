@@ -257,7 +257,7 @@ body.theme-dark .map-board-shell {
 .map-scrap.is-location { background: #d7e3d2; }
 .map-scrap.is-faction { background: #d9d2e4; }
 .map-scrap.is-item { background: #e4d7c4; }
-.map-scrap .glyph { font-size: 0.85rem; opacity: 0.7; }
+.map-scrap .glyph { opacity: 0.7; }
 .map-scrap strong {
   display: block;
   font-family: var(--font-display);

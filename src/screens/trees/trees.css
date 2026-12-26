@@ -238,7 +238,7 @@
 }
 .person-cross-tab {
   position: absolute; top: 2px; left: 4px;
-  font-size: 0.7rem; line-height: 1;
+  line-height: 0;
   color: var(--accent);
   opacity: 0.85;
   pointer-events: none;

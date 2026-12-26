@@ -14,7 +14,7 @@ try {
   const pid = page.url().match(/\/p\/([^/]+)/)[1]
   await page.goto(`${origin}/#/p/${pid}/manuscript`)
   await page.waitForTimeout(400)
-  await page.getByRole('button', { name: '+ New chapter' }).click()
+  await page.getByRole('button', { name: 'New chapter' }).click()
   await page.waitForSelector('.ProseMirror')
   await page.getByRole('button', { name: 'Page', exact: true }).click()
   await page.locator('.ProseMirror').fill('"Please come home," she said.\n"Why would I?"\nDear friend,\nThe letter arrived early this morning. I am writing to ask for help.\nYours sincerely, Anna\n'.repeat(120))

@@ -22,17 +22,18 @@ import { settingsLinkState } from '../lib/navBack'
 import { inPhoneApp } from '../lib/phoneApp'
 import { useTheme } from '../theme/useTheme'
 import './ProjectShell.css'
+import { BookOpen, CalendarDays, ChevronLeft, CircleAlert, Hourglass, Map as MapIcon, Network, Paperclip, PenLine, ScrollText, Settings, StickyNote, Users } from 'lucide-react'
 
 const TABS = [
-  { id: 'overview', label: 'Overview', glyph: '✦', phase: 0 },
-  { id: 'characters', label: 'Characters', glyph: '☉', phase: 1 },
-  { id: 'trees', label: 'Family Trees', glyph: '⚘', phase: 1 },
-  { id: 'timelines', label: 'Timelines', glyph: '⧗', phase: 2 },
-  { id: 'timetables', label: 'Timetables', glyph: '▦', phase: 2 },
-  { id: 'map', label: 'Universe Map', glyph: '✧', phase: 3 },
-  { id: 'references', label: 'Notes', glyph: '✉', phase: 4 },
-  { id: 'manuscript', label: 'Editor', glyph: '✎', phase: 4 },
-  { id: 'archivist', label: 'Archivist', glyph: '⚜', phase: 5 },
+  { id: 'overview', label: 'Overview', icon: BookOpen, phase: 0 },
+  { id: 'characters', label: 'Characters', icon: Users, phase: 1 },
+  { id: 'trees', label: 'Family Trees', icon: Network, phase: 1 },
+  { id: 'timelines', label: 'Timelines', icon: Hourglass, phase: 2 },
+  { id: 'timetables', label: 'Timetables', icon: CalendarDays, phase: 2 },
+  { id: 'map', label: 'Universe Map', icon: MapIcon, phase: 3 },
+  { id: 'references', label: 'Notes', icon: StickyNote, phase: 4 },
+  { id: 'manuscript', label: 'Editor', icon: PenLine, phase: 4 },
+  { id: 'archivist', label: 'Archivist', icon: ScrollText, phase: 5 },
 ] as const
 
 export default function ProjectShell() {
@@ -62,7 +63,7 @@ export default function ProjectShell() {
         <Link to="/" className="rail-brand" title="Back to the library">
           <img src="./mark.png" alt="" className="rail-mark" />
         </Link>
-        <Link to="/" className="back" title="Back to the library">‹ Library</Link>
+        <Link to="/" className="back" title="Back to the library"><ChevronLeft size={16} />Library</Link>
         <h1 className="rail-title" title={project.title}>{project.title}</h1>
         {project.subtitle && <p className="rail-sub">{project.subtitle}</p>}
 
@@ -74,7 +75,7 @@ export default function ProjectShell() {
               className={() => `bookmark ${current.id === t.id ? 'on' : ''}`}
               end={t.id !== 'characters' && t.id !== 'trees' && t.id !== 'timelines' && t.id !== 'timetables' && t.id !== 'map' && t.id !== 'references' && t.id !== 'manuscript'}
             >
-              <span className="bookmark-glyph" aria-hidden>{t.glyph}</span>
+              <t.icon className="bookmark-glyph" size={16} />
               <span className="bookmark-label">
                 {t.label}
                 {t.id === 'archivist' && openAlerts.length > 0 ? ` (${openAlerts.length})` : ''}
@@ -105,7 +106,7 @@ export default function ProjectShell() {
             className="rail-theme btn"
             title="Settings"
           >
-            ⚙ Settings
+            <Settings size={16} /> Settings
           </Link>
           <button className="rail-theme btn" onClick={cycle} title={switchHint} aria-label={switchHint}>
             {themeName} theme
@@ -188,16 +189,7 @@ function Overview({ project }: { project: Project }) {
   return (
     <div className="overview notebook">
       <div className="nb-spread" aria-label="Project notebook">
-        <svg className="nb-clip" viewBox="0 0 40 70" aria-hidden="true" focusable="false">
-          <path
-            d="M12 8c0-4 4-6 8-6s8 2 8 6v14c0 2-1 3-2 3H14c-1 0-2-1-2-3V8z"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-          />
-          <path d="M10 22h20" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M14 22v40M26 22v40" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        </svg>
+        <Paperclip className="nb-clip" size={44} />
         <div className="nb-tape" aria-hidden="true" />
 
         <section className="nb-page nb-left">
@@ -287,7 +279,7 @@ function Overview({ project }: { project: Project }) {
                     <>
                       <span className="nb-toc-label">
                         {row.label}
-                        {row.stamp ? <span className="nb-warn-stamp" aria-hidden>!</span> : null}
+                        {row.stamp ? <CircleAlert className="nb-warn-stamp" size={16} /> : null}
                       </span>
                       <span className="nb-toc-dots" aria-hidden />
                       <span className="nb-toc-count">

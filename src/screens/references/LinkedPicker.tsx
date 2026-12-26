@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { ID } from '../../db/schema'
+import { X } from 'lucide-react'
 
 export type LinkOption = { id: ID; label: string; kind: string }
 
@@ -29,7 +30,7 @@ export default function LinkedPicker({
               className="ref-chip"
               onClick={() => onChange(linkedIds.filter((x) => x !== id))}
             >
-              {options.find((o) => o.id === id)?.label ?? id} ×
+              {options.find((o) => o.id === id)?.label ?? id} <X size={14} />
             </button>
           ))}
         </div>

@@ -3,6 +3,7 @@ import { parseTags } from '../../db/noteView'
 import { parseSafeHttpUrl } from '../../db/references'
 import type { Chapter, ID } from '../../db/schema'
 import LinkedPicker, { type LinkOption } from './LinkedPicker'
+import { Plus } from 'lucide-react'
 
 export type NewNote = {
   title: string
@@ -100,7 +101,7 @@ export default function AddNoteForm({
           </>
         ) : (
           <button type="button" className="btn ref-link-btn" onClick={() => setWithLink(true)}>
-            + Add link
+            <Plus size={16} /> Add link
           </button>
         )}
         <label className="field">

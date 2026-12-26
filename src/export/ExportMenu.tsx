@@ -3,6 +3,7 @@ import type { Chapter, Project } from '../db/schema'
 import { docxMarginInches, loadPagePrefs } from '../screens/manuscript/pageLayout'
 import { downloadExport } from './runExport'
 import type { DocxOptions, ExportFormat, ExportScope, TxtOptions } from './types'
+import { ChevronDown } from 'lucide-react'
 
 export default function ExportMenu({
   project,
@@ -98,7 +99,7 @@ export default function ExportMenu({
         aria-haspopup="menu"
         onClick={() => setOpen((v) => !v)}
       >
-        Export ▾
+        Export <ChevronDown size={16} />
       </button>
       {open && (
         <div className="ed-save-menu" role="menu" style={{ minWidth: 220 }}>

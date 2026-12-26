@@ -8,6 +8,7 @@ import type { Chapter, ID } from '../../db/schema'
 import Favicon from './Favicon'
 import LinkedPicker, { type LinkOption } from './LinkedPicker'
 import { useDraft } from './useDraft'
+import { ExternalLink, Plus, StickyNote } from 'lucide-react'
 
 type Changes = {
   title?: string
@@ -46,7 +47,7 @@ export default function NoteEditor({
   return (
     <div className="ref-editor">
       <div className="ref-editor-head">
-        <h2 className="section-label"><em>✉</em> Note</h2>
+        <h2 className="section-label"><StickyNote size={20} /> Note</h2>
         <button
           type="button"
           className="btn danger-ghost"
@@ -120,7 +121,7 @@ export default function NoteEditor({
               <>
                 <Favicon key={item.url} url={item.url} />
                 <a className="ref-open" href={safe.toString()} target="_blank" rel="noopener noreferrer">
-                  Open link ↗
+                  Open link <ExternalLink size={14} />
                 </a>
               </>
             )}
@@ -139,7 +140,7 @@ export default function NoteEditor({
         </>
       ) : (
         <button type="button" className="btn ref-link-btn" onClick={() => setAddingLink(true)}>
-          + Add link
+          <Plus size={16} /> Add link
         </button>
       )}
       <label className="field">

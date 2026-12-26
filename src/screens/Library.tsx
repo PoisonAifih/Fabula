@@ -9,6 +9,7 @@ import {
 } from '../lib/backup'
 import { inPhoneApp, PHONE_LATER } from '../lib/phoneApp'
 import './Library.css'
+import { Feather, Flower2, X } from 'lucide-react'
 
 const COVERS: CoverColor[] = ['oxblood', 'forest', 'midnight', 'umber', 'plum']
 
@@ -138,7 +139,7 @@ export default function Library() {
           />
         ))}
         <button className="book ghost" onClick={() => setCreating(true)}>
-          <span className="ghost-quill" aria-hidden>✒</span>
+          <Feather className="ghost-quill" size={38} />
           <span>Begin a new story</span>
         </button>
       </section>
@@ -165,12 +166,12 @@ function BookCover({ project, onOpen, onDelete }: { project: Project; onOpen: ()
     <div className={`book cover-${project.cover}`}>
       <button className="book-face" onClick={onOpen}>
         <span className="corner tl" /><span className="corner tr" /><span className="corner bl" /><span className="corner br" />
-        <span className="book-crest" aria-hidden>❦</span>
+        <Flower2 className="book-crest" size={32} />
         <span className="book-title">{project.title}</span>
         {project.subtitle && <span className="book-sub">{project.subtitle}</span>}
         <span className="book-date">Last opened {new Date(project.updatedAt).toLocaleDateString()}</span>
       </button>
-      <button className="book-burn" onClick={onDelete} title="Remove story">×</button>
+      <button className="book-burn" onClick={onDelete} title="Remove story" aria-label="Remove story"><X size={16} /></button>
     </div>
   )
 }

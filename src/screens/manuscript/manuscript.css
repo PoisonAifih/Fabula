@@ -55,12 +55,8 @@
   position: relative;
 }
 .ms-item-grip {
-  font-size: 0.75rem;
-  line-height: 1;
   color: var(--paper-muted);
   opacity: 0;
-  width: 0.9rem;
-  text-align: center;
   pointer-events: none;
 }
 .ms-item:hover .ms-item-grip,
@@ -273,14 +269,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.78rem;
-  line-height: 1;
   flex: 0 0 auto;
 }
-.ms-toolbar .ms-tb-b { font-weight: 700; }
-.ms-toolbar .ms-tb-i { font-style: italic; }
-.ms-toolbar .ms-tb-u { text-decoration: underline; }
-.ms-toolbar .ms-tb-s { text-decoration: line-through; }
 .ms-save {
   margin-left: auto;
   font-size: 0.72rem;
@@ -661,9 +651,6 @@
   border-radius: 4px;
   background: transparent;
   color: var(--paper-ink);
-  font: inherit;
-  font-size: 1.05rem;
-  line-height: 1;
   cursor: pointer;
 }
 .ms-side-collapse:hover,

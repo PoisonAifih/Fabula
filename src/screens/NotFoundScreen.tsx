@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useEffect } from 'react'
+import { ChevronLeft } from 'lucide-react'
 
 const TITLE = '404 — Fabula'
 const HEADING = '404'
@@ -27,7 +28,7 @@ export default function NotFoundScreen() {
       </p>
       <p className="hand" style={{ marginTop: 8 }}>{BODY}</p>
       <p style={{ marginTop: 24 }}>
-        <Link to="/" className="back">‹ Back to Library</Link>
+        <Link to="/" className="back"><ChevronLeft size={16} />Back to Library</Link>
       </p>
     </main>
   )

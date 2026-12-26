@@ -15,6 +15,7 @@ import {
   sanitizeFilename,
 } from '../../gdocs/txt'
 import { inPhoneApp } from '../../lib/phoneApp'
+import { ChevronDown } from 'lucide-react'
 
 export type SaveMenuHandle = { open: () => void }
 
@@ -265,7 +266,7 @@ const SaveMenu = forwardRef<SaveMenuHandle, {
         aria-haspopup="menu"
         onClick={() => setOpen((v) => !v)}
       >
-        Save ▾
+        Save <ChevronDown size={16} />
       </button>
       {open && createPortal(
         <div ref={menuRef} className="ed-save-menu ed-save-float" role="menu">

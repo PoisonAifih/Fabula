@@ -2,6 +2,7 @@ import { useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { EditorIssue, EditorIssueType } from '../../db/schema'
 import './check.css'
+import { Check } from 'lucide-react'
 
 const TYPE_ORDER: EditorIssueType[] = [
   'grammar', 'spelling', 'punctuation', 'style', 'clarity', 'mechanical',
@@ -220,7 +221,7 @@ export default function CheckPanel({
       {visibleFixed.map((iss) => (
         <div key={iss.id} className="ms-check-issue fixed">
           <span className="ms-check-issue-type">{iss.type}</span>
-          <span className="ms-check-hint">Fixed in Docs ✓</span>
+          <span className="ms-check-hint">Fixed in Docs <Check size={14} /></span>
           {snippetDiff(iss.quote, iss.replacement)}
         </div>
       ))}

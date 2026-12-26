@@ -32,6 +32,7 @@ import { monogram } from '../../lib/portrait'
 import { formatStoryRange, type TimeMode } from '../../lib/time'
 import { useTheme } from '../../theme/useTheme'
 import './map.css'
+import { Circle, Flag, Gem, Map as MapIcon, MapPin, Plus, SquareSquare, StickyNote, type LucideIcon } from 'lucide-react'
 
 function paintBoardInk(color: string, theme: string) {
   if (theme !== 'obsidian') return color
@@ -75,11 +76,11 @@ const ENTITY_TABS: { id: 'character' | 'event' | 'reference' | WorldEntityKind; 
   { id: 'reference', label: 'Notes' },
 ]
 
-const KIND_GLYPH: Record<WorldEntityKind, string> = {
-  location: '⌖',
-  faction: '⚑',
-  item: '♦',
-  note: '✎',
+const KIND_ICON: Record<WorldEntityKind, LucideIcon> = {
+  location: MapPin,
+  faction: Flag,
+  item: Gem,
+  note: StickyNote,
 }
 
 type PinData = {
@@ -176,7 +177,7 @@ function EventPin({ data, selected }: NodeProps & { data: PinData }) {
         className="map-index"
         style={{ ['--stripe' as string]: data.timeline?.color ?? '#9e3b2a' }}
       >
-        <span className="kind">{block ? '▣ Block' : '● Marker'}</span>
+        <span className="kind">{block ? <><SquareSquare size={11} /> Block</> : <><Circle size={9} fill="currentColor" /> Marker</>}</span>
         <strong>{ev?.title ?? 'Missing event'}</strong>
         {range && <em>{range}</em>}
       </div>
@@ -214,10 +215,11 @@ function EntityPin({ data, selected }: NodeProps & { data: PinData }) {
     )
   }
   const firstLine = (ent?.body ?? '').split('\n').find((l) => l.trim()) ?? ''
+  const KindIcon = KIND_ICON[kind]
   return (
     <PinShell data={data} selected={selected}>
       <div className={`map-scrap is-${kind}`}>
-        <span className="glyph">{KIND_GLYPH[kind] ?? '·'}</span>
+        {KindIcon && <KindIcon className="glyph" size={14} />}
         <strong>{ent?.name ?? 'Missing'}</strong>
         {firstLine && <em>{firstLine}</em>}
       </div>
@@ -233,7 +235,7 @@ function ReferencePin({ data, selected }: NodeProps & { data: PinData }) {
   return (
     <PinShell data={data} selected={selected}>
       <div className="map-scrap is-item">
-        <span className="glyph">✉</span>
+        <StickyNote className="glyph" size={14} />
         <strong>{ref ? noteLabel(fromReference(ref)) : 'Missing note'}</strong>
         {(domain || firstLine) && <em>{domain || firstLine}</em>}
       </div>
@@ -362,8 +364,8 @@ function MapInner({ project }: { project: Project }) {
     <div className="map-screen">
       <aside className="map-rail">
         <div className="map-rail-head">
-          <h2 className="section-label"><em>✧</em> Map</h2>
-          <button type="button" className="btn" onClick={() => setCreating(true)}>+ New board</button>
+          <h2 className="section-label"><MapIcon size={20} /> Map</h2>
+          <button type="button" className="btn" onClick={() => setCreating(true)}><Plus size={16} /> New board</button>
         </div>
         {boards.length === 0 ? (
           <p className="hand empty-hint">No cork boards yet.</p>

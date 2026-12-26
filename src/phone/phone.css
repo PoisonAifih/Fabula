@@ -117,7 +117,7 @@
     scrollbar-width: none;
   }
   .ms-toolbar .btn { flex: none; min-height: 44px; padding: 0 0.7rem; font-size: 0.8rem; }
-  .ms-toolbar .ms-tb-icon { width: 44px; height: 44px; padding: 0; font-size: 1rem; }
+  .ms-toolbar .ms-tb-icon { width: 44px; height: 44px; padding: 0; }
   .ms-save { flex: none; margin-left: 8px; white-space: nowrap; }
 
   /* The panel buttons sit under the text instead of in a side gutter. */
