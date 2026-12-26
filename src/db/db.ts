@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import { fromStoryNote, isBlankNote } from './noteView'
 import type {
   ArchivistAlert, Board, Chapter, ChapterComment, Character, CoverColor, Entity, FamilyTree,
   ID, Project, Reference, Relation, StoryEvent, StoryNote, Timeline, Timetable,
@@ -177,13 +178,17 @@ export async function projectCounts(projectId: ID) {
   const places = liveEntities.filter((e) => e.kind === 'location').length
   const factions = liveEntities.filter((e) => e.kind === 'faction').length
   const items = liveEntities.filter((e) => e.kind === 'item').length
-  const [timelines, events, trees, timetables, boards, references, chapters, alerts] = await Promise.all([
+  const panelNotes = db.notes
+    .where('projectId').equals(projectId)
+    .filter((n) => !n.deletedAt && !isBlankNote(fromStoryNote(n)))
+    .count()
+  const [timelines, events, trees, timetables, boards, references, quickNotes, chapters, alerts] = await Promise.all([
     count(db.timelines), count(db.events), count(db.trees), count(db.timetables),
-    count(db.boards), count(db.references), count(db.chapters),
+    count(db.boards), count(db.references), panelNotes, count(db.chapters),
     db.alerts.where('projectId').equals(projectId).filter((a) => a.status === 'open' && !a.deletedAt).count(),
   ])
   return {
     timelines, events, characters, placeholders, trees, timetables,
-    boards, places, factions, items, references, chapters, alerts,
+    boards, places, factions, items, notes: references + quickNotes, chapters, alerts,
   }
 }

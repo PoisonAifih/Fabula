@@ -184,12 +184,16 @@ export interface Board extends Scoped {
   edges: BoardEdge[]
 }
 
+/** A note added on the Notes page. */
 export interface Reference extends Scoped {
+  /** Empty when the note has no link. */
   url: string
   title: string
   note: string
   tags: string[]
   linkedIds: ID[]
+  /** Undefined = whole story. */
+  chapterId?: ID
 }
 
 export type EditorIssueType =
@@ -243,6 +247,10 @@ export interface StoryNote extends Base {
   projectId: ID
   chapterId?: ID
   text: string
+  title?: string
+  url?: string
+  tags?: string[]
+  linkedIds?: ID[]
 }
 
 export interface ArchivistAlert extends Scoped {

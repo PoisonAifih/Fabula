@@ -37,7 +37,7 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
     blocks: [
       {
         kind: 'p',
-        text: 'Fabula is a writing and story-organization workspace that runs directly in your browser. Your shelf of stories lives on the Library screen. Leather, Parchment, and Obsidian themes are on the Library header, the story sidebar, and Settings.',
+        text: 'Fabula is a writing and story-organization workspace that runs directly in your browser. Your shelf of stories lives on the Library screen. Leather, Parchment, and Obsidian themes are on the Library header, the story sidebar, and Settings. The theme button names the theme in use; click it to move to the next one.',
         link: { label: 'Open Library', to: '/' },
       },
       {
@@ -66,7 +66,7 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
           { lead: 'Timelines', text: 'Plot timelines and dated events anchored to your story calendar.' },
           { lead: 'Timetables', text: 'Day-by-day or repeating schedules for characters and scenes.' },
           { lead: 'Universe Map', text: 'Places, factions, items, and visual map boards.' },
-          { lead: 'References', text: 'Clippings, links, and research notes for your story.' },
+          { lead: 'Notes', text: 'Every note in one place, for the whole story or a chapter. Give each a header and body, add a link if you like, and tag it or connect it to characters, events, and places.' },
           { lead: 'Editor', text: 'Chapter list, drafting editor, HTML & AO3 preview, checks, comments, and notes.' },
           { lead: 'Archivist', text: 'Consistency alerts checked against your cast and timelines.' },
         ],
@@ -179,7 +179,7 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
         items: [
           { lead: 'Check panel', text: 'Runs an offline spelling and rule-based grammar check in a background worker.' },
           { lead: 'Comments', text: 'Select text and add inline comments (Ctrl+Alt+M) to leave revision notes for yourself.' },
-          { lead: 'Notes', text: 'Keep chapter and story notes open beside your draft (Ctrl+Alt+N).' },
+          { lead: 'Notes', text: 'Keep chapter and story notes open beside your draft (Ctrl+Alt+N). The same notes, and the others for that chapter, are on the Notes page.' },
           { lead: 'Save menu', text: 'Use Save ▾ to save the current chapter or all chapters to a Google Drive folder, or press Ctrl+Shift+S to save locally and sync/export everywhere.' },
         ],
       },

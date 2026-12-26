@@ -33,22 +33,28 @@ export function faviconUrl(url: URL) {
 
 export async function createReference(
   projectId: ID,
-  input: { url: string; title?: string; note?: string; tags?: string[]; linkedIds?: ID[] },
+  input: {
+    url?: string; title?: string; note?: string; tags?: string[]; linkedIds?: ID[]; chapterId?: ID
+  },
 ) {
-  const parsed = parseSafeHttpUrl(input.url)
-  if (!parsed) throw new Error('Only http(s) URLs are allowed')
+  const link = input.url?.trim() ?? ''
+  const parsed = parseSafeHttpUrl(link)
+  if (link && !parsed) throw new Error('Only http(s) URLs are allowed')
+  const title = input.title?.trim() || (parsed ? defaultTitleFromUrl(parsed) : '')
+  if (!title && !input.note?.trim()) throw new Error('Add a header, body or link')
   const t = now()
   const row: Reference = {
     id: newId(),
     projectId,
-    url: parsed.toString(),
-    title: (input.title?.trim() || defaultTitleFromUrl(parsed)),
+    url: parsed?.toString() ?? '',
+    title,
     note: input.note ?? '',
     tags: input.tags ?? [],
     linkedIds: input.linkedIds ?? [],
     createdAt: t,
     updatedAt: t,
   }
+  if (input.chapterId) row.chapterId = input.chapterId
   await db.references.add(row)
   return row
 }
@@ -59,9 +65,10 @@ export function updateReference(
 ) {
   const patch: Partial<Reference> = { ...changes, updatedAt: now() }
   if (changes.url != null) {
-    const parsed = parseSafeHttpUrl(changes.url)
-    if (!parsed) throw new Error('Only http(s) URLs are allowed')
-    patch.url = parsed.toString()
+    const link = changes.url.trim()
+    const parsed = parseSafeHttpUrl(link)
+    if (link && !parsed) throw new Error('Only http(s) URLs are allowed')
+    patch.url = parsed?.toString() ?? ''
   }
   return db.references.update(id, patch)
 }
@@ -78,12 +85,5 @@ export function listReferences(projectId: ID) {
   return db.references
     .where('projectId').equals(projectId)
     .filter((r) => !r.deletedAt)
-    .sortBy('title')
-}
-
-export function listReferencesForLinked(projectId: ID, linkedId: ID) {
-  return db.references
-    .where('projectId').equals(projectId)
-    .filter((r) => !r.deletedAt && r.linkedIds.includes(linkedId))
     .sortBy('title')
 }

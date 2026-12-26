@@ -35,7 +35,7 @@ function DriveResult() {
 
 export default function App() {
   useOwnerBootstrap()
-  const { cycle, nextLabel } = useTheme()
+  const { cycle, label: themeName, switchHint } = useTheme()
   const location = useLocation()
   const path = location.pathname
   const onLibrary = path === '/'
@@ -63,8 +63,8 @@ export default function App() {
           >
             ⚙
           </Link>
-          <button className="theme-toggle btn" onClick={cycle} title="Switch theme">
-            {nextLabel}
+          <button className="theme-toggle btn" onClick={cycle} title={switchHint} aria-label={switchHint}>
+            {themeName}
           </button>
         </div>
       )}

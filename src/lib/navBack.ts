@@ -18,7 +18,7 @@ export function backLabelForPath(path: string | null | undefined): string {
     timelines: 'Timelines',
     timetables: 'Timetables',
     map: 'Map',
-    references: 'References',
+    references: 'Notes',
     manuscript: 'Editor',
     editor: 'Editor',
     archivist: 'Archivist',

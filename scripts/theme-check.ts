@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { nextTheme, parseTheme, THEMES, type Theme } from '../src/theme/theme.ts'
+import { nextTheme, parseTheme, THEMES, themeSwitchHint, type Theme } from '../src/theme/theme.ts'
 import { contrastRatio, RELATION_STYLE, RELATION_TYPES } from '../src/screens/trees/relationStyle.ts'
 
 const rootDir = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -67,5 +67,12 @@ for (const t of RELATION_TYPES) {
 const cycle: Theme[] = ['dark']
 for (let i = 0; i < 3; i++) cycle.push(nextTheme(cycle[cycle.length - 1]))
 assert.deepEqual(cycle, ['dark', 'light', 'obsidian', 'dark'])
+
+assert.equal(themeSwitchHint('obsidian'), 'Theme: Obsidian. Switch to Leather')
+assert.equal(themeSwitchHint('dark'), 'Theme: Leather. Switch to Parchment')
+for (const file of ['src/App.tsx', 'src/screens/ProjectShell.tsx']) {
+  const source = readFileSync(join(rootDir, file), 'utf8')
+  assert.match(source, /\{themeName\}/, `${file} shows the current theme`)
+}
 
 console.log('theme-check: ok')

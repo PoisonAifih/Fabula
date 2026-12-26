@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import {
-  DEFAULT_THEME, nextTheme, parseTheme, THEME_KEY, themeLabel, type Theme,
+  DEFAULT_THEME, nextTheme, parseTheme, THEME_KEY, themeLabel, themeSwitchHint, type Theme,
 } from './theme'
 
 export { THEMES, nextTheme, parseTheme, themeLabel, type Theme } from './theme'
@@ -35,6 +35,7 @@ export function useTheme() {
     theme,
     setTheme,
     cycle: () => setTheme(nextTheme(theme)),
-    nextLabel: themeLabel(nextTheme(theme)),
+    label: themeLabel(theme),
+    switchHint: themeSwitchHint(theme),
   }
 }

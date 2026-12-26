@@ -174,22 +174,26 @@ button.back:focus-visible {
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   border-color: var(--accent);
 }
-.btn:disabled {
+/* Outline-button states skip main buttons (.primary), which carry their own fill and ink. */
+.btn:disabled:where(:not(.primary)) {
   color: var(--muted);
   border-color: var(--gold-dim);
   background: transparent;
   cursor: not-allowed;
   opacity: 1;
 }
-.btn:disabled:hover {
+.btn:disabled:where(:not(.primary)):hover {
   background: transparent;
   border-color: var(--gold-dim);
 }
+.btn:disabled { cursor: not-allowed; }
+/* Washed-out fill: clearly off next to an enabled button, text still easy to read. */
 .btn.primary:disabled {
   color: var(--accent-ink);
-  border-color: color-mix(in srgb, var(--accent) 70%, #2a1810);
-  background: color-mix(in srgb, var(--accent) 55%, #2a1810);
+  border-color: color-mix(in srgb, var(--accent) 35%, #6e6355);
+  background: color-mix(in srgb, var(--accent) 35%, #6e6355);
   filter: none;
+  opacity: 1;
 }
 
 /* Desk pages (Settings, etc.): gold on leather; brown on parchment desk */
@@ -197,10 +201,10 @@ button.back:focus-visible {
   --btn-ink: var(--paper-btn-ink);
   --btn-edge: var(--paper-btn-edge);
 }
-:root[data-theme='light'] .page:not(.workspace) .btn:hover {
+:root[data-theme='light'] .page:not(.workspace) .btn:where(:not(.primary)):hover {
   background: color-mix(in srgb, var(--paper-btn-ink) 10%, transparent);
 }
-:root[data-theme='light'] .page:not(.workspace) .btn:disabled {
+:root[data-theme='light'] .page:not(.workspace) .btn:disabled:where(:not(.primary)) {
   color: var(--paper-btn-disabled);
   border-color: var(--paper-btn-disabled);
 }
@@ -217,14 +221,14 @@ button.back:focus-visible {
 .node-menu .btn {
   font-weight: 700;
 }
-.workspace.page .btn:hover,
-.parchment-card .btn:hover,
-.node-menu .btn:hover {
+.workspace.page .btn:where(:not(.primary)):hover,
+.parchment-card .btn:where(:not(.primary)):hover,
+.node-menu .btn:where(:not(.primary)):hover {
   background: color-mix(in srgb, var(--paper-btn-ink) 10%, transparent);
 }
-.workspace.page .btn:disabled,
-.parchment-card .btn:disabled,
-.node-menu .btn:disabled {
+.workspace.page .btn:disabled:where(:not(.primary)),
+.parchment-card .btn:disabled:where(:not(.primary)),
+.node-menu .btn:disabled:where(:not(.primary)) {
   color: var(--paper-btn-disabled);
   border-color: var(--paper-btn-disabled);
 }
@@ -338,7 +342,7 @@ select option {
 }
 
 /* Popover menus (Save ▾, etc.) */
-.ed-save-menu .btn:hover {
+.ed-save-menu .btn:where(:not(.primary)):hover {
   background: color-mix(in srgb, var(--gold) 14%, transparent);
 }
 .ms-link-tabs select {

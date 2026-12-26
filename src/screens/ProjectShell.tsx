@@ -30,13 +30,13 @@ const TABS = [
   { id: 'timelines', label: 'Timelines', glyph: '⧗', phase: 2 },
   { id: 'timetables', label: 'Timetables', glyph: '▦', phase: 2 },
   { id: 'map', label: 'Universe Map', glyph: '✧', phase: 3 },
-  { id: 'references', label: 'References', glyph: '✉', phase: 4 },
+  { id: 'references', label: 'Notes', glyph: '✉', phase: 4 },
   { id: 'manuscript', label: 'Editor', glyph: '✎', phase: 4 },
   { id: 'archivist', label: 'Archivist', glyph: '⚜', phase: 5 },
 ] as const
 
 export default function ProjectShell() {
-  const { cycle, nextLabel } = useTheme()
+  const { cycle, label: themeName, switchHint } = useTheme()
   const location = useLocation()
   const { projectId = '', tab = 'overview', entityId } = useParams()
   const project = useLiveQuery(() => db.projects.get(projectId), [projectId], null)
@@ -107,8 +107,8 @@ export default function ProjectShell() {
           >
             ⚙ Settings
           </Link>
-          <button className="rail-theme btn" onClick={cycle} title="Switch theme">
-            {nextLabel} theme
+          <button className="rail-theme btn" onClick={cycle} title={switchHint} aria-label={switchHint}>
+            {themeName} theme
           </button>
         </div>
       </aside>
@@ -168,7 +168,7 @@ function Overview({ project }: { project: Project }) {
         { label: 'Timelines', value: counts?.timelines, to: `${base}/timelines` },
         { label: 'Events', value: counts?.events, to: `${base}/timelines` },
         { label: 'Timetables', value: counts?.timetables, to: `${base}/timetables` },
-        { label: 'References', value: counts?.references, to: `${base}/references` },
+        { label: 'Notes', value: counts?.notes, to: `${base}/references` },
         {
           label: 'Open warnings',
           value: counts?.alerts,

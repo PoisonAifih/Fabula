@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { Link } from 'react-router-dom'
 import { chapterNoteId, getNote, projectNoteId, saveNote } from '../../db/notes'
+import { fromReference, noteLabel } from '../../db/noteView'
+import { listReferences } from '../../db/references'
 import type { ID } from '../../db/schema'
 import { useFlushOnHide } from '../../lib/phoneApp'
 
@@ -23,6 +26,12 @@ export default function NotesPanel({
   const [scope, setScope] = useState<Scope>('chapter')
   const noteId = scope === 'chapter' ? chapterNoteId(chapterId) : projectNoteId(projectId)
   const loaded = useLiveQuery(async () => ({ id: noteId, row: await getNote(noteId) }), [noteId])
+  const others = useLiveQuery(async () => {
+    const wanted = scope === 'chapter' ? chapterId : undefined
+    return (await listReferences(projectId))
+      .filter((r) => r.chapterId === wanted)
+      .map(fromReference)
+  }, [projectId, chapterId, scope], [])
   const [text, setText] = useState('')
   const [saved, setSaved] = useState(false)
   const pending = useRef(new Map<ID, Pending>())
@@ -120,6 +129,16 @@ export default function NotesPanel({
         onChange={(e) => schedule(e.target.value)}
         onBlur={() => { void flush(noteId) }}
       />
+      {others.length > 0 && (
+        <ul className="ms-notes-list" aria-label="Other notes">
+          {others.map((n) => (
+            <li key={n.id}>
+              <Link to={`/p/${projectId}/references/${n.id}`}>{noteLabel(n)}</Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Link className="ms-notes-all" to={`/p/${projectId}/references`}>Open all notes</Link>
     </aside>
   )
 }

@@ -8,7 +8,8 @@ import {
 import { db } from '../../db/db'
 import { eventAncestorPath, listEvents, listEventsForCharacter } from '../../db/timelines'
 import { listTimetableEntriesForCharacter } from '../../db/timetables'
-import { listReferencesForLinked } from '../../db/references'
+import { listNotesForLinked } from '../../db/notes'
+import { noteLabel } from '../../db/noteView'
 import type { Character, ID, Project, Relation, RelationType } from '../../db/schema'
 import AlertBadge from '../../components/AlertBadge'
 import { checkSiblingOrder, isPlaceholder } from '../../lib/checks'
@@ -514,7 +515,7 @@ function Dossier({ character: c, project, characters, onDeleted }: {
       </section>
 
       <section>
-        <h2 className="section-label"><em>08</em> References</h2>
+        <h2 className="section-label"><em>08</em> Linked notes</h2>
         <LinkedRefs entityId={c.id} projectId={project.id} />
       </section>
     </div>
@@ -523,18 +524,18 @@ function Dossier({ character: c, project, characters, onDeleted }: {
 
 function LinkedRefs({ entityId, projectId }: { entityId: ID; projectId: ID }) {
   const refs = useLiveQuery(
-    () => listReferencesForLinked(projectId, entityId),
+    () => listNotesForLinked(projectId, entityId),
     [projectId, entityId],
     [],
   )
   if (refs.length === 0) {
-    return <p className="hand empty-hint">No linked clippings.</p>
+    return <p className="hand empty-hint">No linked notes.</p>
   }
   return (
     <div className="refs-back-chips">
       {refs.map((r) => (
         <Link key={r.id} to={`/p/${projectId}/references/${r.id}`} className="ref-chip">
-          {r.title}
+          {noteLabel(r)}
         </Link>
       ))}
     </div>

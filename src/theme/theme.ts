@@ -22,3 +22,8 @@ export function nextTheme(theme: Theme): Theme {
 export function themeLabel(theme: Theme): string {
   return THEMES.find((t) => t.id === theme)?.label ?? THEMES[0].label
 }
+
+/** Name of the theme button: what is on now, and what a click gives. */
+export function themeSwitchHint(theme: Theme): string {
+  return `Theme: ${themeLabel(theme)}. Switch to ${themeLabel(nextTheme(theme))}`
+}
