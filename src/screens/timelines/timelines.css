@@ -869,3 +869,11 @@
 :root[data-theme='obsidian'] .binder-page {
   color: #ffffff;
 }
+.tl-added {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 8px 10px;
+  border-left: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--paper-ink);
+}
+.tl-saved { margin: 0; text-align: right; color: var(--paper-muted); }

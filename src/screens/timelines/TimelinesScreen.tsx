@@ -134,6 +134,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
   const [showNested, setShowNested] = useState(loadShowNested)
   const [view, setView] = useState<'strip' | 'binder'>('strip')
   const [hidden, setHidden] = useState<Set<ID>>(new Set())
+  const [addedId, setAddedId] = useState<ID | null>(null)
   const [draft, setDraft] = useState<{
     timelineId: ID
     storyTime: number
@@ -249,9 +250,12 @@ export default function TimelinesScreen({ project }: { project: Project }) {
     ? null
     : (routedEvent ?? events.find((e) => e.id === eventId) ?? null)
 
+  // Opening an event ends the draft. Only when one arrives: a new draft may start
+  // while the previous event is still on its way out of the address.
+  const selectedId = selected?.id
   useEffect(() => {
-    if (draft && selected) setDraft(null)
-  }, [draft, selected])
+    if (selectedId) setDraft(null)
+  }, [selectedId])
 
   if (routedReady && eventId && routed.ev === null && !draft) {
     return <Navigate to={timelinesPath()} replace />
@@ -269,6 +273,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
 
   const openEvent = (id: ID) => {
     setDraft(null)
+    setAddedId(null)
     navigate(timelinesPath(id))
   }
 
@@ -546,7 +551,9 @@ export default function TimelinesScreen({ project }: { project: Project }) {
 
         {(selected || draft) && (
           <EventEditor
-            key={eventId ?? `draft-${draft?.timelineId}-${draft?.storyTime}-${draft?.shape}-${draft?.parentId ?? ''}`}
+            // Keyed by the loaded event, not the address: the form reads its values once,
+            // so it must not mount for a new id before that event has arrived.
+            key={selected?.id ?? `draft-${draft?.timelineId}-${draft?.storyTime}-${draft?.shape}-${draft?.parentId ?? ''}`}
             project={project}
             event={selected ?? null}
             draft={selected ? null : draft}
@@ -556,7 +563,9 @@ export default function TimelinesScreen({ project }: { project: Project }) {
             display={display}
             focusId={focusValid ? focusId : undefined}
             onClose={closeEditor}
-            onCreated={(id) => { navigate(timelinesPath(id)) }}
+            justAdded={!!selected && selected.id === addedId}
+            onCreated={(id) => { setAddedId(id); navigate(timelinesPath(id)) }}
+            onAddAnother={(shape, timelineId) => { void startDraft(shape, timelineId) }}
             onDeleted={closeEditor}
             onEnterBlock={enterBlock}
           />
@@ -1450,7 +1459,7 @@ function EventReferences({ projectId, eventId }: { projectId: ID; eventId: ID })
 
 function EventEditor({
   project, event, draft, timelines, events, characters, display, focusId,
-  onClose, onCreated, onDeleted, onEnterBlock,
+  justAdded, onClose, onCreated, onAddAnother, onDeleted, onEnterBlock,
 }: {
   project: Project
   event: StoryEvent | null
@@ -1461,7 +1470,10 @@ function EventEditor({
   display: TimeMode
   focusId?: ID
   onClose: () => void
+  /** This event was added a moment ago from the same panel. */
+  justAdded: boolean
   onCreated: (id: ID) => void
+  onAddAnother: (shape: 'marker' | 'block', timelineId: ID) => void
   onDeleted: () => void
   onEnterBlock: (id: ID) => void
 }) {
@@ -1489,6 +1501,7 @@ function EventEditor({
   const [characterIds, setCharacterIds] = useState<ID[]>(event?.characterIds ?? [])
   const [charQuery, setCharQuery] = useState('')
   const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
 
   const startParts = { month: startMonth, day: startDay }
   const endParts = { month: endMonth, day: endDay }
@@ -1553,8 +1566,9 @@ function EventEditor({
   }
 
   const persist = async (patch?: Partial<StoryEvent>) => {
-    if (!timelineId || rangeError) return
+    if (!timelineId || rangeError) return false
     setSaving(true)
+    let adding = false
     try {
       const startPrec = {
         startMonth: startMonth,
@@ -1596,10 +1610,13 @@ function EventEditor({
           notes,
           characterIds,
         })
+        // Stay busy until the panel switches to the new event, so it can't be added twice.
+        adding = true
         onCreated(created.id)
       }
+      return true
     } finally {
-      setSaving(false)
+      if (!adding) setSaving(false)
     }
   }
 
@@ -1613,7 +1630,7 @@ function EventEditor({
     .slice()
     .sort((a, b) => Number(isPlaceholder(a)) - Number(isPlaceholder(b)) || a.name.localeCompare(b.name))
 
-  // A new event is only stored on "Create event", so ask before dropping what was typed.
+  // A new event is only stored on "Add", so ask before dropping what was typed.
   const leave = () => {
     const typed = (title.trim() && title !== 'Untitled') || notes.trim() || characterIds.length > 0
     if (event || !typed || confirm('Discard this new event?')) onClose()
@@ -1621,14 +1638,25 @@ function EventEditor({
 
   return (
     <div className="tl-editor-veil" onClick={leave}>
-      <aside className="tl-editor parchment-card" onClick={(e) => e.stopPropagation()}>
+      <aside
+        className="tl-editor parchment-card"
+        onClick={(e) => e.stopPropagation()}
+        onChange={() => setSaved(false)}
+      >
         <div className="tl-editor-head">
           <h2>
-            {event ? 'Event' : 'New event'}
+            {event ? `Edit ${shape}` : `New ${shape}`}
             {event && <AlertBadge projectId={project.id} sourceId={event.id} />}
           </h2>
           <Button onClick={leave}>Close</Button>
         </div>
+
+        {event && justAdded && (
+          <div className="tl-added" role="status">
+            <span>Added. You are now editing it.</span>
+            <Button onClick={() => onAddAnother(shape, timelineId)}>Add another</Button>
+          </div>
+        )}
 
         <Field label="Title">
           <Input
@@ -1912,6 +1940,8 @@ function EventEditor({
           </ul>
         )}
 
+        {saved && <p className="tl-saved hand" role="status">Changes saved.</p>}
+
         <div className="card-actions">
           {event ? (
             <Button
@@ -1938,12 +1968,12 @@ function EventEditor({
           )}
           {!event && (
             <Button variant="primary" disabled={saving || !timelineId || !!rangeError} onClick={() => persist()}>
-              Create event
+              Add {shape}
             </Button>
           )}
           {event && (
-            <Button variant="primary" disabled={saving || !!rangeError} onClick={() => persist()}>
-              Save
+            <Button variant="primary" disabled={saving || !!rangeError} onClick={async () => { if (await persist()) setSaved(true) }}>
+              Save changes
             </Button>
           )}
         </div>
