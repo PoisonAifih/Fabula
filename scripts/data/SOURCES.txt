@@ -1,0 +1,61 @@
+Text used to score (and, where said, to train) the writing checker.
+Licence pages opened 2026-12-27. Every text was written by people, and every one
+predates generative writing tools. Nothing below is committed to this repository
+except the list of book numbers; the scripts download the text when run.
+
+SCORING ONLY (non-commercial or share-alike: never train on these, never ship them)
+
+JFLEG, JHU fluency-extended GUG corpus
+  Link:    https://github.com/keisks/jfleg
+  Licence: CC BY-NC-SA 4.0
+  Made:    essays by English learners in an ETS test, corrected by four people
+           each (crowd workers, published 2017).
+  Use:     "dev" is the tune half, "test" is the held-out half.
+
+Wikipedia: Lists of common misspellings, machine-readable page
+  Link:    https://en.wikipedia.org/w/index.php?oldid=1027475202
+  Licence: CC BY-SA 3.0 (Wikipedia text licence at that revision)
+  Made:    misspellings noted by Wikipedia editors; revision of June 2021.
+  Use:     split in half by the intended word.
+
+Cory Doctorow, "Down and Out in the Magic Kingdom" (2003)
+  Link:    http://craphound.com/down/
+  Licence: CC BY-NC-SA 1.0 or later, stated inside the file
+  Use:     tune: false alarms (from 15% in) and planted mistakes (from 55% in).
+
+Cory Doctorow, "Little Brother" (2008)
+  Link:    http://craphound.com/littlebrother/
+  Licence: CC BY-NC-SA 3.0, stated inside the file
+  Use:     held-out: false alarms and planted mistakes, as above.
+
+PUBLIC DOMAIN BOOKS (Project Gutenberg, read from the mirror gutenberg.pglaf.org)
+  Licence: public domain in the United States; Project Gutenberg licence
+           https://www.gutenberg.org/policy/license.html
+  Made:    novels printed by their authors' publishers before 1929.
+  Scoring, tune:      false alarms 64317, 1342, 2641; planted mistakes 1661
+  Scoring, held-out:  false alarms 1155, 541, 45;     planted mistakes 1260
+  Training:           the books listed in train-books.txt, none by an author
+                      used for scoring
+
+Planted mistakes are made by plant.ts from those books by fixed rules and a
+seed. Words are swapped, cut or doubled; no new wording is written.
+
+LOOKED AT AND NOT USED
+  FCE, W&I+LOCNESS  free download, but downloading accepts a licence agreement
+                    with the University of Cambridge
+                    https://www.cl.cam.ac.uk/research/nl/bea2019st/
+  NUCLE, Lang-8     need a form (same page)
+  Birkbeck corpus   licence could not be confirmed
+                    https://www.dcs.bbk.ac.uk/~roger/corpora.html
+  Holbrook passages taken from a book in copyright, no licence stated (same page)
+  GitHub Typo Corpus  each line keeps its own project's licence, not recorded
+                    https://github.com/mhagiwara/github-typo-corpus
+  GMEG              no licence file; part of it needs a form
+  WikEd             automatic extraction with many edits that are not corrections
+
+HOW THE CHECKER'S OWN DEPENDENCIES WERE MADE
+  dictionary-en, dictionary-en-gb  word lists from the SCOWL and en-GB
+                    hunspell projects, compiled by people
+  compromise        word lists and patterns written by its authors (MIT)
+  retext plugins    hand-written rules and word lists (MIT)
+  nspell            code only (MIT)
