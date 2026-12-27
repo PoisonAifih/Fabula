@@ -9,8 +9,6 @@
   <a href="https://poisonaifih.github.io/Fabula/"><strong>Open Fabula in your browser</strong></a>
 </p>
 
-![The editor, with a spelling mistake marked in red and a suggested fix](docs/Screenshots/Editor.png)
-
 There is nothing to install and no account to make. Your stories are saved in your own browser. If you want them on more than one device, you can sync them through your own Google Drive.
 
 ## Writing
@@ -19,15 +17,17 @@ There is nothing to install and no account to make. Your stories are saved in yo
 - Spelling, grammar and punctuation mistakes are marked in red as you type. The built-in checker runs on your device.
 - Import from Word, plain text or Google Docs, and export when you are done.
 
-### Made with AO3 in mind
+| Rich text | HTML |
+|---|---|
+| ![The editor, with a spelling mistake marked in red and a suggested fix](docs/Screenshots/Editor.png) | ![The same chapter as raw HTML, ready to copy](docs/Screenshots/Editor%20HTML.png) |
 
-Write a work skin, preview the chapter with AO3's rules applied, then copy the HTML across. Fabula lists anything AO3 would remove.
+### Styling your chapters
+
+Fabula has features to help with styling, like in AO3. Write a work skin in CSS, add click-to-open sections, and preview the chapter as it would look once posted.
 
 | Work skin | As published |
 |---|---|
 | ![Editing the CSS of a work skin](docs/Screenshots/Workskin%20CSS.png) | ![The same chapter previewed as it would look once posted](docs/Screenshots/Editor%20Published.png) |
-
-![The HTML view of a chapter, ready to copy](docs/Screenshots/Editor%20HTML.png)
 
 ## Keeping track of the story
 
