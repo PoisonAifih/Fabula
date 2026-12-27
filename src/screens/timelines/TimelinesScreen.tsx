@@ -32,6 +32,8 @@ const ROW_TOUCH_MS = 300
 import { buildRuler, stickyContextLabel } from './ruler'
 import './timelines.css'
 import { ArrowLeft, ArrowRight, ChevronRight, Hourglass, Plus, X } from 'lucide-react'
+import Button from '../../ui/Button'
+import { Field, Input, Select, Textarea } from '../../ui/Field'
 
 const DISPLAY_KEY = 'fabula.timeDisplay'
 const NESTED_KEY = 'fabula.showNested'
@@ -232,12 +234,14 @@ export default function TimelinesScreen({ project }: { project: Project }) {
       if (e.key !== 'Escape') return
       const t = e.target as HTMLElement | null
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return
+      // Leaving the block would drop an unsaved new event.
+      if (draft && t?.closest('.tl-editor')) return
       e.preventDefault()
       exitFocus()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [focusValid, exitFocus])
+  }, [focusValid, exitFocus, draft])
 
   const routedReady = routed !== undefined && routed.id === (eventId ?? null)
   const routedEvent = routedReady ? routed.ev : undefined
@@ -350,19 +354,17 @@ export default function TimelinesScreen({ project }: { project: Project }) {
         <div className="tl-top-row">
           <h2 className="section-label"><Hourglass size={20} /> Timelines</h2>
           {!focusValid && (
-            <button
-              type="button"
-              className="btn"
+            <Button
               onClick={async () => {
                 await createTimeline(project.id, `Timeline ${timelines.length + 1}`)
               }}
             >
               <Plus size={16} /> New timeline
-            </button>
+            </Button>
           )}
           <div className="tl-split">
-            <button type="button" className="btn primary" onClick={() => startDraft('marker')}><Plus size={16} /> Marker</button>
-            <button type="button" className="btn primary" onClick={() => startDraft('block')}><Plus size={16} /> Block</button>
+            <Button variant="primary" onClick={() => startDraft('marker')}><Plus size={16} /> Marker</Button>
+            <Button variant="primary" onClick={() => startDraft('block')}><Plus size={16} /> Block</Button>
           </div>
           <div className="tl-top-group">
             <span className="tl-toggle-label">Display as</span>
@@ -385,12 +387,10 @@ export default function TimelinesScreen({ project }: { project: Project }) {
           </div>
           {view === 'strip' && timelines.length > 0 && (
             <div className="tl-top-group">
-              <button type="button" className="btn" onClick={() => stripCtl.current?.zoom(ZOOM_STEP)}>Zoom in</button>
-              <button type="button" className="btn" onClick={() => stripCtl.current?.zoom(1 / ZOOM_STEP)}>Zoom out</button>
-              <button type="button" className="btn" onClick={requestFit}>Fit</button>
-              <button
-                type="button"
-                className="btn"
+              <Button onClick={() => stripCtl.current?.zoom(ZOOM_STEP)}>Zoom in</Button>
+              <Button onClick={() => stripCtl.current?.zoom(1 / ZOOM_STEP)}>Zoom out</Button>
+              <Button onClick={requestFit}>Fit</Button>
+              <Button
                 onClick={() => {
                   const targets = laneEvents.filter((e) => e.row != null)
                   if (targets.length === 0) return
@@ -399,7 +399,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
                 }}
               >
                 Reset rows
-              </button>
+              </Button>
               <span className="hint">Ctrl + scroll to zoom · Alt + scroll to pan</span>
             </div>
           )}
@@ -407,9 +407,9 @@ export default function TimelinesScreen({ project }: { project: Project }) {
 
         {focusValid ? (
           <nav className="tl-crumbs" aria-label="Nested timeline">
-            <button type="button" className="btn tl-back" onClick={exitFocus}>
+            <Button className="tl-back" onClick={exitFocus}>
               <ArrowLeft size={16} /> Back
-            </button>
+            </Button>
             <button type="button" className="tl-crumb" onClick={() => goToFocus(undefined)}>
               All timelines
             </button>
@@ -459,7 +459,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
                   />
                   <span className="tl-dot" style={{ background: t.color }} />
                 </label>
-                <input
+                <Input
                   className="tl-name"
                   defaultValue={t.name}
                   onBlur={(e) => {
@@ -468,26 +468,24 @@ export default function TimelinesScreen({ project }: { project: Project }) {
                     else e.target.value = t.name
                   }}
                 />
-                <button type="button" className="btn tl-icon" title="Move left" onClick={() => moveTimeline(t.id, -1)}><ArrowLeft size={16} /></button>
-                <button type="button" className="btn tl-icon" title="Move right" onClick={() => moveTimeline(t.id, 1)}><ArrowRight size={16} /></button>
-                <button
-                  type="button"
-                  className="btn tl-icon"
+                <Button className="tl-icon" title="Move left" onClick={() => moveTimeline(t.id, -1)}><ArrowLeft size={16} /></Button>
+                <Button className="tl-icon" title="Move right" onClick={() => moveTimeline(t.id, 1)}><ArrowRight size={16} /></Button>
+                <Button
+                  className="tl-icon"
                   title="Add marker on this timeline"
                   onClick={() => startDraft('marker', t.id)}
                 >
                   <Plus size={16} />
-                </button>
-                <input
+                </Button>
+                <Input
                   type="color"
                   className="tl-color"
                   value={t.color}
                   title="Color"
                   onChange={(e) => updateTimeline(t.id, { color: e.target.value })}
                 />
-                <button
-                  type="button"
-                  className="btn tl-icon danger-ghost"
+                <Button
+                  variant="danger" className="tl-icon"
                   title="Delete"
                   onClick={async () => {
                     if (!confirm(`Delete timeline "${t.name}" and its events?`)) return
@@ -495,7 +493,7 @@ export default function TimelinesScreen({ project }: { project: Project }) {
                   }}
                 >
                   <X size={16} />
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -1381,9 +1379,9 @@ function BinderView({
   return (
     <div className="binder">
       <div className="binder-nav">
-        <button type="button" className="btn" disabled={safePage <= 0} onClick={() => setPage((p) => p - 1)}>Prev</button>
+        <Button disabled={safePage <= 0} onClick={() => setPage((p) => p - 1)}>Prev</Button>
         <span className="binder-page">page {safePage + 1} / {pages}</span>
-        <button type="button" className="btn" disabled={safePage >= pages - 1} onClick={() => setPage((p) => p + 1)}>Next</button>
+        <Button disabled={safePage >= pages - 1} onClick={() => setPage((p) => p + 1)}>Next</Button>
       </div>
       <div className="binder-grid">
         {slice.map((ev, i) => {
@@ -1438,8 +1436,7 @@ function EventReferences({ projectId, eventId }: { projectId: ID; eventId: ID })
   )
   if (refs.length === 0) return null
   return (
-    <div className="field">
-      <span>Linked notes</span>
+    <Field label="Linked notes" as="div">
       <div className="tl-ref-chips">
         {refs.map((r) => (
           <Link key={r.id} to={`/p/${projectId}/references/${r.id}`} className="tl-chip">
@@ -1447,7 +1444,7 @@ function EventReferences({ projectId, eventId }: { projectId: ID; eventId: ID })
           </Link>
         ))}
       </div>
-    </div>
+    </Field>
   )
 }
 
@@ -1616,29 +1613,33 @@ function EventEditor({
     .slice()
     .sort((a, b) => Number(isPlaceholder(a)) - Number(isPlaceholder(b)) || a.name.localeCompare(b.name))
 
+  // A new event is only stored on "Create event", so ask before dropping what was typed.
+  const leave = () => {
+    const typed = (title.trim() && title !== 'Untitled') || notes.trim() || characterIds.length > 0
+    if (event || !typed || confirm('Discard this new event?')) onClose()
+  }
+
   return (
-    <div className="tl-editor-veil" onClick={onClose}>
+    <div className="tl-editor-veil" onClick={leave}>
       <aside className="tl-editor parchment-card" onClick={(e) => e.stopPropagation()}>
         <div className="tl-editor-head">
           <h2>
             {event ? 'Event' : 'New event'}
             {event && <AlertBadge projectId={project.id} sourceId={event.id} />}
           </h2>
-          <button type="button" className="btn" onClick={onClose}>Close</button>
+          <Button onClick={leave}>Close</Button>
         </div>
 
-        <label className="field">
-          <span>Title</span>
-          <input
+        <Field label="Title">
+          <Input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             onBlur={() => { if (event) persist() }}
           />
-        </label>
+        </Field>
 
-        <label className="field">
-          <span>Timeline</span>
-          <select
+        <Field label="Timeline">
+          <Select
             value={timelineId}
             onChange={(e) => {
               const next = e.target.value
@@ -1658,12 +1659,11 @@ function EventEditor({
             }}
           >
             {timelines.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </select>
-        </label>
+          </Select>
+        </Field>
 
-        <label className="field">
-          <span>Part of</span>
-          <select
+        <Field label="Part of">
+          <Select
             value={parentId ?? ''}
             onChange={(e) => {
               const v = e.target.value || undefined
@@ -1683,35 +1683,33 @@ function EventEditor({
             {parentOptions.map((b) => (
               <option key={b.id} value={b.id}>{b.title}</option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Field>
 
         {event && (
-          <div className="field tl-row-field">
-            <span>Row</span>
+          <Field label="Row" as="div" className="tl-row-field">
             <div className="tl-row-ctrl">
               <span className="hint">
                 {event.row == null ? 'Auto' : event.row}
               </span>
               {event.row != null && (
-                <button
-                  type="button"
-                  className="btn linkish"
+                <Button
+                  className="linkish"
                   onClick={() => void updateEvent(event.id, { row: undefined })}
                 >
                   Reset to auto
-                </button>
+                </Button>
               )}
             </div>
-          </div>
+          </Field>
         )}
 
         {event && shape === 'block' && (
           <div className="tl-nest-actions">
             <p className="tl-contains">Contains {nestedCount} event{nestedCount === 1 ? '' : 's'}</p>
-            <button type="button" className="btn" onClick={() => onEnterBlock(event.id)}>
+            <Button onClick={() => onEnterBlock(event.id)}>
               Open as timeline
-            </button>
+            </Button>
           </div>
         )}
 
@@ -1730,8 +1728,7 @@ function EventEditor({
               <button type="button" className={inputMode === 'ago' ? 'on' : ''} onClick={() => setInputMode('ago')}>Years ago</button>
             </div>
             {shape === 'marker' ? (
-              <label className="field">
-                <span>{inputMode === 'year' ? 'Year' : 'Years ago'}</span>
+              <Field label={inputMode === 'year' ? 'Year' : 'Years ago'}>
                 <YearInput
                   value={storyTime}
                   project={project}
@@ -1762,11 +1759,10 @@ function EventEditor({
                     })
                   }}
                 />
-              </label>
+              </Field>
             ) : (
               <>
-                <label className="field">
-                  <span>{inputMode === 'year' ? 'From' : 'From (years ago)'}</span>
+                <Field label={inputMode === 'year' ? 'From' : 'From (years ago)'}>
                   <YearInput
                     value={storyTime}
                     project={project}
@@ -1797,9 +1793,8 @@ function EventEditor({
                       })
                     }}
                   />
-                </label>
-                <label className="field">
-                  <span>{inputMode === 'year' ? 'Until' : 'Until (years ago)'}</span>
+                </Field>
+                <Field label={inputMode === 'year' ? 'Until' : 'Until (years ago)'}>
                   <YearInput
                     value={endTime}
                     project={project}
@@ -1827,7 +1822,7 @@ function EventEditor({
                       })
                     }}
                   />
-                </label>
+                </Field>
               </>
             )}
             <label className="tl-approx">
@@ -1849,15 +1844,14 @@ function EventEditor({
           <p className="tl-preview">{preview}</p>
         </div>
 
-        <label className="field">
-          <span>Notes</span>
-          <textarea
+        <Field label="Notes">
+          <Textarea
             rows={4}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             onBlur={() => { if (event) persist({ notes }) }}
           />
-        </label>
+        </Field>
 
         {event && <EventReferences projectId={project.id} eventId={event.id} />}
 
@@ -1883,21 +1877,19 @@ function EventEditor({
               )
             })}
           </div>
-          <label className="field">
-            <span className="sr-only">Search characters</span>
-            <input
+          <Field label="Search characters" hideLabel>
+            <Input
               value={charQuery}
               onChange={(e) => setCharQuery(e.target.value)}
               placeholder="Search characters…"
             />
-          </label>
+          </Field>
           {charQuery.trim() && (
             <ul className="tl-char-pick">
               {filtered.slice(0, 8).map((c) => (
                 <li key={c.id}>
-                  <button
-                    type="button"
-                    className={`btn ${isPlaceholder(c) ? 'tl-char-placeholder' : ''}`}
+                  <Button
+                    className={isPlaceholder(c) ? 'tl-char-placeholder' : ''}
                     onClick={() => {
                       const next = [...characterIds, c.id]
                       setCharacterIds(next)
@@ -1906,7 +1898,7 @@ function EventEditor({
                     }}
                   >
                     {c.name}{isPlaceholder(c) ? ' · placeholder' : ''}
-                  </button>
+                  </Button>
                 </li>
               ))}
               {filtered.length === 0 && <li className="hand empty-hint">No matches.</li>}
@@ -1922,9 +1914,8 @@ function EventEditor({
 
         <div className="card-actions">
           {event ? (
-            <button
-              type="button"
-              className="btn danger-ghost"
+            <Button
+              variant="danger"
               onClick={async () => {
                 if (!confirm(`Delete event "${event.title}"?`)) return
                 const n = descendantIdsOf(event.id, events).size
@@ -1941,19 +1932,19 @@ function EventEditor({
               }}
             >
               Delete
-            </button>
+            </Button>
           ) : (
-            <button type="button" className="btn" onClick={onClose}>Cancel</button>
+            <Button onClick={leave}>Cancel</Button>
           )}
           {!event && (
-            <button type="button" className="btn primary" disabled={saving || !timelineId || !!rangeError} onClick={() => persist()}>
+            <Button variant="primary" disabled={saving || !timelineId || !!rangeError} onClick={() => persist()}>
               Create event
-            </button>
+            </Button>
           )}
           {event && (
-            <button type="button" className="btn primary" disabled={saving || !!rangeError} onClick={() => persist()}>
+            <Button variant="primary" disabled={saving || !!rangeError} onClick={() => persist()}>
               Save
-            </button>
+            </Button>
           )}
         </div>
       </aside>
