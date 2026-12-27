@@ -6,6 +6,10 @@
   max-width: min(100%, 220px);
   min-height: 34px;
 }
+/* Twice the class above, so the phone tap size has to be repeated here. */
+@media (max-width: 600px) {
+  .btn.account-chip { min-height: 44px; }
+}
 .account-avatar {
   display: grid;
   place-items: center;
