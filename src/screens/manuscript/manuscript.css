@@ -1116,3 +1116,5 @@
 .ms-mistake-popup p { margin: 0; font-size: 0.92rem; }
 .ms-mistake-popup strong { color: var(--mistake); }
 .ms-mistake-popup div { display: flex; flex-wrap: wrap; gap: 6px; }
+/* The exact letters matter here, so no capitals. */
+.ms-mistake-popup .ms-mistake-fix { text-transform: none; letter-spacing: 0; }

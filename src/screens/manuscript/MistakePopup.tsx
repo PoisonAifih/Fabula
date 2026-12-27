@@ -104,7 +104,7 @@ export default function MistakePopup({
       </p>
       <div>
         {mistake.fixes.map((fix) => (
-          <button key={fix} type="button" className="btn" onClick={() => onFix(fix)}>
+          <button key={fix} type="button" className="btn ms-mistake-fix" onClick={() => onFix(fix)}>
             {fixLabel(mistake.quote, fix)}
           </button>
         ))}
