@@ -46,6 +46,8 @@ import { THEMES } from '../../theme/theme'
 import { useTheme } from '../../theme/useTheme'
 import './settings.css'
 import { Check, X } from 'lucide-react'
+import Button, { buttonClass } from '../../ui/Button'
+import { Field, Input, Select } from '../../ui/Field'
 
 export default function SettingsScreen() {
   const location = useLocation()
@@ -78,7 +80,7 @@ export default function SettingsScreen() {
           <Link
             to="/help"
             state={helpLinkState(location.pathname, location.search)}
-            className="btn"
+            className={buttonClass()}
           >
             Help
           </Link>
@@ -94,7 +96,7 @@ export default function SettingsScreen() {
           {owner.status === 'error' && (
             <p className="settings-err">
               {owner.message}{' '}
-              <button type="button" className="btn" onClick={() => void refreshOwner()}>Retry</button>
+              <Button onClick={() => void refreshOwner()}>Retry</Button>
             </p>
           )}
           {owner.status === 'signed_in' && (
@@ -104,23 +106,23 @@ export default function SettingsScreen() {
               {firstSyncNote && (
                 <p className="settings-note">
                   First log in on this device uploads your local stories; conflicts keep the newest edit.
-                  <button type="button" className="btn" onClick={markNoteSeen}>Got it</button>
+                  <Button onClick={markNoteSeen}>Got it</Button>
                 </p>
               )}
               <div className="settings-row">
-                <button type="button" className="btn" onClick={() => void syncEngine.syncNow()}>
+                <Button onClick={() => void syncEngine.syncNow()}>
                   Sync now
-                </button>
-                <button type="button" className="btn" onClick={signOutOwner}>Log out</button>
+                </Button>
+                <Button onClick={signOutOwner}>Log out</Button>
               </div>
             </div>
           )}
           {(owner.status === 'signed_out' || owner.status === 'error') && (
             <div className="settings-stack">
               {device.state.phase === 'idle' || device.state.phase === 'done' ? (
-                <button type="button" className="btn primary" onClick={() => void device.start()}>
+                <Button variant="primary" onClick={() => void device.start()}>
                   Log in as owner (GitHub)
-                </button>
+                </Button>
               ) : null}
               {device.state.phase === 'starting' && <p className="hand">Starting device log in…</p>}
               {device.state.phase === 'pending' && (() => {
@@ -129,24 +131,22 @@ export default function SettingsScreen() {
                   <div className="device-flow">
                     <p className="device-code">{started.user_code}</p>
                     <div className="settings-row">
-                      <button
-                        type="button"
-                        className="btn"
+                      <Button
                         onClick={() => {
                           void navigator.clipboard?.writeText(started.user_code)
                         }}
                       >
                         Copy
-                      </button>
+                      </Button>
                       <a
-                        className="btn"
+                        className={buttonClass()}
                         href={started.verification_uri}
                         target="_blank"
                         rel="noopener noreferrer"
                       >
                         Open GitHub
                       </a>
-                      <button type="button" className="btn" onClick={device.cancel}>Cancel</button>
+                      <Button onClick={device.cancel}>Cancel</Button>
                     </div>
                     <p className="hand">Enter this code on GitHub, then wait here.</p>
                   </div>
@@ -155,13 +155,13 @@ export default function SettingsScreen() {
               {device.state.phase === 'denied' && (
                 <p className="settings-err">
                   This Fabula server is private to its owner.
-                  <button type="button" className="btn" onClick={device.cancel}>OK</button>
+                  <Button onClick={device.cancel}>OK</Button>
                 </p>
               )}
               {device.state.phase === 'error' && (
                 <p className="settings-err">
                   {device.state.message}
-                  <button type="button" className="btn" onClick={device.cancel}>OK</button>
+                  <Button onClick={device.cancel}>OK</Button>
                 </p>
               )}
             </div>
@@ -176,9 +176,7 @@ export default function SettingsScreen() {
       <section className="settings-section">
         <h2 className="section-label"><em>{inPhoneApp ? '03' : '05'}</em> Backup</h2>
         <div className="settings-row">
-          {!inPhoneApp && <button
-            type="button"
-            className="btn"
+          {!inPhoneApp && <Button
             onClick={async () => {
               try {
                 const data = await exportAll()
@@ -191,21 +189,17 @@ export default function SettingsScreen() {
             }}
           >
             Export all
-          </button>}
-          <button
-            type="button"
-            className="btn"
+          </Button>}
+          <Button
             onClick={() => { importMode.current = 'merge'; fileRef.current?.click() }}
           >
             Import file… (Merge)
-          </button>
-          <button
-            type="button"
-            className="btn"
+          </Button>
+          <Button
             onClick={() => { importMode.current = 'copy'; fileRef.current?.click() }}
           >
             Import as copy…
-          </button>
+          </Button>
         </div>
         {backupMsg && <p className="settings-note">{backupMsg}</p>}
         <input
@@ -288,16 +282,15 @@ function GrammarSettingsPanel() {
       <p className="settings-note">
         Local offline engine (spelling + rule-based grammar). Runs in a background worker.
       </p>
-      <label className="field">
-        <span>English variant</span>
-        <select
+      <Field label="English variant">
+        <Select
           value={gs.variant}
           onChange={(e) => save({ ...gs, variant: e.target.value as EnglishVariant })}
         >
           <option value="en-US">English (US)</option>
           <option value="en-GB">English (UK)</option>
-        </select>
-      </label>
+        </Select>
+      </Field>
       <label className="settings-note" style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
         <input
           type="checkbox"
@@ -345,24 +338,21 @@ function GrammarSettingsPanel() {
       </div>
 
       <h3 className="hand" style={{ marginTop: 16 }}>Story dictionary</h3>
-      <label className="field">
-        <span>Story</span>
-        <select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+      <Field label="Story">
+        <Select value={projectId} onChange={(e) => setProjectId(e.target.value)}>
           <option value="">— pick —</option>
           {projects.map((p) => (
             <option key={p.id} value={p.id}>{p.title || 'Untitled'}</option>
           ))}
-        </select>
-      </label>
+        </Select>
+      </Field>
       {project && (
         <ul className="settings-stack" style={{ listStyle: 'none', padding: 0 }}>
           {words.length === 0 && <li className="hand">No custom words yet. Add them from spelling cards in the Editor.</li>}
           {words.map((w) => (
             <li key={w} className="settings-row" style={{ justifyContent: 'space-between' }}>
               <span>{w}</span>
-              <button
-                type="button"
-                className="btn"
+              <Button
                 onClick={() => {
                   void updateProject(project.id, {
                     dictionary: words.filter((x) => x !== w),
@@ -370,7 +360,7 @@ function GrammarSettingsPanel() {
                 }}
               >
                 Remove
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
@@ -418,9 +408,9 @@ function LanguageToolAdvanced() {
 
   return (
     <div style={{ marginTop: 20 }}>
-      <button type="button" className="btn" onClick={() => setOpen((v) => !v)}>
+      <Button onClick={() => setOpen((v) => !v)}>
         {open ? 'Hide advanced' : 'Advanced'}
-      </button>
+      </Button>
       {open && (
         <div className="settings-stack" style={{ marginTop: 12 }}>
           <p className="settings-note">
@@ -433,19 +423,16 @@ function LanguageToolAdvanced() {
             then set the URL to <code>http://127.0.0.1:8010</code>. Or use the public service with
             an explicit confirmation below.
           </p>
-          <label className="field">
-            <span>LanguageTool server URL</span>
-            <input
+          <Field label="LanguageTool server URL">
+            <Input
               value={urlDraft}
               placeholder="http://127.0.0.1:8010"
               onChange={(e) => setUrlDraft(e.target.value)}
               onBlur={() => applyUrl(urlDraft)}
             />
-          </label>
+          </Field>
           <div className="settings-row" style={{ gap: 8, flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="btn"
+            <Button
               onClick={() => {
                 setPublicWarn(true)
                 setPublicOk(false)
@@ -453,11 +440,9 @@ function LanguageToolAdvanced() {
               }}
             >
               Use the public LanguageTool service
-            </button>
+            </Button>
             {cfg.url && (
-              <button
-                type="button"
-                className="btn"
+              <Button
                 onClick={() => {
                   saveCfg({ url: '', publicConfirmed: false })
                   setPublicWarn(false)
@@ -465,7 +450,7 @@ function LanguageToolAdvanced() {
                 }}
               >
                 Clear
-              </button>
+              </Button>
             )}
           </div>
           {publicWarn && (
@@ -487,9 +472,8 @@ function LanguageToolAdvanced() {
                 />
                 <span>I understand and want to use the public service on this device</span>
               </label>
-              <button
-                type="button"
-                className="btn primary"
+              <Button
+                variant="primary"
                 disabled={!publicOk}
                 onClick={() => {
                   saveCfg({ url: PUBLIC_LT_BASE, publicConfirmed: true })
@@ -497,7 +481,7 @@ function LanguageToolAdvanced() {
                 }}
               >
                 Enable public LanguageTool
-              </button>
+              </Button>
             </div>
           )}
           {cfg.url && (
@@ -663,26 +647,25 @@ function StorageSyncSettings() {
         </details>
       )}
       <div className="settings-row">
-        <button type="button" className="btn" disabled={busy || provider === 'local'} onClick={() => void syncEngine.syncNow()}>
+        <Button disabled={busy || provider === 'local'} onClick={() => void syncEngine.syncNow()}>
           Sync now
-        </button>
-        <button type="button" className="btn" onClick={() => void downloadBackupNow()}>
+        </Button>
+        <Button onClick={() => void downloadBackupNow()}>
           Download a backup file
-        </button>
+        </Button>
       </div>
 
       {provider === 'gdrive' && (
         <div className="settings-stack" style={{ marginTop: 8 }}>
-          <button
-            type="button"
-            className="btn primary"
+          <Button
+            variant="primary"
             disabled={busy}
             onClick={connectDrive}
           >
             {googleNeedsReconnect() && grantedGoogleScopes().includes(DRIVE_APPDATA_SCOPE)
               ? (busy ? 'Logging in again…' : 'Log in again')
               : (busy ? 'Connecting…' : 'Connect')}
-          </button>
+          </Button>
           {googleOk && (
             <p className="hand">
               Google Drive: connected
@@ -700,19 +683,19 @@ function StorageSyncSettings() {
           <p className="settings-err">{friendly.headline}</p>
           <div className="settings-row">
             {friendly.action === 'backup' && (
-              <button type="button" className="btn" onClick={() => void downloadBackupNow()}>
+              <Button onClick={() => void downloadBackupNow()}>
                 {friendly.actionLabel}
-              </button>
+              </Button>
             )}
             {friendly.action === 'reconnect' && (
-              <button type="button" className="btn primary" disabled={busy} onClick={connectDrive}>
+              <Button variant="primary" disabled={busy} onClick={connectDrive}>
                 {friendly.actionLabel}
-              </button>
+              </Button>
             )}
             {friendly.action === 'retry' && (
-              <button type="button" className="btn primary" disabled={busy} onClick={connectDrive}>
+              <Button variant="primary" disabled={busy} onClick={connectDrive}>
                 {friendly.actionLabel}
-              </button>
+              </Button>
             )}
           </div>
           <details className="settings-details">
@@ -751,22 +734,19 @@ function StorageSyncSettings() {
                 This copy of Fabula needs a Google client ID before Connect can work.
                 Paste it below.
               </p>
-              <label className="field">
-                <span>Google client ID</span>
-                <input
+              <Field label="Google client ID">
+                <Input
                   value={clientId}
                   placeholder="….apps.googleusercontent.com"
                   onChange={(e) => setClientIdState(e.target.value)}
                   onBlur={() => setGoogleClientId(clientId)}
                 />
-              </label>
+              </Field>
             </>
           )}
           {provider === 'gdrive' && (
             <>
-              <button
-                type="button"
-                className="btn"
+              <Button
                 disabled={busy}
                 onClick={() => {
                   setBusy(true)
@@ -777,7 +757,7 @@ function StorageSyncSettings() {
                 }}
               >
                 Check what's on Drive
-              </button>
+              </Button>
               {driveCheck && (
                 <pre className="settings-drive-check">{driveCheck}</pre>
               )}
@@ -793,9 +773,8 @@ function StorageSyncSettings() {
             Anyone with this profile can read the keys; use a key scoped to ONE bucket/prefix.
           </p>
           {(['endpoint', 'region', 'bucket', 'prefix', 'accessKeyId', 'secretAccessKey'] as const).map((field) => (
-            <label key={field} className="field">
-              <span>{field}</span>
-              <input
+            <Field key={field} label={field}>
+              <Input
                 type={field === 'secretAccessKey' ? 'password' : 'text'}
                 value={s3[field]}
                 onChange={(e) => {
@@ -804,13 +783,11 @@ function StorageSyncSettings() {
                   setS3Credentials(next)
                 }}
               />
-            </label>
+            </Field>
           ))}
           <pre className="settings-note" style={{ whiteSpace: 'pre-wrap', fontSize: '0.75rem' }}>{corsSnippet}</pre>
           <div className="settings-row">
-            <button
-              type="button"
-              className="btn"
+            <Button
               disabled={busy}
               onClick={() => {
                 setS3Credentials(s3)
@@ -825,10 +802,8 @@ function StorageSyncSettings() {
               }}
             >
               Test connection
-            </button>
-            <button
-              type="button"
-              className="btn"
+            </Button>
+            <Button
               onClick={() => {
                 clearS3Credentials()
                 setS3(emptyS3Credentials())
@@ -836,7 +811,7 @@ function StorageSyncSettings() {
               }}
             >
               Clear keys
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -885,26 +860,24 @@ function GoogleDocsSettings() {
                   Paste it below.
                 </p>
               )}
-              <label className="field">
-                <span>Google client ID</span>
-                <input
+              <Field label="Google client ID">
+                <Input
                   value={clientId}
                   placeholder="….apps.googleusercontent.com"
                   onChange={(e) => setClientIdState(e.target.value)}
                   onBlur={() => setGoogleClientId(clientId)}
                 />
-              </label>
+              </Field>
             </>
           )}
-          <label className="field">
-            <span>Google API key (public docs override)</span>
-            <input
+          <Field label="Google API key (public docs override)">
+            <Input
               value={apiKeyOverride}
               placeholder={envApiKey ? 'Using built-in key (override optional)' : 'AIza…'}
               onChange={(e) => setApiKeyOverride(e.target.value)}
               onBlur={() => setGoogleApiKey(apiKeyOverride)}
             />
-          </label>
+          </Field>
           <p className="settings-note">
             Optional developer override for opening public (&ldquo;Anyone with the link&rdquo;)
             Google Docs without logging in. Stored only in this browser.
@@ -913,20 +886,17 @@ function GoogleDocsSettings() {
       </details>
       <div className="settings-row">
         {live ? (
-          <button
-            type="button"
-            className="btn"
+          <Button
             onClick={() => {
               disconnectGoogleDocs()
               setMsg('Disconnected.')
             }}
           >
             Disconnect
-          </button>
+          </Button>
         ) : (
-          <button
-            type="button"
-            className="btn primary"
+          <Button
+            variant="primary"
             disabled={busy || !clientId || isTauriShell()}
             onClick={() => {
               setGoogleClientId(clientId)
@@ -945,7 +915,7 @@ function GoogleDocsSettings() {
             {busy
               ? (needsReconnect ? 'Logging in again…' : 'Connecting…')
               : (needsReconnect ? 'Log in again' : 'Connect')}
-          </button>
+          </Button>
         )}
         <span className="hand settings-note">{statusLabel}</span>
       </div>
