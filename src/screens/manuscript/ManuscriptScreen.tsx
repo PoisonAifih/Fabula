@@ -28,6 +28,7 @@ import { formatSyncedAgo, gdocsUserMessage, refreshProjectFromGdoc } from '../..
 import {
   ClassedBlockquote, ClassedHeading, ClassedParagraph, ClassSpan, Details, DetailsSummary, StyledDiv,
 } from '../../manuscript/extensions'
+import { PlainPaste } from '../../manuscript/plainPaste'
 import { htmlToTipTapJson, tipTapToHtml } from '../../manuscript/html'
 import { prettyPrintHtml } from '../../manuscript/prettyHtml'
 import {
@@ -1095,7 +1096,7 @@ function ChapterPane({
         heading: false,
         paragraph: false,
         blockquote: false,
-        link: { openOnClick: false },
+        link: { openOnClick: false, autolink: false, linkOnPaste: false },
       }),
       ClassedParagraph,
       ClassedHeading.configure({ levels: [2, 3] }),
@@ -1105,6 +1106,7 @@ function ChapterPane({
       StyledDiv,
       Details,
       DetailsSummary,
+      PlainPaste,
       Image.configure({ allowBase64: false }),
       TextAlign.configure({ types: ['heading', 'paragraph', 'blockquote'] }),
       Mention.configure({

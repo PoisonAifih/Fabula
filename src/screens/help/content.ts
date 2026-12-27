@@ -148,6 +148,7 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
           { lead: 'Write', text: 'Rich text drafting with headings, emphasis, alignment, and character mentions.' },
           { lead: 'HTML', text: 'View, edit, or copy the chapter HTML. Unsupported tags are removed while keeping their text.' },
           { lead: 'As published', text: 'Preview how the chapter looks with AO3 rules and your work skin applied.' },
+          { lead: 'Pasting', text: 'Text pasted into Write from anywhere else comes in plain, without its fonts, bold, links or layout. Text you move around inside Fabula keeps its formatting. To bring formatting in, use Import, Link Google Doc, or the HTML view.' },
           { lead: 'Click-to-open sections', text: 'In Write, select the line readers will click together with the text to hide, then press the click-to-open button in the toolbar. As published shows it closed until clicked, as on AO3.' },
           { lead: 'Work skin', text: 'Write custom CSS scoped under #workskin for letters, messages, or special formatting.' },
         ],
