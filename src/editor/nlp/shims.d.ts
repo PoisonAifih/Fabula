@@ -51,11 +51,6 @@ declare module 'retext-contractions' {
   export default plugin
 }
 
-declare module 'retext-sentence-spacing' {
-  const plugin: unknown
-  export default plugin
-}
-
 declare module 'retext-passive' {
   const plugin: unknown
   export default plugin

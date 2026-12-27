@@ -2,6 +2,7 @@ import type { EngineIssue } from '../../db/schema'
 import { offlineChecks } from '../offline'
 import { issueId, type Paragraph } from '../paragraphs'
 import { compromiseChecks } from './compromiseRules'
+import { modelChecks } from './model/model'
 import { findNames } from './names'
 import { precisionChecks } from './precision'
 import { retextChecks } from './retextRules'
@@ -79,6 +80,7 @@ export async function runLocalEngine(input: EngineInput): Promise<EngineIssue[]>
     }
 
     all.push(...precisionChecks(para.index, para.text, settings))
+    all.push(...await modelChecks(para.index, para.text, settings))
     const rules = live ? { ...settings.rules, passive: false } : settings.rules
     all.push(...await retextChecks(para.index, para.text, { ...settings, rules }))
     // Tense hints are style advice, never a marked mistake.

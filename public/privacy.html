@@ -246,11 +246,13 @@
         </li>
         <li>
           <strong>Machine learning:</strong> This is when a program learns patterns from examples
-          instead of following rules written by hand. The checker does not use a trained model
-          right now. If I add one, it will only choose between possible words, such as
-          &ldquo;their&rdquo; and &ldquo;there&rdquo;, and never write text. It will learn only
-          from writing by real people, never from AI-generated text, and its sources will be
-          listed in Fabula&rsquo;s public code.
+          instead of following rules written by hand. A small trained model looks at the words
+          around a spot and chooses between words that are easy to mix up, such as
+          &ldquo;their&rdquo; and &ldquo;there&rdquo;, or between forms of a verb, such as
+          &ldquo;take&rdquo; and &ldquo;taken&rdquo;. It only picks from a fixed list and never
+          writes text. It learned from 400 public domain books of fiction written by people long ago, never from
+          AI-generated text and never from your writing. It runs on your device, and its sources
+          are listed in Fabula&rsquo;s public code, in scripts/data.
         </li>
         <li>
           <strong>Your privacy:</strong> The checker runs on your own device, and your writing is

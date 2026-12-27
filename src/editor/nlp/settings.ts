@@ -12,6 +12,7 @@ export type RuleFamily =
   | 'yourYoure'
   | 'thenThan'
   | 'simpleAgreement'
+  | 'confusedWords'
 
 export type GrammarSettings = {
   variant: EnglishVariant
@@ -34,6 +35,7 @@ export const RULE_DOCS: { id: RuleFamily; label: string; why: string; defaultOn:
   { id: 'itsIts', label: 'Its / it’s', why: '“Its” and “it’s” used for each other', defaultOn: true },
   { id: 'yourYoure', label: 'Your / you’re', why: '“Your” and “you’re” used for each other', defaultOn: true },
   { id: 'thenThan', label: 'Then / than', why: '“Then” and “than” used for each other', defaultOn: true },
+  { id: 'confusedWords', label: 'Mixed-up words', why: 'Words that sound alike, such as their and there, or lose and loose', defaultOn: true },
   { id: 'simpleAgreement', label: 'Verb forms', why: 'A verb in the wrong form, such as “they was” or “how about break”', defaultOn: true },
 ]
 

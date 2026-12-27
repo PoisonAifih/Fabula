@@ -7,3 +7,9 @@ export async function loadNodeDicts() {
   // Pass package buffers through as-is — nspell mis-reads a Uint8Array copy.
   return { en, gb }
 }
+
+export async function loadNodeModel(): Promise<Uint8Array> {
+  const { readFile } = await import('node:fs/promises')
+  // A copy of its own, so it starts at the beginning of its buffer.
+  return new Uint8Array(await readFile(new URL('./model/weights.bin', import.meta.url)))
+}

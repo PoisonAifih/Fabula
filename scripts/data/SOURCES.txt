@@ -1,6 +1,6 @@
 Text used to score (and, where said, to train) the writing checker.
 Licence pages opened 2026-12-27. Every text was written by people, and every one
-predates generative writing tools. Nothing below is committed to this repository
+was published long before machine-written text was around (2021 at the latest). Nothing below is committed to this repository
 except the list of book numbers; the scripts download the text when run.
 
 SCORING ONLY (non-commercial or share-alike: never train on these, never ship them)
@@ -34,8 +34,10 @@ PUBLIC DOMAIN BOOKS (Project Gutenberg, read from the mirror gutenberg.pglaf.org
   Made:    novels printed by their authors' publishers before 1929.
   Scoring, tune:      false alarms 64317, 1342, 2641; planted mistakes 1661
   Scoring, held-out:  false alarms 1155, 541, 45;     planted mistakes 1260
-  Training:           the books listed in train-books.txt, none by an author
-                      used for scoring
+  Training:           the books listed in train-books.txt: English fiction by
+                      authors born 1800 or later who died by 1960 (picked from
+                      the Gutenberg catalogue with a seed, at most three each),
+                      none by an author used for scoring
 
 Planted mistakes are made by plant.ts from those books by fixed rules and a
 seed. Words are swapped, cut or doubled; no new wording is written.
@@ -52,6 +54,20 @@ LOOKED AT AND NOT USED
                     https://github.com/mhagiwara/github-typo-corpus
   GMEG              no licence file; part of it needs a form
   WikEd             automatic extraction with many edits that are not corrections
+
+THE TRAINED MODEL (src/editor/nlp/model/weights.bin)
+  Made by   scripts/grammar-train.ts: logistic regression over neighbouring
+            words, seeded, a few minutes on an ordinary computer.
+  From      only the public domain books in train-books.txt. No learner corpus,
+            no share-alike or non-commercial text.
+  Verb list found by counting those books; forms made by compromise (MIT).
+  Contains  numbers and a list of verb forms. It only chooses between words.
+  Settings  how sure it must be was chosen on the tune half.
+
+ANOTHER ENGINE TRIED
+  harper.js 3.2.0 (Apache-2.0) was scored on the tune half over this checker.
+  It added little and raised false alarms, at about 7 MB more to download, so
+  it was not added.
 
 HOW THE CHECKER'S OWN DEPENDENCIES WERE MADE
   dictionary-en, dictionary-en-gb  word lists from the SCOWL and en-GB

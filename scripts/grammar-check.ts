@@ -73,9 +73,9 @@ assert.deepEqual(await marked('The signal.  Its a long road.', { ...settings, ru
 
 // American English accepts British spelling and only mentions it in the panel.
 {
-  const panel = await runLocalEngine({ paragraphs: [{ index: 0, text: 'The colour was grey.' }], knownWords: [], settings })
+  const panel = await runLocalEngine({ paragraphs: [{ index: 0, text: 'The colour was grey, the neighbours said.' }], knownWords: [], settings })
   assert.ok(panel.every((i) => i.type === 'style'))
-  assert.ok(panel.some((i) => i.quote === 'colour' && i.replacement === 'color'))
+  assert.deepEqual(panel.map((i) => `${i.quote}>${i.replacement}`), ['colour>color', 'grey>gray', 'neighbours>neighbors'])
 }
 
 // Italic foreign words are left alone, and italics are read from the chapter.
@@ -98,3 +98,15 @@ assert.deepEqual(await marked('The signal.  Its a long road.', { ...settings, ru
 }
 
 console.log('grammar-check OK')
+
+// A missing apostrophe is offered back first.
+await same('I dont know and Ive said so.', ['dont>don\'t', 'Ive>I\'ve'])
+await same('There’d be time, and that’ll do.')
+
+// The trained word choice.
+await same('Their going to the shop over they’re with there dog.', ['there>their'])
+await same('She has took it.', ['took>taken'])
+await same('Every day he walk home.', ['walk>walks'])
+await same('They walks home.', ['walks>walk'])
+await same('She wanted to leave, but it was too much to ask of them.')
+console.log('grammar-check model cases OK')
