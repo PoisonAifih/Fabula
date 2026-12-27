@@ -12,6 +12,7 @@ import {
   type TimeMode,
 } from '../lib/time'
 import './YearInput.css'
+import { Input, Select } from '../ui/Field'
 
 export type DatePrecision = {
   month?: number
@@ -193,7 +194,7 @@ export default function YearInput({
     <div className={`year-input ${eraUi ? 'year-input-era' : ''} ${precision ? 'year-input-precision' : ''}`}>
       {precision && (
         <>
-          <input
+          <Input
             className="year-input-day"
             type="number"
             min={1}
@@ -205,7 +206,7 @@ export default function YearInput({
             value={month != null && day != null ? day : ''}
             onChange={(e) => setDay(e.target.value)}
           />
-          <select
+          <Select
             className="year-input-month"
             aria-label="Month"
             value={month ?? ''}
@@ -215,12 +216,12 @@ export default function YearInput({
             {MONTH_NAMES_SHORT.map((name, i) => (
               <option key={name} value={i + 1}>{name}</option>
             ))}
-          </select>
+          </Select>
         </>
       )}
       {eraUi ? (
         <>
-          <input
+          <Input
             id={id}
             aria-label={ariaLabel}
             type="number"
@@ -235,7 +236,7 @@ export default function YearInput({
               if (e.key === 'Enter') e.currentTarget.blur()
             }}
           />
-          <select
+          <Select
             className="year-input-era-select"
             aria-label="Era"
             value={before ? 'before' : 'after'}
@@ -247,10 +248,10 @@ export default function YearInput({
           >
             <option value="before">{beforeLabel}</option>
             <option value="after">{afterLabel}</option>
-          </select>
+          </Select>
         </>
       ) : (
-        <input
+        <Input
           id={id}
           aria-label={ariaLabel}
           type="text"
