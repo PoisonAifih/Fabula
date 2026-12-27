@@ -12,6 +12,8 @@ import { listEvents, listTimelines } from '../../db/timelines'
 import type { ArchivistAlert, ID, Project } from '../../db/schema'
 import { runRuleChecks } from '../../archivist/rules'
 import './archivist.css'
+import Button from '../../ui/Button'
+import { Field, Select, Textarea } from '../../ui/Field'
 
 function sourceHref(projectId: ID, id: ID, maps: {
   characters: Set<ID>
@@ -120,25 +122,23 @@ export default function ArchivistScreen({ project }: { project: Project }) {
     <div className="arch">
       <aside className="arch-rail">
         <h2 className="section-label">Filters</h2>
-        <label className="field">
-          <span>Status</span>
-          <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
+        <Field label="Status">
+          <Select value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
             <option value="open">Open</option>
             <option value="all">All</option>
             <option value="intentional">Intentional</option>
             <option value="dismissed">Dismissed</option>
             <option value="fixed">Fixed</option>
-          </select>
-        </label>
-        <label className="field">
-          <span>Severity</span>
-          <select value={severity} onChange={(e) => setSeverity(e.target.value as typeof severity)}>
+          </Select>
+        </Field>
+        <Field label="Severity">
+          <Select value={severity} onChange={(e) => setSeverity(e.target.value as typeof severity)}>
             <option value="all">All</option>
             <option value="critical">Critical</option>
             <option value="warning">Warning</option>
             <option value="info">Info</option>
-          </select>
-        </label>
+          </Select>
+        </Field>
       </aside>
 
       <div className="arch-main">
@@ -146,9 +146,9 @@ export default function ArchivistScreen({ project }: { project: Project }) {
           <h2 className="section-label" style={{ margin: 0, flex: 1 }}>
             Continuity checks (rules)
           </h2>
-          <button type="button" className="btn primary" disabled={busy} onClick={() => void runRules()}>
+          <Button variant="primary" disabled={busy} onClick={() => void runRules()}>
             {busy ? 'Checking…' : 'Run rule checks'}
-          </button>
+          </Button>
           <span className="arch-meta">
             {lastRun ? `Last run ${new Date(lastRun).toLocaleString()}` : 'Not run yet'}
             {' · '}
@@ -161,14 +161,13 @@ export default function ArchivistScreen({ project }: { project: Project }) {
         </p>
 
         <div className="arch-notes">
-          <label className="field" style={{ margin: 0 }}>
-            <span>Continuity notes</span>
-            <textarea
+          <Field label="Continuity notes" style={{ margin: 0 }}>
+            <Textarea
               value={notes}
               placeholder="Canon facts and rulings…"
               onChange={(e) => saveNotes(e.target.value)}
             />
-          </label>
+          </Field>
         </div>
 
         <div className="arch-list">
@@ -203,12 +202,10 @@ export default function ArchivistScreen({ project }: { project: Project }) {
               <div className="arch-actions">
                 {a.status === 'open' && (
                   <>
-                    <button type="button" className="btn" onClick={() => void setAlertStatus(a.id, 'fixed')}>
+                    <Button onClick={() => void setAlertStatus(a.id, 'fixed')}>
                       Mark fixed
-                    </button>
-                    <button
-                      type="button"
-                      className="btn"
+                    </Button>
+                    <Button
                       onClick={() => {
                         const n = askNote('Mark intentional')
                         if (n === null) return
@@ -216,10 +213,8 @@ export default function ArchivistScreen({ project }: { project: Project }) {
                       }}
                     >
                       Intentional
-                    </button>
-                    <button
-                      type="button"
-                      className="btn"
+                    </Button>
+                    <Button
                       onClick={() => {
                         const n = askNote('Dismiss')
                         if (n === null) return
@@ -227,13 +222,13 @@ export default function ArchivistScreen({ project }: { project: Project }) {
                       }}
                     >
                       Dismiss
-                    </button>
+                    </Button>
                   </>
                 )}
                 {a.status !== 'open' && (
-                  <button type="button" className="btn" onClick={() => void setAlertStatus(a.id, 'open')}>
+                  <Button onClick={() => void setAlertStatus(a.id, 'open')}>
                     Reopen
-                  </button>
+                  </Button>
                 )}
               </div>
             </article>
