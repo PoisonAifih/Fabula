@@ -42,7 +42,6 @@
     "retext-indefinite-article": "5.0.0",
     "retext-passive": "5.0.0",
     "retext-repeated-words": "5.0.0",
-    "retext-sentence-spacing": "5.0.0",
     "retext-stringify": "4.0.0",
     "unified": "11.0.5",
     "vfile": "6.0.3"

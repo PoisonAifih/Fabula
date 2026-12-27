@@ -1,22 +1,19 @@
 import type { EditorIssue, EngineIssue } from '../../db/schema'
 import { issueId } from '../paragraphs'
-import { dialogueRanges, maskDialogue, offsetInRanges } from './dialogue'
+import { dialogueRanges, offsetInRanges } from './dialogue'
 import type { GrammarSettings } from './settings'
 
 function push(
   out: EngineIssue[],
   p: number,
-  text: string,
   start: number,
   quote: string,
   replacement: string,
   type: EditorIssue['type'],
   why: string,
   dialogue: ReturnType<typeof dialogueRanges>,
-  allowInDialogue: boolean,
 ) {
-  if (!quote || !text.includes(quote)) return
-  if (!allowInDialogue && offsetInRanges(start, dialogue)) return
+  if (!quote || offsetInRanges(start, dialogue)) return
   out.push({
     id: issueId(p, type, quote),
     p,
@@ -28,84 +25,90 @@ function push(
   })
 }
 
-/** High-precision pattern rules (no heavy NLP). */
+/** High-precision pattern rules (no heavy NLP). Patterns accept either apostrophe. */
 export function precisionChecks(
   p: number,
   text: string,
   settings: GrammarSettings,
 ): EngineIssue[] {
   const out: EngineIssue[] = []
-  const dialogue = dialogueRanges(text)
-  const source = settings.checkDialogue ? text : maskDialogue(text, dialogue)
-  const allowDlg = settings.checkDialogue
+  const dialogue = settings.checkDialogue ? [] : dialogueRanges(text)
+  const curly = text.includes('\u2019')
+  const mark = curly ? '\u2019' : "'"
+
+  /** `group` is the part to replace; `make` returns null to leave it alone. */
+  const rule = (
+    re: RegExp,
+    group: number,
+    make: (m: RegExpExecArray) => string | null,
+    why: (m: RegExpExecArray, fix: string) => string,
+  ) => {
+    let m: RegExpExecArray | null
+    while ((m = re.exec(text))) {
+      const found = make(m)
+      if (found === null) continue
+      const part = m[group]!
+      const start = m.index + m[0].indexOf(part)
+      let fix = found.replace(/'/g, mark)
+      if (part[0] !== part[0]!.toLowerCase()) fix = fix[0]!.toUpperCase() + fix.slice(1)
+      push(out, p, start, part, fix, 'grammar', why(m, fix), dialogue)
+    }
+  }
+  /** “If he were”, “she wished it were”: were is right after a wish or a supposition. */
+  const wishing = (at: number) => /\b(if|though|although|when(ever)?|where(ver)?|wish\w*|as|unless|whether|suppose|supposing|lest|than|would rather)\b[^.!?;]{0,40}$/i.test(text.slice(0, at))
 
   if (settings.rules.shouldOf) {
-    const re = /\b(should|would|could)\s+of\b/gi
-    let m: RegExpExecArray | null
-    while ((m = re.exec(source))) {
-      const quote = text.slice(m.index, m.index + m[0].length)
-      if (!quote) continue
-      const replacement = `${m[1]} have`
-      push(out, p, text, m.index, quote, replacement, 'grammar', 'of → have after modal', dialogue, allowDlg)
-    }
+    rule(/\b(should|would|could|must|might)\s+of\b(?!\s+(course|which|the\s+\w+\s+kind))/gi, 0,
+      (m) => `${m[1]} have`, (_, fix) => `Write “${fix}”; “of” is a mishearing of “have”.`)
   }
 
   if (settings.rules.itsIts) {
-    // "its a/an/the" → it's
-    const itsA = /\bits\s+(a|an|the|not|been|going|time)\b/gi
-    let m: RegExpExecArray | null
-    while ((m = itsA.exec(source))) {
-      const quote = text.slice(m.index, m.index + m[0].length)
-      const replacement = `it's ${m[1]}`
-      push(out, p, text, m.index, quote, replacement, 'grammar', 'Possessive its → it’s', dialogue, allowDlg)
-    }
-    // "it's own/way/place" possessive
-    const itsOwn = /\bit's\s+(own|way|place|name|head|body|edge|side)\b/gi
-    while ((m = itsOwn.exec(source))) {
-      const quote = text.slice(m.index, m.index + m[0].length)
-      const replacement = `its ${m[1]}`
-      push(out, p, text, m.index, quote, replacement, 'grammar', 'it’s → possessive its', dialogue, allowDlg)
-    }
+    rule(/\b(its)\s+(?=(a|an|the|not|been|going to|time to)\b)/gi, 1, () => "it's",
+      () => '“It’s” with an apostrophe is short for “it is”.')
+    rule(/\b(it['\u2019]s)\s+own\b/gi, 1, () => 'its', () => '“Its” without an apostrophe shows that something belongs to it.')
+    // “on it’s way” belongs to it; “it’s way past midnight” does not.
+    rule(/\b(?:on|in|at|by|of|to|from|with|lost|found|made|took|changed)\s+(it['\u2019]s)\s+(?=(way|place|name|head|body|edge|side)\b)/gi, 1,
+      () => 'its', () => '“Its” without an apostrophe shows that something belongs to it.')
   }
 
   if (settings.rules.yourYoure) {
-    const yourWelcome = /\byour\s+(welcome|right|going|gonna|sure)\b/gi
-    let m: RegExpExecArray | null
-    while ((m = yourWelcome.exec(source))) {
-      const quote = text.slice(m.index, m.index + m[0].length)
-      const replacement = `you're ${m[1]}`
-      push(out, p, text, m.index, quote, replacement, 'grammar', 'your → you’re', dialogue, allowDlg)
-    }
+    // “your right hand” is fine; “your right.” and “your welcome to” are not.
+    const why = () => '“You’re” is short for “you are”.'
+    rule(/\b(your)\s+(?=welcome(\s+(to|here|back)\b|\s*[.,!?;"\u201D]|\s*$))/gi, 1, () => "you're", why)
+    rule(/\b(your)\s+(?=(right|sure)(\s+(about|that|you)\b|\s*[.,!?;"\u201D]|\s*$))/gi, 1, () => "you're", why)
+    rule(/\b(your)\s+(?=(going to|gonna|not going|being)\b)/gi, 1, () => "you're", why)
   }
 
   if (settings.rules.thenThan) {
-    const re = /\b(more|less|better|worse|bigger|smaller|older|younger|rather)\b([^.]{0,40}?)\bthen\b/gi
-    let m: RegExpExecArray | null
-    while ((m = re.exec(source))) {
-      const thenAt = m.index + m[0].toLowerCase().lastIndexOf('then')
-      const quote = text.slice(thenAt, thenAt + 4)
-      if (quote.toLowerCase() !== 'then') continue
-      push(out, p, text, thenAt, quote, 'than', 'grammar', 'Comparative takes than', dialogue, allowDlg)
-    }
+    // Only when something to compare with follows; “felt better then” is about time.
+    rule(/\b(?:more|less|better|worse|bigger|smaller|older|younger|taller|shorter|stronger|faster|rather)\b(?:\s+\w+){0,2}?\s+(then)\s+(?=(a|an|the|I|me|my|your|his|her|their|our|he|she|they|we|you|ever|usual|before|anyone|anything|any)\b)/gi, 1,
+      () => 'than', () => 'Comparisons use “than”; “then” is about time.')
   }
 
   if (settings.rules.simpleAgreement) {
-    const pairs: [RegExp, string, string][] = [
-      [/\bthey\s+was\b/gi, 'they were', 'Subject–verb agreement'],
-      [/\bwe\s+was\b/gi, 'we were', 'Subject–verb agreement'],
-      [/\byou\s+was\b/gi, 'you were', 'Subject–verb agreement'],
-      [/\bhe\s+were\b/gi, 'he was', 'Subject–verb agreement'],
-      [/\bshe\s+were\b/gi, 'she was', 'Subject–verb agreement'],
-      [/\bit\s+were\b/gi, 'it was', 'Subject–verb agreement'],
-    ]
-    for (const [re, replacement, why] of pairs) {
-      let m: RegExpExecArray | null
-      const r = new RegExp(re.source, re.flags)
-      while ((m = r.exec(source))) {
-        const quote = text.slice(m.index, m.index + m[0].length)
-        push(out, p, text, m.index, quote, replacement, 'grammar', why, dialogue, allowDlg)
-      }
-    }
+    const takes = (subject: string, verb: string) => `“${subject}” goes with “${verb}” here.`
+    rule(/(?<!\b(?:of|one of|neither of|each of|none of)\s)\b(they|we|you)\s+(was)\b/gi, 2, () => 'were', (m) => takes(m[1]!, 'were'))
+    rule(/\b(he|she|it)\s+(were)\b(?!\s*n['\u2019]t\s+for)/gi, 2,
+      (m) => (wishing(m.index) || /^\s*n['\u2019]t\b/.test(text.slice(m.index + m[0].length)) ? null : 'was'),
+      (m) => takes(m[1]!, 'was'))
+    rule(/(?<!\b(?:does|did|do|let|make|made|help|see|saw|hear|heard|and|nor|or|if|should|would|could|will|can|may|might|must|shall)\s)\b(he|she|it)\s+(don['\u2019]t|have|haven['\u2019]t)\b/gi, 2,
+      (m) => (wishing(m.index) || /(^|[.!?]\s+)$/.test(text.slice(0, m.index)) === false && /\b(than|that)\s+$/i.test(text.slice(0, m.index)) ? null
+        : /^don/i.test(m[2]!) ? "doesn't" : /n/i.test(m[2]!.slice(3)) ? "hasn't" : 'has'),
+      (m, fix) => takes(m[1]!, fix))
+    rule(/(?<!\b(?:and|or|nor|than|but|like)\s|[\p{L}]\.\s?)\b(I)\s+(has|is|are)\b/gu, 2, (m) => (m[2] === 'has' ? 'have' : 'am'), (_, fix) => takes('I', fix))
+    // “How about break another” needs the -ing form.
+    rule(/\b(?:how|what)\s+about\s+(break|take|make|get|go|try|have|give|find|buy|start|watch|play|write|read|eat|drink|ask|tell|call|see|do|bring|send|open|leave|walk|run|steal|burn|kill|build)\b(?=\s+(a|an|the|another|some|my|your|his|her|our|their|this|that|it|them|him|one)\b)/gi, 1,
+      (m) => {
+        const v = m[1]!.toLowerCase()
+        if (v === 'run') return 'running'
+        if (v === 'get') return 'getting'
+        return `${/[^e]e$/.test(v) ? v.slice(0, -1) : v}ing`
+      },
+      (_, fix) => `After “about”, use the “-ing” form: “${fix}”.`)
+    rule(/\b(?:too|so|very|how|that)?\s*\b(to)\s+(?=(much|many)\b)(?<=\b(?:is|was|are|were|be|it['\u2019]s|that['\u2019]s|way|far|not|much|little bit|bit)\s+to\s+)/gi, 1,
+      () => 'too', () => '“Too” means more than enough.')
+    rule(/\bto\s+(loose)\s+(?=(a|an|the|my|your|his|her|our|their|it|them|him|this|that)\b)/gi, 1,
+      () => 'lose', () => '“Lose” means to stop having; “loose” means not tight.')
   }
 
   return out

@@ -22,7 +22,7 @@ function push(
 }
 
 /** Deterministic mechanical copy checks. */
-export function offlineChecks(paras: Paragraph[]): EngineIssue[] {
+export function offlineChecks(paras: Paragraph[], spacing = true): EngineIssue[] {
   const out: EngineIssue[] = []
   for (const { index: p, text } of paras) {
     if (!text) continue
@@ -31,12 +31,12 @@ export function offlineChecks(paras: Paragraph[]): EngineIssue[] {
     const dw = /\b([A-Za-z][A-Za-z'-]*)\s+\1\b/g
     let m: RegExpExecArray | null
     while ((m = dw.exec(text))) {
-      push(out, p, m[0], m[1], 'Doubled word', m.index)
+      push(out, p, m[0], m[1]!, 'The same word is written twice.', m.index)
     }
 
     // double spaces
     const ds = / {2,}/g
-    while ((m = ds.exec(text))) {
+    while (spacing && (m = ds.exec(text))) {
       push(out, p, m[0], ' ', 'Double space', m.index)
     }
 
@@ -73,6 +73,8 @@ export function offlineChecks(paras: Paragraph[]): EngineIssue[] {
     while ((m = low.exec(text))) {
       const quote = m[0]
       const replacement = `. ${m[1].toUpperCase()}`
+      // Initials and shortened forms are followed by small letters.
+      if (/(^|[^\p{L}])(\p{L}|a\.m|p\.m|no|vol|p|pp|ch|fig|jr|sr)$/iu.test(text.slice(0, m.index))) continue
       push(out, p, quote, replacement, 'Sentence should start with a capital', m.index)
     }
   }

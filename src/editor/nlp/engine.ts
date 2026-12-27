@@ -1,7 +1,8 @@
 import type { EngineIssue } from '../../db/schema'
 import { offlineChecks } from '../offline'
-import type { Paragraph } from '../paragraphs'
+import { issueId, type Paragraph } from '../paragraphs'
 import { compromiseChecks } from './compromiseRules'
+import { findNames } from './names'
 import { precisionChecks } from './precision'
 import { retextChecks } from './retextRules'
 import type { GrammarSettings } from './settings'
@@ -39,21 +40,42 @@ function dedupe(issues: EngineIssue[], live: boolean): EngineIssue[] {
   return out
 }
 
+function apostropheMix(paragraphs: Paragraph[]): EngineIssue[] {
+  const count = (re: RegExp) => paragraphs.reduce((n, x) => n + (x.text.match(re)?.length ?? 0), 0)
+  const straight = count(/(?<=\p{L})'(?=\p{L})/gu)
+  const curly = count(/(?<=\p{L})\u2019(?=\p{L})/gu)
+  if (!straight || !curly) return []
+  const [odd, usual] = straight <= curly ? ["'", '\u2019'] : ['\u2019', "'"]
+  const out: EngineIssue[] = []
+  for (const { index: p, text } of paragraphs) {
+    for (const m of text.matchAll(new RegExp(`\\p{L}+${odd}\\p{L}+`, 'gu'))) {
+      const quote = m[0]
+      const replacement = quote.replaceAll(odd, usual)
+      out.push({
+        id: issueId(p, 'mechanical', quote), p, quote, replacement, type: 'mechanical',
+        why: `This chapter mostly uses ${usual === "'" ? 'straight' : 'curly'} apostrophes.`, start: m.index,
+      })
+    }
+  }
+  return out
+}
+
 /** Local grammar engine (safe to call from a worker or Node). */
 export async function runLocalEngine(input: EngineInput): Promise<EngineIssue[]> {
   const { paragraphs, knownWords, settings, signal, onProgress, live = false } = input
   const all: EngineIssue[] = []
   const total = Math.max(1, paragraphs.length)
   onProgress?.(0, total)
+  const known = new Set(knownWords)
+  const names = findNames(paragraphs.map((x) => x.text))
 
   for (let i = 0; i < paragraphs.length; i++) {
     if (signal?.aborted) throw new DOMException('Cancelled', 'AbortError')
     const para = paragraphs[i]!
-    const mechanical = offlineChecks([para])
-    all.push(...mechanical)
+    all.push(...offlineChecks([para], settings.rules.sentenceSpacing))
 
     if (settings.rules.spelling) {
-      all.push(...await spellingChecks(para.index, para.text, knownWords, settings.variant))
+      all.push(...await spellingChecks(para.index, para.text, known, settings.variant, para.italic, names))
     }
 
     all.push(...precisionChecks(para.index, para.text, settings))
@@ -64,6 +86,10 @@ export async function runLocalEngine(input: EngineInput): Promise<EngineIssue[]>
 
     onProgress?.(i + 1, total)
   }
+
+  // A chapter that mixes straight and curly apostrophes: list the odd ones out.
+  // This is tidiness, not grammar, so it is never marked while writing.
+  if (!live && settings.rules.contractions) all.push(...apostropheMix(paragraphs))
 
   return dedupe(all, live)
 }

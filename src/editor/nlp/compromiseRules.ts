@@ -1,6 +1,6 @@
 import type { EditorIssue } from '../../db/schema'
 import { issueId } from '../paragraphs'
-import { dialogueRanges, maskDialogue, offsetInRanges } from './dialogue'
+import { dialogueRanges, offsetInRanges } from './dialogue'
 import type { GrammarSettings } from './settings'
 
 /** Extra checks via compromise (high precision only). */
@@ -11,7 +11,7 @@ export async function compromiseChecks(
 ): Promise<EditorIssue[]> {
   if (!settings.rules.simpleAgreement) return []
   const dialogue = dialogueRanges(text)
-  const source = settings.checkDialogue ? text : maskDialogue(text, dialogue)
+  const source = text
   const { default: nlp } = await import('compromise')
   const doc = nlp(source)
   const out: EditorIssue[] = []
@@ -45,7 +45,7 @@ export async function compromiseChecks(
         quote: quote.slice(0, 120),
         replacement: quote,
         type: 'style',
-        why: 'Possible tense shift in past-tense narration',
+        why: 'This verb is in the present, while the rest of the paragraph is in the past.',
       })
     }
   }

@@ -24,17 +24,17 @@ export type GrammarSettings = {
 }
 
 export const RULE_DOCS: { id: RuleFamily; label: string; why: string; defaultOn: boolean }[] = [
-  { id: 'spelling', label: 'Spelling', why: 'Dictionary lookup with suggestions', defaultOn: true },
-  { id: 'repeatedWords', label: 'Repeated words', why: 'Flags “the the” style doubles', defaultOn: true },
-  { id: 'indefiniteArticle', label: 'A / an', why: 'Indefinite article before vowel sounds', defaultOn: true },
-  { id: 'contractions', label: 'Contractions', why: 'Odd or missing apostrophes in contractions', defaultOn: true },
-  { id: 'sentenceSpacing', label: 'Sentence spacing', why: 'Odd gaps between sentences', defaultOn: true },
+  { id: 'spelling', label: 'Spelling', why: 'Words that are not in the dictionary, with close suggestions', defaultOn: true },
+  { id: 'repeatedWords', label: 'Repeated words', why: 'The same word twice, as in “the the”', defaultOn: true },
+  { id: 'indefiniteArticle', label: 'A / an', why: '“An” before a vowel sound, “a” before other sounds', defaultOn: true },
+  { id: 'contractions', label: 'Apostrophes', why: 'Missing apostrophes, and chapters that mix two kinds', defaultOn: true },
+  { id: 'sentenceSpacing', label: 'Extra spaces', why: 'Two or more spaces in a row', defaultOn: true },
   { id: 'passive', label: 'Passive voice', why: 'Style only; narration, not dialogue', defaultOn: true },
-  { id: 'shouldOf', label: 'Should of', why: 'should/would/could of → have', defaultOn: true },
-  { id: 'itsIts', label: 'Its / it’s', why: 'High-precision its vs it’s swaps', defaultOn: true },
-  { id: 'yourYoure', label: 'Your / you’re', why: 'High-precision your vs you’re', defaultOn: true },
-  { id: 'thenThan', label: 'Then / than', why: 'Comparatives followed by then', defaultOn: true },
-  { id: 'simpleAgreement', label: 'Simple agreement', why: 'A few high-precision they was / he were cases', defaultOn: true },
+  { id: 'shouldOf', label: 'Should of', why: '“Should of” where “should have” is meant', defaultOn: true },
+  { id: 'itsIts', label: 'Its / it’s', why: '“Its” and “it’s” used for each other', defaultOn: true },
+  { id: 'yourYoure', label: 'Your / you’re', why: '“Your” and “you’re” used for each other', defaultOn: true },
+  { id: 'thenThan', label: 'Then / than', why: '“Then” and “than” used for each other', defaultOn: true },
+  { id: 'simpleAgreement', label: 'Verb forms', why: 'A verb in the wrong form, such as “they was” or “how about break”', defaultOn: true },
 ]
 
 const KEY = 'fabula.grammar.settings'

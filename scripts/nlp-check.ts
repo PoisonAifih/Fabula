@@ -70,7 +70,7 @@ async function check(text: string, known: string[] = []) {
 // a apple → an
 {
   const issues = await check('She ate a apple yesterday.')
-  const hit = issues.find((i) => /a apple/i.test(i.quote) || i.why.toLowerCase().includes('article'))
+  const hit = issues.find((i) => /a apple/i.test(i.quote) || i.replacement === 'an')
   assert.ok(hit, `expected a/an issue, got ${JSON.stringify(issues)}`)
   assert.ok(hit.quote && 'She ate a apple yesterday.'.includes(hit.quote))
 }
@@ -92,7 +92,7 @@ async function check(text: string, known: string[] = []) {
 // its / it's
 {
   const issues = await check('Its a fine day for walking.')
-  assert.ok(issues.some((i) => /its a/i.test(i.quote)))
+  assert.ok(issues.some((i) => i.type === 'grammar' && /^its$/i.test(i.quote)))
 }
 
 // Dialogue: grammar quiet, spelling still fires

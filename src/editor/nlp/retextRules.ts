@@ -1,6 +1,6 @@
 import type { EditorIssue, EngineIssue } from '../../db/schema'
 import { issueId } from '../paragraphs'
-import { dialogueRanges, maskDialogue, offsetInRanges } from './dialogue'
+import { dialogueRanges, offsetInRanges } from './dialogue'
 import type { GrammarSettings } from './settings'
 
 type VFileLike = {
@@ -22,8 +22,8 @@ export async function retextChecks(
   text: string,
   settings: GrammarSettings,
 ): Promise<EngineIssue[]> {
+  // The rules read the whole paragraph; results inside speech are dropped afterwards.
   const dialogue = dialogueRanges(text)
-  const source = settings.checkDialogue ? text : maskDialogue(text, dialogue)
 
   const plugins: { id: keyof GrammarSettings['rules']; load: () => Promise<unknown>; type: EditorIssue['type'] }[] = []
   if (settings.rules.repeatedWords) {
@@ -45,13 +45,6 @@ export async function retextChecks(
       id: 'contractions',
       type: 'grammar',
       load: () => import('retext-contractions').then((m) => m.default),
-    })
-  }
-  if (settings.rules.sentenceSpacing) {
-    plugins.push({
-      id: 'sentenceSpacing',
-      type: 'punctuation',
-      load: () => import('retext-sentence-spacing').then((m) => m.default),
     })
   }
   if (settings.rules.passive) {
@@ -85,7 +78,7 @@ export async function retextChecks(
   }
   processor = processor.use(retextStringify) as ReturnType<typeof u>
 
-  const file = await processor.process(source) as VFileLike
+  const file = await processor.process(text) as VFileLike
   const out: EngineIssue[] = []
 
   for (const msg of file.messages ?? []) {
@@ -97,20 +90,24 @@ export async function retextChecks(
     const isPassive = (msg.source ?? '').includes('passive') || (msg.ruleId ?? '').includes('passive')
     if (isPassive && offsetInRanges(start, dialogue)) continue
 
-    let quote = text.slice(start, end)
-    let at = start
-    if (!quote || !text.includes(quote)) {
-      quote = msg.actual ?? ''
-      if (!quote || !text.includes(quote)) continue
-      at = text.indexOf(quote)
-    }
-    const replacement = msg.expected?.[0] ?? quote
-    const type: EditorIssue['type'] = isPassive
-      ? 'style'
-      : (msg.source ?? '').includes('spacing')
-        ? 'punctuation'
-        : 'grammar'
-    const why = (msg.reason ?? 'Usage').replace(/\s+/g, ' ').trim()
+    const quote = text.slice(start, end)
+    if (!quote) continue
+    const expected = msg.expected ?? []
+    // Which kind of apostrophe is used is judged for the whole chapter, not here.
+    const straight = (x: string) => x.replace(/\u2019/g, "'")
+    if (expected.length && straight(expected[0]!) === straight(quote)) continue
+    const replacement = expected[0] ?? quote
+    const type: EditorIssue['type'] = isPassive ? 'style' : 'grammar'
+    const rule = msg.source ?? ''
+    const why = isPassive
+      ? 'Passive voice. Saying who did it often reads more directly.'
+      : rule.includes('repeated')
+        ? 'The same word is written twice.'
+        : rule.includes('indefinite')
+          ? `Use “${replacement}” here: “an” goes before a vowel sound, “a” before other sounds.`
+          : rule.includes('contractions')
+            ? `This looks like it is missing an apostrophe: “${replacement}”.`
+            : (msg.reason ?? 'Check this.').replace(/`/g, '').replace(/\s+/g, ' ').trim()
     out.push({
       id: issueId(p, type, quote),
       p,
@@ -118,8 +115,8 @@ export async function retextChecks(
       replacement,
       type,
       why,
-      start: at,
-      fixes: (msg.expected ?? []).slice(0, 3),
+      start,
+      fixes: expected.slice(0, 3),
     })
   }
   return out

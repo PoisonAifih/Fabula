@@ -62,7 +62,7 @@ function refine(issue: EngineIssue, text: string, start: number): Refined | null
     context = (/\S*$/.exec(text.slice(0, start))?.[0] ?? '') + quote
       + (/^\S*/.exec(text.slice(start + quote.length))?.[0] ?? '')
   }
-  if (/^(had\s+had|that\s+that)$/i.test(quote)) return null
+  if (/^(had\s+had|that\s+that)(?![\p{L}])/iu.test(quote)) return null
   return {
     start,
     end: start + quote.length,

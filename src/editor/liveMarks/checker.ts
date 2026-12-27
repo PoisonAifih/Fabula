@@ -2,6 +2,7 @@
 import type { Node as PmNode } from '@tiptap/pm/model'
 import type { EngineIssue } from '../../db/schema'
 import { runNlpInWorker } from '../nlp/client'
+import { findNames } from '../nlp/names'
 import type { GrammarSettings } from '../nlp/settings'
 import { hashPlain } from '../paragraphs'
 import { findMistakes, type Mistake } from './mistakes'
@@ -14,6 +15,8 @@ export type Block = {
   text: string
   /** Offsets taken by mentions; those are never marked. */
   atoms: [number, number][]
+  /** Italic ranges of the text. */
+  italic?: [number, number][]
 }
 
 export function blocksFromDoc(doc: PmNode): Block[] {
@@ -23,8 +26,12 @@ export function blocksFromDoc(doc: PmNode): Block[] {
     if (node.type.spec.code) return false
     let text = ''
     const atoms: [number, number][] = []
+    const italic: [number, number][] = []
     node.forEach((child) => {
-      if (child.isText) text += child.text
+      if (child.isText) {
+        if (child.marks.some((m) => m.type.name === 'italic')) italic.push([text.length, text.length + child.text!.length])
+        text += child.text
+      }
       else if (child.type.name === 'hardBreak') text += '\n'
       else {
         const label = child.type.name === 'mention' ? `@${child.attrs.label ?? child.attrs.id ?? ''}` : ''
@@ -33,7 +40,7 @@ export function blocksFromDoc(doc: PmNode): Block[] {
         text += label
       }
     })
-    out.push({ from: pos + 1, to: pos + node.nodeSize - 1, text, atoms })
+    out.push({ from: pos + 1, to: pos + node.nodeSize - 1, text, atoms, ...(italic.length ? { italic } : {}) })
     return false
   })
   return out
@@ -81,14 +88,19 @@ export async function checkBlocks(opts: {
   const prefix = hashPlain(JSON.stringify([
     settings.variant, settings.checkDialogue, settings.rules, knownWords,
   ])) + '\n'
-  const result = (block: Block, issues: EngineIssue[]) => (
-    { block, marks: marksForBlock(block, issues, ignored) }
-  )
+  // Names are judged over the whole chapter, so filter them after reading the cache.
+  const names = findNames(blocks.map((b) => b.text))
+  const result = (block: Block, issues: EngineIssue[]) => ({
+    block,
+    marks: marksForBlock(block, issues, ignored)
+      .filter((m) => m.type !== 'spelling' || !names.has(m.quote.replace(/['’]s$/, ''))),
+  })
+  const keyOf = (block: Block) => prefix + block.text + (block.italic ? JSON.stringify(block.italic) : '')
 
   const ready: { block: Block; marks: Marked[] }[] = []
   const missing: Block[] = []
   for (const block of blocks) {
-    const hit = cache.get(prefix + block.text)
+    const hit = cache.get(keyOf(block))
     if (hit) ready.push(result(block, hit))
     else missing.push(block)
   }
@@ -97,17 +109,17 @@ export async function checkBlocks(opts: {
   for (let i = 0; i < missing.length; i += BATCH) {
     if (stale()) return
     const batch = missing.slice(i, i + BATCH)
-    const texts = [...new Set(batch.map((b) => b.text))]
+    const unique = [...new Map(batch.map((b) => [keyOf(b), b])).entries()]
     const issues = await check({
-      paragraphs: texts.map((text, index) => ({ index, text })),
+      paragraphs: unique.map(([, b], index) => ({ index, text: b.text, italic: b.italic })),
       knownWords,
       settings,
       signal,
       live: true,
     })
     if (cache.size > CACHE_CAP) cache.clear()
-    texts.forEach((text, index) => cache.set(prefix + text, issues.filter((x) => x.p === index)))
+    unique.forEach(([key], index) => cache.set(key, issues.filter((x) => x.p === index)))
     if (stale()) return
-    onBlocks(batch.map((b) => result(b, cache.get(prefix + b.text) ?? [])))
+    onBlocks(batch.map((b) => result(b, cache.get(keyOf(b)) ?? [])))
   }
 }

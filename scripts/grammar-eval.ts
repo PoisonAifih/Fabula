@@ -207,11 +207,12 @@ async function loadEngine(editor: string) {
   const live = fs.existsSync(path.join(editor, 'liveMarks', 'mistakes.ts'))
     ? await load('liveMarks/mistakes.ts') : null
   const settings = {
-    variant: 'en-US', checkDialogue: false, browserSpellcheck: false, markWhileWriting: true,
+    variant: 'en-US', checkDialogue: args.includes('--dialogue'), browserSpellcheck: false, markWhileWriting: true,
     rules: Object.fromEntries(RULE_DOCS.map((r: { id: string; defaultOn: boolean }) => [r.id, r.defaultOn])),
   }
+  const extra = opt('extra') ? (await import(pathToFileURL(opt('extra')!).href)).default : null
   /** What the writer would see marked, one list per paragraph. */
-  return async (items: Item[]): Promise<Flag[][]> => {
+  const base = async (items: Item[]): Promise<Flag[][]> => {
     const out: Flag[][] = []
     // Batched, as the editor does, so one long source is not one long list.
     for (let i = 0; i < items.length; i += 40) {
@@ -240,6 +241,8 @@ async function loadEngine(editor: string) {
     }
     return out
   }
+  // Another checker can be laid over ours (or replace it) to compare engines.
+  return async (items: Item[]) => (extra ? extra(items, await base(items), opt('mode')) : base(items))
 }
 
 // ---------------------------------------------------------------- scoring
@@ -373,7 +376,7 @@ if (args.includes('--job')) {
   fs.writeFileSync(opt('out')!, JSON.stringify(result))
 } else {
   const splits: Split[] = opt('split') ? [opt('split') as Split] : ['tune', 'held']
-  const outDir = path.join(corpus.DATA, '..', 'work', 'results', opt('rev') ?? opt('name') ?? 'current')
+  const outDir = path.join(corpus.DATA, '..', 'work', 'results', opt('name') ?? opt('rev') ?? 'current')
   fs.mkdirSync(outDir, { recursive: true })
   const jobs = splits.flatMap((split) => sourceIds(split).map((id) => ({ split, id })))
   // Fetch anything missing once, before the jobs run side by side.
@@ -388,7 +391,7 @@ if (args.includes('--job')) {
       await new Promise<void>((resolve, reject) => {
         spawn(process.execPath, [
           ...process.execArgv, process.argv[1]!, '--job', job.id, '--split', job.split, '--out', out,
-          ...(opt('rev') ? ['--rev', opt('rev')!] : []),
+          ...(args.includes('--dialogue') ? ['--dialogue'] : []), ...['rev', 'extra', 'mode'].flatMap((k) => (opt(k) ? [`--${k}`, opt(k)!] : [])),
         ], { stdio: 'inherit' }).on('exit', (code) => (code ? reject(new Error(`${job.id} failed`)) : resolve()))
       })
       done.set(`${job.split} ${job.id}`, JSON.parse(fs.readFileSync(out, 'utf8')))

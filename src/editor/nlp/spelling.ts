@@ -74,72 +74,177 @@ async function ensureSpellers() {
   await loading
 }
 
-function speller(variant: EnglishVariant): Spell {
-  return (variant === 'en-GB' ? spellGb : spellUs) ?? spellUs!
+/** One word: letters and accents, with apostrophes and single hyphens inside it. */
+const WORD_RE = /\p{L}[\p{L}\p{M}'\u2019]*(?:-[\p{L}\p{M}'\u2019]+)*/gu
+
+/** Clipped speech written with the apostrophe in front: ’em, ’cause, ’twas. */
+const CLIPPED = new Set(['em', 'im', 'er', 'cause', 'cos', 'til', 'till', 'tis', 'twas', 'twere', 'twill', 'twould', 'round', 'bout', 'fore', 'gainst', 'neath', 'mongst', 'un', 'ere', 'ave', 'ad', 'ome', 'alf', 'ouse', 'ead', 'im', 'e'])
+
+/** Second halves that join a word to make a compound, as in “harbourmaster”. */
+const HEADS = /^(master|mistress|man|men|woman|women|folk|boy|girl|member|members|house|side|yard|light|less|like|work|room|boat|wood|stone|land|ward|wards|mate|fish|bird|fire|place|keeper|maker|smith|board|shore|water|field|time|weed|lamp|hand|post|yards|houses|boats|masters|keepers)$/
+
+const bare = (w: string) => w.normalize('NFD').replace(/\p{M}/gu, '')
+
+function accepts(spell: Spell, word: string): boolean {
+  if (spell.correct(word) || spell.correct(bare(word))) return true
+  // Hyphenated words are fine when every part is.
+  return word.includes('-') && word.split('-').every((part) => part.length < 2 || spell.correct(part))
 }
 
-/** Letters with accents and curly apostrophes stay inside one word. */
-const WORD_RE = /\p{L}[\p{L}\p{M}'\u2019-]*/gu
-
-/** Two swapped letters (“teh”) are the likeliest typo; the dictionary often misses them. */
-function swapped(word: string, spell: Spell): string[] {
+/** Spellings that are meant: clipped speech, compounds, shortened forms. */
+function written(spell: Spell, gb: Spell, word: string, before: string, after: string): boolean {
   const lower = word.toLowerCase()
-  const out: string[] = []
-  for (let i = 0; i + 1 < lower.length; i++) {
-    const next = lower.slice(0, i) + lower[i + 1] + lower[i] + lower.slice(i + 2)
-    if (next !== lower && spell.correct(next)) {
-      out.push(word[0] === lower[0] ? next : next[0]!.toUpperCase() + next.slice(1))
+  const any = (w: string) => accepts(spell, w) || accepts(gb, w)
+  if ((before === "'" || before === '\u2019') && (CLIPPED.has(lower) || any(`h${lower}`))) return true
+  // goin’, th’, o’ and the like.
+  if ((after === "'" || after === '\u2019') && (lower.length <= 2 || (lower.endsWith('in') && any(`${word}g`)))) return true
+  const parts = lower.split("'")
+  if (parts.length > 2) return true // fo'c'sle, bo's'n
+  if (parts.length === 2) {
+    const [head, tail] = parts as [string, string]
+    // y'know, d'you, t'other, o'er, ma'am, e'en
+    if (head.length <= 1 && tail.length >= 2 && any(tail)) return true
+    if (/^(ma'am|o'er|e'er|e'en|ne'er|y'all|ha'penny|cap'n|s'pose|c'mon)$/.test(lower)) return true
+  }
+  for (let i = 4; i <= lower.length - 3; i++) {
+    if (HEADS.test(lower.slice(i)) && any(lower.slice(0, i))) return true
+  }
+  return false
+}
+
+/** Edits between two words, counting a swap of neighbours as one. */
+function distance(a: string, b: string): number {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)])
+  for (let j = 0; j <= b.length; j++) d[0]![j] = j
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      let best = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + cost)
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) best = Math.min(best, d[i - 2]![j - 2]! + 1)
+      d[i]![j] = best
     }
   }
+  return d[a.length]![b.length]!
+}
+
+const suggested = new Map<string, string[]>()
+
+/** Only words that are close; nothing is better than a silly guess. */
+function suggestions(word: string, variant: EnglishVariant, spell: Spell): string[] {
+  const key = `${variant}|${word}`
+  const hit = suggested.get(key)
+  if (hit) return hit
+  const lower = word.toLowerCase()
+  const match = (s: string) => (
+    word[0] === lower[0] ? s : s[0]!.toUpperCase() + s.slice(1)
+  )
+  // Two swapped letters (“teh”) are the likeliest typo; the dictionary often misses them.
+  const swapped: string[] = []
+  for (let i = 0; i + 1 < lower.length; i++) {
+    const next = lower.slice(0, i) + lower[i + 1] + lower[i] + lower.slice(i + 2)
+    if (next !== lower && spell.correct(next)) swapped.push(match(next))
+  }
+  const limit = lower.length <= 5 ? 1 : 2
+  const out = [...new Set([...swapped, ...spell.suggest(word)])]
+    .filter((s) => distance(lower, s.toLowerCase()) <= limit)
+    .slice(0, 3)
+  if (suggested.size > 4000) suggested.clear()
+  suggested.set(key, out)
   return out
+}
+
+type Token = { word: string; start: number; unknown: boolean; hint?: boolean }
+
+/**
+ * Words that sit among other unknown words are another language or an invented
+ * one, not typing slips: three close together, or italics that are mostly unknown.
+ */
+function foreign(tokens: Token[], text: string, italic: [number, number][]): Set<number> {
+  const skip = new Set<number>()
+  for (const [from, to] of italic) {
+    const inside = tokens.filter((t) => t.start >= from && t.start < to)
+    const unknown = inside.filter((t) => t.unknown)
+    if (inside.length > 1 && unknown.length * 2 >= inside.length) for (const t of unknown) skip.add(t.start)
+  }
+  let run: Token[] = []
+  let gap = 0
+  const close = () => {
+    if (run.length >= 3) for (const t of run) skip.add(t.start)
+    run = []
+    gap = 0
+  }
+  tokens.forEach((t, i) => {
+    const prev = tokens[i - 1]
+    const broken = prev && /[.!?"\u201C\u201D]/.test(text.slice(prev.start + prev.word.length, t.start))
+    if (broken) close()
+    if (t.unknown) { run.push(t); gap = 0 } else if (run.length && ++gap > 1) close()
+  })
+  close()
+  return skip
 }
 
 export async function spellingChecks(
   p: number,
   text: string,
-  knownWords: string[],
+  knownWords: string[] | Set<string>,
   variant: EnglishVariant,
+  italic: [number, number][] = [],
+  names: ReadonlySet<string> = new Set(),
 ): Promise<EngineIssue[]> {
   await ensureSpellers()
-  const spell = speller(variant)
-  const known = new Set(knownWords)
-  const out: EngineIssue[] = []
-  let m: RegExpExecArray | null
-  const re = new RegExp(WORD_RE.source, WORD_RE.flags)
-  while ((m = re.exec(text))) {
+  const british = variant === 'en-GB'
+  const spell = (british ? spellGb : spellUs)!
+  const known = knownWords instanceof Set ? knownWords : new Set(knownWords)
+  const tokens: Token[] = []
+  for (const m of text.matchAll(WORD_RE)) {
     // Closing quotes and cut-off dashes are not part of the word.
     const word = m[0].replace(/['\u2019-]+$/, '')
     const start = m.index
+    const token: Token = { word, start, unknown: false }
+    tokens.push(token)
     if (word.length < 2) continue
-    if (/\d/.test(word)) continue
+    if (/\d/.test(text[start - 1] ?? '') || /\d/.test(text[start + word.length] ?? '')) continue
     if (/^https?:/i.test(text.slice(Math.max(0, start - 8), start + word.length))) continue
-    if (/^\p{Lu}/u.test(word) && start > 0) {
-      const prev = text.slice(0, start).trimEnd()
-      const afterBreak = !prev
-        || /[.!?]"?$/.test(prev)
-        || /["\u201C\u2018]$/.test(prev)
-        || /\n$/.test(prev)
-      if (!afterBreak) continue
-    }
+    if (text[start - 1] === '@') continue
     const plain = word.replace(/\u2019/g, "'")
     const stem = plain.replace(/'s$/i, '')
     if (isKnownWord(word, known) || isKnownWord(plain, known) || isKnownWord(stem, known)) continue
-    // Accented forms of dictionary words (café, naïve) are fine.
-    if (spell.correct(plain) || spell.correct(plain.normalize('NFD').replace(/\p{M}/gu, ''))) continue
-    if (plain.includes('-') && plain.split('-').every((part) => isKnownWord(part, known) || spell.correct(part))) continue
-    const suggestions = [...new Set([...swapped(plain, spell), ...spell.suggest(plain)])]
-    const replacement = suggestions[0] ?? word
-    const quote = word
-    if (!text.includes(quote)) continue
+    if (names.has(stem) || names.has(word)) continue
+    if (accepts(spell, plain) || accepts(spell, stem)) continue
+    if (/^\p{Lu}/u.test(word) && start > 0) {
+      const before = text.slice(0, start).trimEnd()
+      if (before && !/[.!?]["\u201D\u2019']?$/.test(before) && !/["\u201C\u2018]$/.test(before)) continue
+    }
+    if (written(spell, spellGb!, stem, text[start - 1] ?? '', text[start + word.length] ?? '')) continue
+    // British spelling in American English is a choice, not a mistake.
+    if (!british && accepts(spellGb!, stem)) { token.hint = true; continue }
+    token.unknown = true
+  }
+  const skip = foreign(tokens, text, italic)
+  const out: EngineIssue[] = []
+  for (const { word, start, unknown, hint } of tokens) {
+    if (hint) {
+      const fix = suggestions(word, variant, spell)
+      if (!fix.length) continue
+      out.push({
+        id: issueId(p, 'style', word), p, quote: word, replacement: fix[0]!, type: 'style',
+        why: `British spelling. American English usually writes “${fix[0]}”.`, start, fixes: fix,
+      })
+    }
+    if (!unknown || skip.has(start)) continue
+    const plain = word.replace(/\u2019/g, "'")
+    const curly = word.includes('\u2019') || (!word.includes("'") && text.includes('\u2019'))
+    // Keep the writer's own kind of apostrophe.
+    const fixes = suggestions(plain, variant, spell).map((s) => (curly ? s.replace(/'/g, '\u2019') : s))
     out.push({
-      id: issueId(p, 'spelling', quote),
+      id: issueId(p, 'spelling', word),
       p,
-      quote,
-      replacement,
+      quote: word,
+      replacement: fixes[0] ?? word,
       type: 'spelling',
-      why: suggestions[0] ? `Did you mean “${suggestions[0]}”?` : 'Unknown word',
+      why: fixes[0] ? `Did you mean “${fixes[0]}”?` : 'This word is not in the dictionary.',
       start,
-      fixes: suggestions.slice(0, 3),
+      fixes,
     })
   }
   return out

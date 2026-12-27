@@ -1,7 +1,7 @@
 /** Top-level TipTap blocks treated as paragraphs for the editor. */
 const BLOCKS = new Set(['paragraph', 'heading', 'blockquote'])
 
-function inlinePlain(nodes: unknown[] | undefined): string {
+function inlinePlain(nodes: unknown[] | undefined, italic?: [number, number][]): string {
   if (!nodes) return ''
   let out = ''
   for (const node of nodes) {
@@ -9,35 +9,49 @@ function inlinePlain(nodes: unknown[] | undefined): string {
     const n = node as {
       type?: string; text?: string; content?: unknown[]
       attrs?: { label?: string; id?: string }
+      marks?: { type?: string }[]
     }
     if (n.type === 'hardBreak') { out += '\n'; continue }
     if (n.type === 'mention') {
       out += `@${n.attrs?.label ?? n.attrs?.id ?? ''}`
       continue
     }
-    if (typeof n.text === 'string') out += n.text
+    if (typeof n.text === 'string') {
+      if (n.marks?.some((m) => m.type === 'italic')) italic?.push([out.length, out.length + n.text.length])
+      out += n.text
+    }
     if (Array.isArray(n.content)) out += inlinePlain(n.content)
   }
   return out
 }
 
-export type Paragraph = { index: number; text: string }
+export type Paragraph = {
+  index: number
+  text: string
+  /** Text ranges set in italics, where foreign words usually are. */
+  italic?: [number, number][]
+}
 
 export function paragraphsFromTipTapJson(raw: string): Paragraph[] {
   try {
     const doc = JSON.parse(raw) as { content?: unknown[] }
     const out: Paragraph[] = []
+    const add = (content: unknown[] | undefined) => {
+      const italic: [number, number][] = []
+      const text = inlinePlain(content, italic)
+      out.push({ index: out.length, text, ...(italic.length ? { italic } : {}) })
+    }
     const walk = (nodes: unknown[] | undefined) => {
       if (!nodes) return
       for (const node of nodes) {
         if (!node || typeof node !== 'object') continue
         const n = node as { type?: string; content?: unknown[] }
         if (n.type && BLOCKS.has(n.type)) {
-          out.push({ index: out.length, text: inlinePlain(n.content) })
+          add(n.content)
         } else if (n.type === 'bulletList' || n.type === 'orderedList') {
           walk(n.content)
         } else if (n.type === 'listItem') {
-          out.push({ index: out.length, text: inlinePlain(n.content) })
+          add(n.content)
         } else if (n.content) {
           walk(n.content)
         }

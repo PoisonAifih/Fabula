@@ -1,25 +1,29 @@
 export type CharRange = { start: number; end: number }
 
-/** Ranges of quoted dialogue (straight and curly). */
+/**
+ * Ranges of quoted speech. Apostrophes never open or close it: a single quote
+ * only counts where no apostrophe could stand. Speech with no closing mark runs
+ * to the end of the paragraph, as when one speaker carries on into the next.
+ */
 export function dialogueRanges(text: string): CharRange[] {
   const out: CharRange[] = []
-  const pairs: [string, string][] = [
-    ['"', '"'],
-    ['\u201C', '\u201D'],
-    ['\u2018', '\u2019'],
-    ["'", "'"],
-  ]
-  for (const [open, close] of pairs) {
-    let i = 0
-    while (i < text.length) {
-      const start = text.indexOf(open, i)
-      if (start < 0) break
-      const end = text.indexOf(close, start + open.length)
-      if (end < 0) break
-      out.push({ start, end: end + close.length })
-      i = end + close.length
+  const scan = (open: RegExp, close: RegExp) => {
+    open.lastIndex = 0
+    let m: RegExpExecArray | null
+    while ((m = open.exec(text))) {
+      close.lastIndex = m.index + m[0].length
+      const end = close.exec(text)
+      const stop = end ? end.index + end[0].length : text.length
+      out.push({ start: m.index, end: stop })
+      open.lastIndex = stop
     }
   }
+  scan(/"/g, /"/g)
+  scan(/\u201C/g, /\u201D/g)
+  // ‘Single quoted’ speech: the closing mark is never followed by a letter, and follows punctuation.
+  scan(/(?<![\p{L}\p{N}])\u2018(?=\p{L})(?!(?:em|tis|twas|til|cause|round|bout)(?!\p{L}))/gu, /(?<=[.,!?;:\u2014\u2026-])\u2019(?!\p{L})/gu)
+  // The same with straight marks, only when both ends are unmistakable.
+  scan(/(?<![^\s([\u2014-])'(?=\p{Lu})(?=[^']*[.,!?;\u2014-]'(?!\p{L}))/gu, /(?<=[.,!?;\u2014-])'(?!\p{L})/gu)
   out.sort((a, b) => a.start - b.start)
   const merged: CharRange[] = []
   for (const r of out) {
