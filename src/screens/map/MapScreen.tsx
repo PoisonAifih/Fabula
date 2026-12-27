@@ -33,6 +33,9 @@ import { formatStoryRange, type TimeMode } from '../../lib/time'
 import { useTheme } from '../../theme/useTheme'
 import './map.css'
 import { Circle, Flag, Gem, Map as MapIcon, MapPin, Plus, RectangleHorizontal, StickyNote, type LucideIcon } from 'lucide-react'
+import Button from '../../ui/Button'
+import { Dialog } from '../../ui/Popup'
+import { Field, Input, Select, Textarea } from '../../ui/Field'
 
 function paintBoardInk(color: string, theme: string) {
   if (theme !== 'obsidian') return color
@@ -202,7 +205,7 @@ function EntityPin({ data, selected }: NodeProps & { data: PinData }) {
           >
             {ent?.name ?? 'Card'}
           </strong>
-          <textarea
+          <Textarea
             defaultValue={ent?.body ?? ''}
             onBlur={(e) => {
               if (!ent || !data.onNoteChange) return
@@ -365,7 +368,7 @@ function MapInner({ project }: { project: Project }) {
       <aside className="map-rail">
         <div className="map-rail-head">
           <h2 className="section-label"><MapIcon size={20} /> Map</h2>
-          <button type="button" className="btn" onClick={() => setCreating(true)}><Plus size={16} /> New board</button>
+          <Button size="small" onClick={() => setCreating(true)}><Plus size={16} /> New board</Button>
         </div>
         {boards.length === 0 ? (
           <p className="hand empty-hint">No cork boards yet.</p>
@@ -687,16 +690,14 @@ function BoardView({
   return (
     <>
       <div className="map-meta-bar">
-        <label className="field">
-          <span>Board name</span>
-          <input
+        <Field label="Board name">
+          <Input
             defaultValue={board.name}
             onBlur={(e) => e.target.value.trim() && updateBoard(board.id, { name: e.target.value.trim() })}
           />
-        </label>
-        <button
-          type="button"
-          className="btn danger-ghost"
+        </Field>
+        <Button
+          variant="danger"
           onClick={async () => {
             if (!confirm(`Discard the board "${board.name}"?`)) return
             await deleteBoard(board.id)
@@ -704,16 +705,14 @@ function BoardView({
           }}
         >
           Delete board
-        </button>
+        </Button>
       </div>
 
       <div className="map-toolbar">
-        <button type="button" className={`btn ${drawerOpen ? 'primary' : ''}`} onClick={() => setDrawerOpen((v) => !v)}>
+        <Button variant={drawerOpen ? 'primary' : 'normal'} onClick={() => setDrawerOpen((v) => !v)}>
           Pin to board
-        </button>
-        <button
-          type="button"
-          className="btn"
+        </Button>
+        <Button
           disabled={selectedIds.length !== 2}
           onClick={() => {
             if (selectedIds.length !== 2) return
@@ -721,15 +720,14 @@ function BoardView({
           }}
         >
           Tie string
-        </button>
-        <button
-          type="button"
-          className={`btn ${showImplied ? 'primary' : ''}`}
+        </Button>
+        <Button
+          variant={showImplied ? 'primary' : 'normal'}
           onClick={() => setShowImplied((v) => !v)}
         >
           Show implied links
-        </button>
-        <button type="button" className="btn" onClick={() => fitView({ padding: 0.2, duration: 200 })}>Fit view</button>
+        </Button>
+        <Button onClick={() => fitView({ padding: 0.2, duration: 200 })}>Fit view</Button>
         <span className="hint">Shift-drag to box-select · Delete removes pins from the board</span>
       </div>
 
@@ -869,7 +867,7 @@ function BoardView({
             <div className="map-edge-pop-title">String</div>
             <label>
               Label
-              <input
+              <Input
                 defaultValue={edgeEdit.label ?? ''}
                 onBlur={(e) => void updateBoardEdge(board.id, edgeEdit.id, {
                   label: e.target.value.trim() || undefined,
@@ -890,7 +888,7 @@ function BoardView({
             </div>
             <label>
               Style
-              <select
+              <Select
                 value={edgeEdit.style ?? 'string'}
                 onChange={(e) => void updateBoardEdge(board.id, edgeEdit.id, {
                   style: e.target.value as BoardEdgeStyle,
@@ -899,7 +897,7 @@ function BoardView({
                 <option value="string">String</option>
                 <option value="dashed">Dashed</option>
                 <option value="thread">Thread</option>
-              </select>
+              </Select>
             </label>
             <button
               type="button"
@@ -1021,7 +1019,7 @@ function PinDrawer({
           </button>
         ))}
       </div>
-      <input
+      <Input
         placeholder="Search…"
         value={q}
         onChange={(e) => setQ(e.target.value)}
@@ -1033,7 +1031,7 @@ function PinDrawer({
             {r.onBoard ? (
               <span className="hint">on board</span>
             ) : (
-              <button type="button" className="btn" onClick={() => onPin(r.kind, r.refId)}>Pin</button>
+              <Button onClick={() => onPin(r.kind, r.refId)}>Pin</Button>
             )}
           </li>
         ))}
@@ -1046,14 +1044,13 @@ function PinDrawer({
       </ul>
       {canCreateCharacter && (
         <div className="map-create-mini">
-          <input
+          <Input
             placeholder="New character name"
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
-          <button
-            type="button"
-            className="btn primary"
+          <Button
+            variant="primary"
             disabled={!name.trim() || busy}
             onClick={async () => {
               const trimmed = name.trim()
@@ -1069,19 +1066,18 @@ function PinDrawer({
             }}
           >
             Create & pin
-          </button>
+          </Button>
         </div>
       )}
       {canCreateEvent && (
         <div className="map-create-mini">
-          <input
+          <Input
             placeholder="New event name"
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
-          <button
-            type="button"
-            className="btn primary"
+          <Button
+            variant="primary"
             disabled={!name.trim() || busy}
             onClick={async () => {
               const trimmed = name.trim()
@@ -1107,25 +1103,24 @@ function PinDrawer({
             }}
           >
             Create & pin
-          </button>
+          </Button>
         </div>
       )}
       {canCreateEntity && (
         <div className="map-create-mini">
-          <input
+          <Input
             placeholder={`New ${tab === 'note' ? 'card' : tab} name`}
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
-          <textarea
+          <Textarea
             placeholder="Body"
             value={body}
             onChange={(e) => setBody(e.target.value)}
             rows={3}
           />
-          <button
-            type="button"
-            className="btn primary"
+          <Button
+            variant="primary"
             disabled={!name.trim() || busy}
             onClick={async () => {
               const trimmed = name.trim()
@@ -1142,7 +1137,7 @@ function PinDrawer({
             }}
           >
             Create & pin
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -1168,35 +1163,32 @@ function EntityPanel({
     <aside className="map-entity-panel">
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
         <h3>{entity.kind === 'note' ? 'card' : entity.kind}</h3>
-        <button type="button" className="btn" onClick={onClose}>Close</button>
+        <Button onClick={onClose}>Close</Button>
       </div>
-      <label className="field">
-        <span>Name</span>
-        <input
+      <Field label="Name">
+        <Input
           value={name}
           onChange={(e) => setName(e.target.value)}
           onBlur={() => {
             void updateEntity(entity.id, { name: name.trim() || 'Untitled' }).then(onChanged)
           }}
         />
-      </label>
-      <label className="field">
-        <span>Body</span>
-        <textarea
+      </Field>
+      <Field label="Body">
+        <Textarea
           value={body}
           onChange={(e) => setBody(e.target.value)}
           onBlur={() => {
             void updateEntity(entity.id, { body }).then(onChanged)
           }}
         />
-      </label>
+      </Field>
       <p className="hint">
         Appears on boards:{' '}
         {boards.length === 0 ? '—' : boards.map((b) => b.name).join(', ')}
       </p>
-      <button
-        type="button"
-        className="btn danger-ghost"
+      <Button
+        variant="danger"
         onClick={async () => {
           if (!confirm(`Delete "${entity.name}"? It will leave every board.`)) return
           await deleteEntity(entity.id)
@@ -1204,7 +1196,7 @@ function EntityPanel({
         }}
       >
         Delete
-      </button>
+      </Button>
     </aside>
   )
 }
@@ -1220,11 +1212,11 @@ function VeilForm({
 }) {
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
+  const leave = () => { if (!name.trim() || confirm('Discard what you typed?')) onCancel() }
   return (
-    <div className="map-veil" onClick={onCancel}>
+    <Dialog className="map-veil" label={title} onClose={leave}>
       <form
         className="parchment-card map-veil-card"
-        onClick={(e) => e.stopPropagation()}
         onSubmit={async (e) => {
           e.preventDefault()
           if (!name.trim() || busy) return
@@ -1235,21 +1227,20 @@ function VeilForm({
       >
         <div className="map-veil-head">
           <h2>{title}</h2>
-          <button type="button" className="btn" onClick={onCancel}>Close</button>
+          <Button onClick={leave}>Close</Button>
         </div>
-        <label className="field">
-          <span>Name</span>
-          <input
-            autoFocus
+        <Field label="Name">
+          <Input
+            data-autofocus
             value={name}
             placeholder={placeholder}
             onChange={(e) => setName(e.target.value)}
           />
-        </label>
-        <button type="submit" className="btn primary" disabled={!name.trim() || busy}>
+        </Field>
+        <Button type="submit" variant="primary" disabled={!name.trim() || busy}>
           {submitLabel}
-        </button>
+        </Button>
       </form>
-    </div>
+    </Dialog>
   )
 }

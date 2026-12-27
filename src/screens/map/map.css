@@ -47,7 +47,6 @@
   flex-wrap: wrap;
 }
 .map-rail-head .section-label { flex: 1; margin: 0; }
-.map-rail .btn { padding: 0.25rem 0.55rem; font-size: 0.72rem; }
 .map-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; min-width: 0; }
 .map-list > li { min-width: 0; }
 .map-item {
