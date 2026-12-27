@@ -29,7 +29,7 @@ type BondKind =
   | 'parent_of' | 'child_of'
   | 'adopted_parent_of' | 'adopted_child_of'
   | 'distant_ancestor_of' | 'distant_descendant_of'
-  | 'spouse' | 'partner' | 'sibling' | 'rival' | 'other'
+  | 'spouse' | 'partner' | 'sibling' | 'cousin' | 'rival' | 'other'
 
 const BOND_OPTIONS: { id: BondKind; label: string }[] = [
   { id: 'parent_of', label: 'is parent of' },
@@ -41,6 +41,7 @@ const BOND_OPTIONS: { id: BondKind; label: string }[] = [
   { id: 'spouse', label: 'spouse of' },
   { id: 'partner', label: 'partner of' },
   { id: 'sibling', label: 'sibling of' },
+  { id: 'cousin', label: 'cousin of' },
   { id: 'rival', label: 'rival of' },
   { id: 'other', label: 'other' },
 ]
@@ -56,6 +57,7 @@ function bondToRelation(selfId: ID, otherId: ID, bond: BondKind): { fromId: ID; 
     case 'spouse': return { fromId: selfId, toId: otherId, type: 'spouse' }
     case 'partner': return { fromId: selfId, toId: otherId, type: 'partner' }
     case 'sibling': return { fromId: selfId, toId: otherId, type: 'sibling' }
+    case 'cousin': return { fromId: selfId, toId: otherId, type: 'cousin' }
     case 'rival': return { fromId: selfId, toId: otherId, type: 'rival' }
     case 'other': return { fromId: selfId, toId: otherId, type: 'other' }
   }

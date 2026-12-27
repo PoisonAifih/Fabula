@@ -67,7 +67,7 @@ export function listCharacters(projectId: ID) {
   return db.characters.where('projectId').equals(projectId).filter((c) => !c.deletedAt).sortBy('name')
 }
 
-const SYMMETRIC: RelationType[] = ['spouse', 'partner', 'sibling', 'rival']
+const SYMMETRIC: RelationType[] = ['spouse', 'partner', 'sibling', 'cousin', 'rival']
 
 export function isDuplicateRelation(
   existing: Relation[],

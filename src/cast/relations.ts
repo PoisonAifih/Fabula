@@ -6,7 +6,7 @@ import type {
 } from './types'
 
 const ALLOWED = new Set<DetectedRelationType>([
-  'parent', 'child', 'spouse', 'sibling', 'partner', 'rival', 'other',
+  'parent', 'child', 'spouse', 'sibling', 'cousin', 'partner', 'rival', 'other',
 ])
 
 export function mapDetectedRelation(
@@ -18,10 +18,8 @@ export function mapDetectedRelation(
   if (type === 'child') {
     return { fromKey: toKey, toKey: fromKey, type: 'parent', label }
   }
-  const t: RelationType = type === 'parent' || type === 'spouse' || type === 'sibling'
-    || type === 'partner' || type === 'rival' || type === 'other'
-    ? type
-    : 'other'
+  // Story detection can arrive with a word this version does not know.
+  const t: RelationType = ALLOWED.has(type) ? type : 'other'
   return { fromKey, toKey, type: t, label }
 }
 

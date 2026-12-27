@@ -96,7 +96,7 @@ export interface Character extends Scoped {
 
 export type RelationType =
   | 'parent' | 'spouse' | 'sibling' | 'adopted' | 'partner' | 'rival' | 'other'
-  | 'descendant'
+  | 'descendant' | 'cousin'
 
 export interface Relation extends Scoped {
   fromId: ID

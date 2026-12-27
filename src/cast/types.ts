@@ -3,7 +3,7 @@ import type { Character, ID, RelationType } from '../db/schema'
 export type Importance = 'major' | 'minor' | 'mention'
 
 export type DetectedRelationType =
-  | 'parent' | 'child' | 'spouse' | 'sibling' | 'partner' | 'rival' | 'other'
+  | 'parent' | 'child' | 'spouse' | 'sibling' | 'cousin' | 'partner' | 'rival' | 'other'
 
 export type ChunkCharacter = {
   name: string

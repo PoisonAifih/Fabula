@@ -150,7 +150,7 @@ function TreesInner({ project }: { project: Project }) {
 }
 
 /** Lines drawn as a bracket over two people of one generation. */
-const BRACKETED: RelationType[] = ['sibling']
+const BRACKETED: RelationType[] = ['sibling', 'cousin']
 
 const TREE_MIN_ZOOM = 0.2
 const TREE_MAX_ZOOM = 2
@@ -1038,6 +1038,7 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
             ))}
             <button type="button" role="menuitem" onClick={() => openRelative('spouse')}>Add spouse</button>
             <button type="button" role="menuitem" onClick={() => openRelative('sibling')}>Add sibling</button>
+            <button type="button" role="menuitem" onClick={() => openRelative('cousin')}>Add cousin</button>
             <button type="button" role="menuitem" onClick={() => openRelative('descendant')}>
               Add distant descendant…
             </button>
@@ -1530,7 +1531,7 @@ function FamilyEdge({
   )
 }
 
-type RelativeKind = 'parent' | 'child' | 'spouse' | 'sibling' | 'descendant' | 'ancestor'
+type RelativeKind = 'parent' | 'child' | 'spouse' | 'sibling' | 'cousin' | 'descendant' | 'ancestor'
 
 type AddingRelative = {
   fromId: ID
@@ -1649,8 +1650,7 @@ function AddRelativeModal({
                 return
               }
             } else {
-              const type: RelationType = kind === 'spouse' ? 'spouse' : 'sibling'
-              if (!(await addIfNew({ fromId, toId, type }))) {
+              if (!(await addIfNew({ fromId, toId, type: kind }))) {
                 setDupMsg('That bond is already recorded.')
                 return
               }
@@ -1674,6 +1674,7 @@ function AddRelativeModal({
             <option value="child">Child</option>
             <option value="spouse">Spouse</option>
             <option value="sibling">Sibling</option>
+            <option value="cousin">Cousin</option>
             <option value="descendant">Distant descendant</option>
             <option value="ancestor">Distant ancestor</option>
           </Select>

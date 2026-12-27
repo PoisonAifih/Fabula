@@ -11,7 +11,7 @@ const ROW_GAP = 70
 const COL_GAP = 40
 const COUPLE_GAP = 60
 const HIERARCHY: RelationType[] = ['parent', 'adopted']
-const SAME_GEN: RelationType[] = ['spouse', 'partner', 'sibling']
+const SAME_GEN: RelationType[] = ['spouse', 'partner', 'sibling', 'cousin']
 const COUPLE: RelationType[] = ['spouse', 'partner']
 const MAX_EMPTY_ROWS = 3
 
@@ -85,8 +85,9 @@ export function emptyRowsForGap(generations?: number) {
   return Math.min(Math.floor(generations), MAX_EMPTY_ROWS)
 }
 
+/** Bonds that bring someone onto a chart and take part in placing them. */
 const FAMILY_TYPES: RelationType[] = [
-  'parent', 'adopted', 'spouse', 'partner', 'sibling', 'descendant',
+  'parent', 'adopted', 'spouse', 'partner', 'sibling', 'cousin', 'descendant',
 ]
 
 export type RemoveFromTreePlan = {
@@ -237,11 +238,8 @@ export function buildFamilyGraph(
   relations: Relation[],
   byId: Map<ID, Character>,
 ): BuiltTree {
-  const familyTypes: RelationType[] = [
-    'parent', 'adopted', 'spouse', 'partner', 'sibling', 'descendant',
-  ]
   const relevant = relations.filter(
-    (r) => familyTypes.includes(r.type) && byId.has(r.fromId) && byId.has(r.toId),
+    (r) => FAMILY_TYPES.includes(r.type) && byId.has(r.fromId) && byId.has(r.toId),
   )
   const homeIds = homeMemberIds(rootIds, relations, byId)
 
@@ -334,7 +332,10 @@ export function buildFamilyGraph(
     unions,
     parentEdges: ranked,
     gapSpans,
-    beside: rawLinks.filter((l) => l.type === 'sibling').map((l) => [l.source, l.target]),
+    // Siblings first, so they end up closer than cousins.
+    beside: ['sibling', 'cousin'].flatMap((type) => rawLinks
+      .filter((l) => l.type === type)
+      .map((l): [ID, ID] => [l.source, l.target])),
     anchorId: rootIds.find((id) => keep.has(id)),
   })
   placeUnions(positions, unions, keep)
@@ -457,7 +458,7 @@ export function buildFamilyGraph(
   }
 
   for (const e of rawLinks) {
-    if (e.type === 'sibling') links.push(e)
+    if (e.type === 'sibling' || e.type === 'cousin') links.push(e)
   }
 
   for (const r of relations) {
@@ -758,10 +759,6 @@ function acyclicParentEdges(edges: TreeLink[]) {
   return kept
 }
 
-const LINE_FAMILY: RelationType[] = [
-  'parent', 'adopted', 'spouse', 'partner', 'sibling', 'descendant',
-]
-
 export type DeleteLinePlan = {
   relationIds: ID[]
   nextRootIds: ID[]
@@ -825,6 +822,7 @@ export function lineMenuTitle(
   if (r.type === 'parent') return `${from} is the parent of ${to}`
   if (r.type === 'adopted') return `${from} is the adoptive parent of ${to}`
   if (r.type === 'sibling') return `${from} is a sibling of ${to}`
+  if (r.type === 'cousin') return `${from} is a cousin of ${to}`
   if (r.type === 'descendant') return `${from} is an ancestor of ${to}`
   if (r.type === 'rival') return `${from} is a rival of ${to}`
   return `${from} is linked to ${to}`
@@ -879,7 +877,7 @@ function connectedParts(ids: ID[], relations: Relation[]): ID[][] {
     adj.get(a)!.push(b)
   }
   for (const r of relations) {
-    if (!LINE_FAMILY.includes(r.type)) continue
+    if (!FAMILY_TYPES.includes(r.type)) continue
     if (!set.has(r.fromId) || !set.has(r.toId)) continue
     add(r.fromId, r.toId)
     add(r.toId, r.fromId)
@@ -944,7 +942,7 @@ export function planDeleteLine(
 
 export type ConnectChoice =
   | 'married' | 'partner' | 'parent' | 'child'
-  | 'adoptive_parent' | 'adopted_child' | 'sibling'
+  | 'adoptive_parent' | 'adopted_child' | 'sibling' | 'cousin'
   | 'ancestor' | 'descendant' | 'rival' | 'other'
 
 export const CONNECT_CHOICES: { id: ConnectChoice; label: string }[] = [
@@ -955,6 +953,7 @@ export const CONNECT_CHOICES: { id: ConnectChoice; label: string }[] = [
   { id: 'adoptive_parent', label: 'Adoptive parent of' },
   { id: 'adopted_child', label: 'Adopted child of' },
   { id: 'sibling', label: 'Sibling of' },
+  { id: 'cousin', label: 'Cousin of' },
   { id: 'ancestor', label: 'Ancestor of' },
   { id: 'descendant', label: 'Descendant of' },
   { id: 'rival', label: 'Rival of' },
@@ -974,6 +973,7 @@ export function connectChoiceRelation(
     case 'adoptive_parent': return { fromId: selfId, toId: otherId, type: 'adopted' }
     case 'adopted_child': return { fromId: otherId, toId: selfId, type: 'adopted' }
     case 'sibling': return { fromId: selfId, toId: otherId, type: 'sibling' }
+    case 'cousin': return { fromId: selfId, toId: otherId, type: 'cousin' }
     case 'ancestor': return { fromId: selfId, toId: otherId, type: 'descendant' }
     case 'descendant': return { fromId: otherId, toId: selfId, type: 'descendant' }
     case 'rival': return { fromId: selfId, toId: otherId, type: 'rival' }
@@ -990,6 +990,7 @@ export function connectBannerText(name: string, choice: ConnectChoice): string {
     case 'adoptive_parent': return `Click who ${name} is the adoptive parent of. Esc to cancel.`
     case 'adopted_child': return `Click who ${name} is an adopted child of. Esc to cancel.`
     case 'sibling': return `Click who ${name} is a sibling of. Esc to cancel.`
+    case 'cousin': return `Click who ${name} is a cousin of. Esc to cancel.`
     case 'ancestor': return `Click who ${name} is an ancestor of. Esc to cancel.`
     case 'descendant': return `Click who ${name} is a descendant of. Esc to cancel.`
     case 'rival': return `Click who ${name} is a rival of. Esc to cancel.`

@@ -2,9 +2,11 @@ import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
 import type { Character, ID, Relation, RelationType } from '../src/db/schema'
 import { db } from '../src/db/db'
+import { isDuplicateRelation } from '../src/db/characters'
 import { exportProject, importBackup } from '../src/lib/backup'
-import { buildFamilyGraph, gapPoint, TREE_NODE_H, TREE_NODE_W, type BuiltTree } from '../src/screens/trees/layout'
+import { buildFamilyGraph, gapPoint, lineMenuTitle, TREE_NODE_H, TREE_NODE_W, type BuiltTree } from '../src/screens/trees/layout'
 import { applyPositions, rebasePositions } from '../src/screens/trees/positions'
+import { relationCss } from '../src/screens/trees/relationStyle'
 import { bracketPath, drawnPathHitsCards, type Obstacle } from '../src/screens/trees/treePaths'
 
 let clock = 0
@@ -57,6 +59,7 @@ const family = [
   rel('Vernon', 'Dudley', 'parent'),
   rel('Petunia', 'Dudley', 'parent'),
   rel('Lily', 'Petunia', 'sibling'),
+  rel('Harry', 'Dudley', 'cousin'),
 ]
 
 {
@@ -106,6 +109,22 @@ const family = [
   assert.equal(drawnPathHitsCards(over.d.replace(/Q \S+ \S+/g, 'L'), between), false, over.d)
   assert.equal(over.labelY, y('James') - 14, 'just above the row')
   assert.ok(over.labelY > y('Fleamont') + TREE_NODE_H, 'below the row above')
+
+  const cousins = g.links.filter((l) => l.type === 'cousin')
+  assert.equal(cousins.length, 1, 'only the cousins somebody recorded')
+  const line = bracketPath(card('Harry'), card('Dudley'), all)
+  assert.equal(y('Harry'), y('Dudley'), 'cousins share a row')
+  assert.equal(drawnPathHitsCards(line.d, all.filter((c) => c.id !== 'Harry' && c.id !== 'Dudley')), false)
+  assert.equal(
+    lineMenuTitle(cousins[0], family, byId), 'Harry is a cousin of Dudley',
+  )
+  assert.equal(isDuplicateRelation(family, 'Dudley', 'Harry', 'cousin'), true, 'cousins go both ways')
+  assert.equal(
+    relationCss('from-a-newer-version' as RelationType), relationCss('other'),
+  )
+  assert.doesNotThrow(() => buildFamilyGraph(
+    ['Peverell'], [...family, rel('Harry', 'Lily', 'from-a-newer-version' as RelationType)], byId,
+  ))
 
   const again = buildFamilyGraph(['Peverell'], [...family], byId)
   assert.deepEqual([...again.positions], [...g.positions], 'same input, same picture')
