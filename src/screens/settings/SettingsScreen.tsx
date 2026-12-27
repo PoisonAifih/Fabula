@@ -280,7 +280,7 @@ function GrammarSettingsPanel() {
     <section className="settings-section">
       <h2 className="section-label"><em>{inPhoneApp ? '02' : '04'}</em> Grammar</h2>
       <p className="settings-note">
-        Local offline engine (spelling + rule-based grammar). Runs in a background worker.
+        Checks spelling and grammar on your device, using a dictionary, fixed rules and a small trained model.
       </p>
       <Field label="English variant">
         <Select
