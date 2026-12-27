@@ -1,6 +1,6 @@
-import dagre from 'dagre'
 import type { Character, ID, Relation, RelationType } from '../../db/schema'
 import { siblingOrdinals, sortSiblings } from '../../lib/siblings'
+import { layoutFamily, type LayoutFamily } from './familyLayout'
 
 const NODE_W = 150
 const NODE_H = 72
@@ -231,7 +231,7 @@ export function homeMemberIds(
   return home
 }
 
-/** Collect members reachable from roots via family relations; layout with dagre. */
+/** Collect members reachable from roots via family relations and place them. */
 export function buildFamilyGraph(
   rootIds: ID[],
   relations: Relation[],
@@ -306,28 +306,13 @@ export function buildFamilyGraph(
   const gens = computeGenerations(
     [...keep],
     parentEdges,
-    rawLinks.filter((l) => SAME_GEN.includes(l.type)),
+    // A sibling line across a parent line cannot share a row; ignore it here.
+    rawLinks.filter((l) => SAME_GEN.includes(l.type)
+      && !hasLineagePath(l.source, l.target, relations)
+      && !hasLineagePath(l.target, l.source, relations)),
     rootIds.filter((id) => keep.has(id)),
     gapSpans,
   )
-
-  const ranked = hasCycle ? acyclicParentEdges(parentEdges) : parentEdges
-  const dagreEdges = [
-    ...ranked,
-    ...gapSpans.map((g) => ({
-      id: `d:${g.relationId}`,
-      source: g.source,
-      target: g.target,
-      type: 'descendant' as RelationType,
-      relationIds: [g.relationId],
-    })),
-  ]
-  const xById = dagreXOrder([...keep], dagreEdges)
-
-  for (const id of keep) {
-    const gen = gens.get(id) ?? 0
-    positions.set(id, { x: xById.get(id) ?? 0, y: gen * (NODE_H + ROW_GAP) })
-  }
 
   const coupleRels = rawLinks.filter((l) => COUPLE.includes(l.type))
   const unions: TreeUnion[] = coupleRels.map((l) => ({
@@ -339,10 +324,20 @@ export function buildFamilyGraph(
     label: l.label,
   }))
 
-  snapCouples(positions, unions)
-  separateOverlaps(positions, gens, keep)
-  snapCouples(positions, unions)
-  placeUnions(positions, unions)
+  const ranked = hasCycle ? acyclicParentEdges(parentEdges) : parentEdges
+  placePeople(positions, {
+    ids: [...members]
+      .sort((a, b) => a.character.createdAt - b.character.createdAt || a.id.localeCompare(b.id))
+      .map((m) => m.id),
+    gens,
+    byId,
+    unions,
+    parentEdges: ranked,
+    gapSpans,
+    beside: rawLinks.filter((l) => l.type === 'sibling').map((l) => [l.source, l.target]),
+    anchorId: rootIds.find((id) => keep.has(id)),
+  })
+  placeUnions(positions, unions, keep)
 
   const parentsOf = new Map<ID, { parentId: ID; edge: TreeLink }[]>()
   for (const e of parentEdges) {
@@ -366,21 +361,10 @@ export function buildFamilyGraph(
     coupleKids.set(u.id, sortKidIds(kids, byId))
   }
 
-  const spouseOf = (id: ID): ID | null => {
-    for (const u of unions) {
-      if (u.a === id && keep.has(u.b)) return u.b
-      if (u.b === id && keep.has(u.a)) return u.a
-    }
-    return null
-  }
-
   const siblingGroups: ID[][] = []
   for (const u of unions) {
     const kids = coupleKids.get(u.id) ?? []
     if (kids.length >= 2) siblingGroups.push(kids)
-    if (!kids.length) continue
-    const up = positions.get(u.id)!
-    layoutSiblingRow(positions, kids, up.x + UNION_SIZE / 2, spouseOf)
   }
 
   const singleParentKids = new Map<ID, ID[]>()
@@ -390,34 +374,17 @@ export function buildFamilyGraph(
     const arr = singleParentKids.get(e.source)!
     if (!arr.includes(e.target)) arr.push(e.target)
   }
-  for (const [parentId, kids] of singleParentKids) {
-    const ordered = sortKidIds(kids, byId)
-    if (ordered.length >= 2) siblingGroups.push(ordered)
-    if (ordered.length < 1) continue
-    const pp = positions.get(parentId)!
-    layoutSiblingRow(positions, ordered, pp.x + NODE_W / 2, spouseOf)
+  for (const kids of singleParentKids.values()) {
+    if (kids.length >= 2) siblingGroups.push(sortKidIds(kids, byId))
   }
 
-  separateOverlaps(positions, gens, keep)
-  snapCouples(positions, unions)
-  placeUnions(positions, unions)
-
-  const gaps: TreeGap[] = []
-  for (const g of gapSpans) {
-    const gapId = `gap:${g.relationId}`
-    const pa = positions.get(g.source)!
-    const pd = positions.get(g.target)!
-    const midX = (pa.x + pd.x) / 2 + NODE_W / 2 - GAP_W / 2
-    const midY = (pa.y + NODE_H + pd.y) / 2 - GAP_H / 2
-    positions.set(gapId, { x: midX, y: midY })
-    gaps.push({
-      id: gapId,
-      relationId: g.relationId,
-      ancestorId: g.source,
-      descendantId: g.target,
-      generations: g.generations,
-    })
-  }
+  const gaps: TreeGap[] = gapSpans.map((g) => ({
+    id: `gap:${g.relationId}`,
+    relationId: g.relationId,
+    ancestorId: g.source,
+    descendantId: g.target,
+    generations: g.generations,
+  }))
 
   const ordinals = new Map<ID, string>()
   for (const group of siblingGroups) {
@@ -515,69 +482,137 @@ function sortKidIds(ids: ID[], byId: Map<ID, Character>) {
   return sortSiblings(chars).map((c) => c.id)
 }
 
-function layoutSiblingRow(
-  positions: Map<ID, { x: number; y: number }>,
-  kidIds: ID[],
-  centerX: number,
-  spouseOf: (id: ID) => ID | null,
-) {
-  const seq: ID[] = []
-  for (let i = 0; i < kidIds.length; i++) {
-    const id = kidIds[i]
-    const sp = spouseOf(id)
-    const outerLeft = i < kidIds.length / 2
-    if (sp && !kidIds.includes(sp)) {
-      if (outerLeft) seq.push(sp, id)
-      else seq.push(id, sp)
-    } else {
-      seq.push(id)
-    }
-  }
-  const totalW = seq.length * NODE_W + Math.max(0, seq.length - 1) * COL_GAP
-  let x = centerX - totalW / 2
-  for (const id of seq) {
-    const p = positions.get(id)
-    if (!p) continue
-    p.x = x
-    x += NODE_W + COL_GAP
-  }
-}
-
 export const TREE_NODE_W = NODE_W
 export const TREE_NODE_H = NODE_H
 export const TREE_UNION_SIZE = UNION_SIZE
 export const TREE_GAP_W = GAP_W
 export const TREE_GAP_H = GAP_H
 
-function snapCouples(positions: Map<ID, { x: number; y: number }>, unions: TreeUnion[]) {
-  const ordered = [...unions].sort((u, v) => {
-    const um = Math.min(positions.get(u.a)!.x, positions.get(u.b)!.x)
-    const vm = Math.min(positions.get(v.a)!.x, positions.get(v.b)!.x)
-    return um - vm
-  })
-  for (const u of ordered) {
-    const pa = positions.get(u.a)!
-    const pb = positions.get(u.b)!
-    const left = pa.x <= pb.x ? u.a : u.b
-    const right = left === u.a ? u.b : u.a
-    const pl = positions.get(left)!
-    const pr = positions.get(right)!
-    pr.x = pl.x + NODE_W + COUPLE_GAP
-    pr.y = pl.y
+type Spot = { x: number; y: number }
+
+/**
+ * The dot between two partners. Normally half way; when another card sits there
+ * (someone married twice or more) it moves into the gap beside the far partner.
+ */
+export function unionPoint(a: Spot, b: Spot, others: Spot[], bIsOuter = true): Spot {
+  const [left, right] = a.x <= b.x ? [a, b] : [b, a]
+  let x = (left.x + NODE_W + right.x) / 2
+  const y = (left.y + right.y) / 2 + NODE_H / 2
+  const covered = others.some((o) => x > o.x && x < o.x + NODE_W && y > o.y && y < o.y + NODE_H)
+  if (covered) {
+    const outer = bIsOuter ? b : a
+    x = outer === right ? right.x - COUPLE_GAP / 2 : left.x + NODE_W + COUPLE_GAP / 2
+  }
+  return { x: x - UNION_SIZE / 2, y: y - UNION_SIZE / 2 }
+}
+
+export function placeUnions(positions: Map<ID, Spot>, unions: TreeUnion[], people: Set<ID>) {
+  const count = new Map<ID, number>()
+  for (const u of unions) {
+    count.set(u.a, (count.get(u.a) ?? 0) + 1)
+    count.set(u.b, (count.get(u.b) ?? 0) + 1)
+  }
+  const cards = [...people].map((id) => [id, positions.get(id)!] as const)
+  for (const u of unions) {
+    const others = cards.filter(([id]) => id !== u.a && id !== u.b).map(([, p]) => p)
+    positions.set(u.id, unionPoint(
+      positions.get(u.a)!,
+      positions.get(u.b)!,
+      others,
+      (count.get(u.b) ?? 0) <= (count.get(u.a) ?? 0),
+    ))
   }
 }
 
-function placeUnions(positions: Map<ID, { x: number; y: number }>, unions: TreeUnion[]) {
-  for (const u of unions) {
-    const pa = positions.get(u.a)!
-    const pb = positions.get(u.b)!
-    const left = pa.x <= pb.x ? pa : pb
-    const right = pa.x <= pb.x ? pb : pa
-    const midX = (left.x + NODE_W + right.x) / 2
-    positions.set(u.id, {
-      x: midX - UNION_SIZE / 2,
-      y: left.y + NODE_H / 2 - UNION_SIZE / 2,
+/** Half way along an unknown-generations link. */
+export function gapPoint(ancestor: Spot, descendant: Spot): Spot {
+  return {
+    x: (ancestor.x + descendant.x) / 2 + NODE_W / 2 - GAP_W / 2,
+    y: (ancestor.y + NODE_H + descendant.y) / 2 - GAP_H / 2,
+  }
+}
+
+function placePeople(positions: Map<ID, Spot>, input: {
+  ids: ID[]
+  gens: Map<ID, number>
+  byId: Map<ID, Character>
+  unions: TreeUnion[]
+  parentEdges: TreeLink[]
+  gapSpans: { source: ID; target: ID; relationId: ID }[]
+  beside: [ID, ID][]
+  anchorId?: ID
+}) {
+  const { byId, unions, gapSpans, anchorId } = input
+  const parentsOf = new Map<ID, ID[]>()
+  for (const e of input.parentEdges) {
+    const list = parentsOf.get(e.target) ?? []
+    if (!list.includes(e.source)) list.push(e.source)
+    parentsOf.set(e.target, list)
+  }
+
+  const families = new Map<string, LayoutFamily>()
+  const placedKids = new Set<ID>()
+  for (const [kid, parents] of parentsOf) {
+    const union = unions.find((u) => u.a !== u.b && parents.includes(u.a) && parents.includes(u.b))
+    const pair = union ? [union.a, union.b] : [parents[0]]
+    const key = [...pair].sort().join('|')
+    if (!families.has(key)) families.set(key, { parents: pair, kids: [] })
+    families.get(key)!.kids.push(kid)
+    placedKids.add(kid)
+  }
+  for (const f of families.values()) f.kids = sortKidIds(f.kids, byId)
+
+  // An unknown-generations link holds a column open through the rows it spans.
+  const gens = new Map(input.gens)
+  const ids = [...input.ids]
+  const widths = new Map<ID, number>()
+  const waypoints: LayoutFamily[] = []
+  for (const g of gapSpans) {
+    const top = gens.get(g.source)!
+    const between = gens.get(g.target)! - top - 1
+    let prev = g.source
+    for (let i = 0; i < between; i++) {
+      const id = i === Math.floor((between - 1) / 2) ? `gap:${g.relationId}` : `gap:${g.relationId}:${i}`
+      ids.push(id)
+      gens.set(id, top + 1 + i)
+      widths.set(id, id === `gap:${g.relationId}` ? GAP_W : 1)
+      waypoints.push({ parents: [prev], kids: [id] })
+      prev = id
+    }
+    if (prev !== g.source && !placedKids.has(g.target)) {
+      placedKids.add(g.target)
+      waypoints.push({ parents: [prev], kids: [g.target] })
+    }
+  }
+
+  const centres = layoutFamily({
+    ids,
+    gen: gens,
+    widthOf: (id) => widths.get(id) ?? NODE_W,
+    couples: unions.map((u) => [u.a, u.b]),
+    families: [...families.values(), ...waypoints],
+    beside: input.beside,
+    gap: COL_GAP,
+    coupleGap: COUPLE_GAP,
+  })
+
+  // Measure from the first root, so the chart does not slide when people are added.
+  const anchor = anchorId ?? input.ids[0]
+  const zeroX = Math.round(centres.get(anchor)! - NODE_W / 2)
+  const zeroRow = gens.get(anchor) ?? 0
+  const step = NODE_H + ROW_GAP
+  for (const id of input.ids) {
+    positions.set(id, {
+      x: Math.round(centres.get(id)! - NODE_W / 2) - zeroX,
+      y: ((gens.get(id) ?? 0) - zeroRow) * step,
     })
+  }
+  for (const g of gapSpans) {
+    const id = `gap:${g.relationId}`
+    const at = gapPoint(positions.get(g.source)!, positions.get(g.target)!)
+    const held = centres.get(id)
+    if (held != null) at.x = Math.round(held - GAP_W / 2) - zeroX
+    positions.set(id, at)
   }
 }
 
@@ -663,50 +698,6 @@ export function computeGenerations(
     for (const [id, v] of gen) gen.set(id, v - min)
   }
   return gen
-}
-
-function dagreXOrder(ids: ID[], parentEdges: TreeLink[]) {
-  const g = new dagre.graphlib.Graph({ multigraph: true })
-  g.setGraph({ rankdir: 'TB', nodesep: COL_GAP, ranksep: ROW_GAP, marginx: 20, marginy: 20 })
-  g.setDefaultEdgeLabel(() => ({}))
-  for (const id of ids) g.setNode(id, { width: NODE_W, height: NODE_H })
-  for (const e of parentEdges) {
-    if (g.node(e.source) && g.node(e.target)) g.setEdge(e.source, e.target, {}, e.id)
-  }
-
-  const xById = new Map<ID, number>()
-  try {
-    dagre.layout(g)
-    for (const id of ids) {
-      const n = g.node(id)
-      if (n) xById.set(id, n.x - NODE_W / 2)
-    }
-  } catch {
-    ids.forEach((id, i) => xById.set(id, i * (NODE_W + COL_GAP)))
-  }
-  return xById
-}
-
-function separateOverlaps(
-  positions: Map<ID, { x: number; y: number }>,
-  gens: Map<ID, number>,
-  personIds: Set<ID>,
-) {
-  const byRow = new Map<number, ID[]>()
-  for (const id of personIds) {
-    const row = gens.get(id) ?? 0
-    if (!byRow.has(row)) byRow.set(row, [])
-    byRow.get(row)!.push(id)
-  }
-  for (const ids of byRow.values()) {
-    ids.sort((a, b) => (positions.get(a)!.x - positions.get(b)!.x) || a.localeCompare(b))
-    for (let i = 1; i < ids.length; i++) {
-      const prev = positions.get(ids[i - 1])!
-      const cur = positions.get(ids[i])!
-      const minX = prev.x + NODE_W + COL_GAP
-      if (cur.x < minX) cur.x = minX
-    }
-  }
 }
 
 function detectCycle(edges: TreeLink[]) {

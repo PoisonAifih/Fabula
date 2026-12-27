@@ -7,7 +7,7 @@ import {
   type Edge, type EdgeProps, type Node, type NodeProps, type NodeTypes,
 } from '@xyflow/react'
 import { RELATION_STYLE, RELATION_TYPES, relationCss, relationDash } from './relationStyle'
-import { avoidPath, facingSideHandles, parseQuadratic } from './treePaths'
+import { avoidPath, bracketLanes, bracketPath, facingSideHandles, parseQuadratic, type Obstacle } from './treePaths'
 import '@xyflow/react/dist/style.css'
 import {
   addRelation, applyTreeLineDelete, createCharacter, deleteCharacter, isDuplicateRelation,
@@ -147,6 +147,9 @@ function TreesInner({ project }: { project: Project }) {
     </div>
   )
 }
+
+/** Lines drawn as a bracket over two people of one generation. */
+const BRACKETED: RelationType[] = ['sibling']
 
 const TREE_MIN_ZOOM = 0.2
 const TREE_MAX_ZOOM = 2
@@ -392,10 +395,19 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
     [graph.members, graph.positions],
   )
 
+  const lanes = useMemo(() => bracketLanes(graph.links
+    .filter((l) => BRACKETED.includes(l.type))
+    .map((l) => {
+      const a = graph.positions.get(l.source)!
+      const b = graph.positions.get(l.target)!
+      return { id: l.id, from: Math.min(a.x, b.x), to: Math.max(a.x, b.x), y: Math.min(a.y, b.y) }
+    })), [graph.links, graph.positions])
+
   const edges: Edge[] = useMemo(
     () => graph.links.map((l) => {
+      const bracket = BRACKETED.includes(l.type)
       const vertical = ['parent', 'adopted', 'descendant'].includes(l.type)
-      const around = l.type === 'rival' || l.type === 'other' || l.type === 'sibling'
+      const around = l.type === 'rival' || l.type === 'other' || bracket
       const sx = graph.positions.get(l.source)?.x ?? 0
       const sy = graph.positions.get(l.source)?.y ?? 0
       const tx = graph.positions.get(l.target)?.x ?? 0
@@ -425,7 +437,8 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
             ? { type: MarkerType.ArrowClosed, width: 10, height: 10, color }
             : undefined,
         data: {
-          pathKind: around ? 'avoid' : vertical ? 'smoothstep' : 'straight',
+          pathKind: bracket ? 'bracket' : around ? 'avoid' : vertical ? 'smoothstep' : 'straight',
+          lane: lanes.get(l.id),
           tooltip,
           obstacles: around ? obstacles : undefined,
           sourceId: l.source,
@@ -439,7 +452,7 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
         },
       }
     }),
-    [graph.links, graph.positions, highlightIds, selectedLinkId, obstacles],
+    [graph.links, graph.positions, highlightIds, selectedLinkId, obstacles, lanes],
   )
 
   useEffect(() => {
@@ -1352,13 +1365,22 @@ function FamilyEdge({
 }: EdgeProps) {
   const pathKind = (data as { pathKind?: string } | undefined)?.pathKind ?? 'straight'
   const tooltip = (data as { tooltip?: string } | undefined)?.tooltip
-  const obstacles = (data as { obstacles?: { id: ID; x: number; y: number; w: number; h: number }[] } | undefined)?.obstacles
+  const obstacles = (data as { obstacles?: Obstacle[] } | undefined)?.obstacles
   const sourceId = (data as { sourceId?: ID } | undefined)?.sourceId
   const targetId = (data as { targetId?: ID } | undefined)?.targetId
   let edgePath: string
   let labelX: number
   let labelY: number
-  if (pathKind === 'avoid') {
+  if (pathKind === 'bracket') {
+    const a = obstacles?.find((o) => o.id === sourceId)
+    const b = obstacles?.find((o) => o.id === targetId)
+    const line = a && b
+      ? bracketPath(a, b, obstacles ?? [], (data as { lane?: number }).lane)
+      : null
+    ;[edgePath, labelX, labelY] = line
+      ? [line.d, line.labelX, line.labelY]
+      : getStraightPath({ sourceX, sourceY, targetX, targetY })
+  } else if (pathKind === 'avoid') {
     edgePath = avoidPath(sourceX, sourceY, targetX, targetY, obstacles ?? [], sourceId, targetId)
     const q = parseQuadratic(edgePath)
     if (q) {

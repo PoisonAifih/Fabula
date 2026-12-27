@@ -107,11 +107,87 @@ export function avoidPath(
       }
     }
   }
-  const top = Math.min(sourceY, targetY, ...blockers.map((b) => b.y)) - 36
-  const bottom = Math.max(sourceY, targetY, ...blockers.map((b) => b.y + b.h)) + 36
+  // Only the cards between the two ends can be in the way.
+  const between = blockers.filter((b) => b.x < Math.max(sourceX, targetX) && b.x + b.w > Math.min(sourceX, targetX))
+  const top = Math.min(sourceY, targetY, ...between.map((b) => b.y)) - 18
+  const bottom = Math.max(sourceY, targetY, ...between.map((b) => b.y + b.h)) + 18
   const above = `M ${sourceX} ${sourceY} L ${sourceX} ${top} L ${targetX} ${top} L ${targetX} ${targetY}`
   if (!hits(sourceX, sourceY, sourceX, top) && !hits(sourceX, top, targetX, top) && !hits(targetX, top, targetX, targetY)) {
     return above
   }
   return `M ${sourceX} ${sourceY} L ${sourceX} ${bottom} L ${targetX} ${bottom} L ${targetX} ${targetY}`
+}
+
+const BRACKET_RISE = 14
+const BRACKET_LANE = 8
+/** How far in from a card's middle the bracket starts, clear of the parent arrow. */
+const BRACKET_INSET = 28
+const CORNER = 6
+
+export type LinePath = { d: string; labelX: number; labelY: number }
+
+/**
+ * A sibling line: straight between neighbours, otherwise a low bracket over the
+ * two cards that rises only as far as the cards between them make it.
+ */
+export function bracketPath(a: Obstacle, b: Obstacle, others: Obstacle[], lane = 0): LinePath {
+  const [left, right] = a.x <= b.x ? [a, b] : [b, a]
+  const blockers = others.filter((o) => o.id !== a.id && o.id !== b.id)
+
+  const from = left.x + left.w
+  const to = right.x
+  const midY = left.y + left.h / 2
+  if (Math.abs(left.y - right.y) < 4 && to > from
+    && !blockers.some((o) => segmentHitsBox(from, midY, to, midY, o, 1))) {
+    return { d: `M ${from} ${midY} L ${to} ${right.y + right.h / 2}`, labelX: (from + to) / 2, labelY: midY }
+  }
+
+  const x1 = left.x + left.w / 2 + BRACKET_INSET
+  const x2 = right.x + right.w / 2 - BRACKET_INSET
+  const rise = BRACKET_RISE + (lane % 3) * BRACKET_LANE
+
+  /** `side` is -1 for a bracket above the cards and 1 for one below. */
+  const route = (side: -1 | 1) => {
+    const edge = (o: Obstacle) => (side < 0 ? o.y : o.y + o.h)
+    const beyond = (p: number, q: number) => (side < 0 ? Math.min(p, q) : Math.max(p, q))
+    let y = beyond(edge(left), edge(right)) + side * rise
+    for (let i = 0; i <= blockers.length; i++) {
+      const hit = blockers.find((o) => segmentHitsBox(x1, y, x2, y, o, 4))
+      if (!hit) break
+      y = edge(hit) + side * rise
+    }
+    const clear = !blockers.some((o) => segmentHitsBox(x1, edge(left), x1, y, o, 2)
+      || segmentHitsBox(x2, edge(right), x2, y, o, 2))
+    return { y, clear, y1: edge(left), y2: edge(right) }
+  }
+
+  const above = route(-1)
+  const under = above.clear ? above : route(1)
+  const r = under.clear ? under : above
+  const dir = Math.sign(x2 - x1) || 1
+  const corner = Math.min(CORNER, Math.abs(x2 - x1) / 2)
+  const back = (end: number) => r.y + Math.sign(end - r.y) * corner
+  const d = [
+    `M ${x1} ${r.y1}`,
+    `L ${x1} ${back(r.y1)}`,
+    `Q ${x1} ${r.y} ${x1 + dir * corner} ${r.y}`,
+    `L ${x2 - dir * corner} ${r.y}`,
+    `Q ${x2} ${r.y} ${x2} ${back(r.y2)}`,
+    `L ${x2} ${r.y2}`,
+  ].join(' ')
+  return { d, labelX: (x1 + x2) / 2, labelY: r.y }
+}
+
+/** Brackets whose spans overlap get different heights, so they never share a stroke. */
+export function bracketLanes(spans: { id: ID; from: number; to: number; y: number }[]): Map<ID, number> {
+  const out = new Map<ID, number>()
+  const done: { from: number; to: number; y: number; lane: number }[] = []
+  const sorted = [...spans].sort((a, b) => (a.to - a.from) - (b.to - b.from) || a.id.localeCompare(b.id))
+  for (const s of sorted) {
+    let lane = 0
+    while (done.some((d) => d.lane === lane && d.y === s.y && d.from <= s.to && s.from <= d.to)) lane++
+    done.push({ ...s, lane })
+    out.set(s.id, lane)
+  }
+  return out
 }
