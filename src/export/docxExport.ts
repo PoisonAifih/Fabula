@@ -281,9 +281,10 @@ export async function buildDocxBlob(opts: {
     }],
   })
 
-  const bytes = await Packer.toBuffer(doc)
+  // toBuffer only works in Node.
+  const bytes = await Packer.toArrayBuffer(doc)
   const u8 = new Uint8Array(bytes)
-  const blob = new Blob([u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength)], {
+  const blob = new Blob([bytes], {
     type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   })
   const base = opts.chapters.length > 1
