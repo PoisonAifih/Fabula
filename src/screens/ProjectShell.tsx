@@ -23,6 +23,8 @@ import { inPhoneApp } from '../lib/phoneApp'
 import { useTheme } from '../theme/useTheme'
 import './ProjectShell.css'
 import { BookOpen, CalendarDays, ChevronLeft, CircleAlert, Hourglass, Map as MapIcon, Network, Paperclip, PenLine, ScrollText, Settings, StickyNote, Users } from 'lucide-react'
+import Button from '../ui/Button'
+import { Field, Input, Select } from '../ui/Field'
 
 const TABS = [
   { id: 'overview', label: 'Overview', icon: BookOpen, phase: 0 },
@@ -86,9 +88,8 @@ export default function ProjectShell() {
 
         <div className="rail-foot">
           <SyncPill className="rail-theme" />
-          {!inPhoneApp && <button
-            type="button"
-            className="rail-theme btn"
+          {!inPhoneApp && <Button
+            className="rail-theme"
             onClick={async () => {
               try {
                 const data = await exportProject(project.id)
@@ -99,7 +100,7 @@ export default function ProjectShell() {
             }}
           >
             Export this story
-          </button>}
+          </Button>}
           <Link
             to="/settings"
             state={settingsLinkState(location.pathname, location.search)}
@@ -108,9 +109,9 @@ export default function ProjectShell() {
           >
             <Settings size={16} /> Settings
           </Link>
-          <button className="rail-theme btn" onClick={cycle} title={switchHint} aria-label={switchHint}>
+          <Button className="rail-theme" onClick={cycle} title={switchHint} aria-label={switchHint}>
             {themeName} theme
-          </button>
+          </Button>
         </div>
       </aside>
 
@@ -197,7 +198,7 @@ function Overview({ project }: { project: Project }) {
           <div className="nb-title-fields">
             <label className="nb-line">
               <span>Title</span>
-              <input
+              <Input
                 className="nb-title-input"
                 defaultValue={project.title}
                 onBlur={(e) => e.target.value.trim() && updateProject(project.id, { title: e.target.value.trim() })}
@@ -205,14 +206,14 @@ function Overview({ project }: { project: Project }) {
             </label>
             <label className="nb-line">
               <span>Subtitle</span>
-              <input
+              <Input
                 defaultValue={project.subtitle ?? ''}
                 onBlur={(e) => updateProject(project.id, { subtitle: e.target.value.trim() || undefined })}
               />
             </label>
             <label className="nb-line">
               <span>Anchor event (year 0)</span>
-              <input
+              <Input
                 defaultValue={project.anchorLabel}
                 onBlur={(e) => updateProject(project.id, { anchorLabel: e.target.value.trim() || 'Year 0' })}
               />
@@ -359,9 +360,8 @@ function EraSettings({ project }: { project: Project }) {
 
   return (
     <>
-      <label className="field">
-        <span>Year 0 ({project.anchorLabel || 'anchor'}) =</span>
-        <input
+      <Field label={<>Year 0 ({project.anchorLabel || 'anchor'}) =</>}>
+        <Input
           key={`cal-${project.calendarYear}`}
           type="number"
           defaultValue={project.calendarYear}
@@ -371,10 +371,9 @@ function EraSettings({ project }: { project: Project }) {
             updateProject(project.id, { calendarYear: n })
           }}
         />
-      </label>
-      <label className="field">
-        <span>Era style</span>
-        <select
+      </Field>
+      <Field label="Era style">
+        <Select
           value={style}
           onChange={(e) => setStyle(e.target.value as EraStyle)}
         >
@@ -382,11 +381,10 @@ function EraSettings({ project }: { project: Project }) {
           <option value="bce">BCE / CE</option>
           <option value="bc">BC / AD</option>
           <option value="custom">Custom…</option>
-        </select>
-      </label>
+        </Select>
+      </Field>
       {style !== 'plain' && (
-        <label className="field checkbox-field">
-          <span>Only label old years</span>
+        <Field label="Only label old years" className="checkbox-field">
           <input
             type="checkbox"
             checked={onlyOld}
@@ -394,13 +392,12 @@ function EraSettings({ project }: { project: Project }) {
               eraLabelMode: e.target.checked ? 'auto' : 'always',
             })}
           />
-        </label>
+        </Field>
       )}
       {style === 'custom' && (
         <>
-          <label className="field">
-            <span>Era label</span>
-            <input
+          <Field label="Era label">
+            <Input
               key={`era-${project.eraLabel ?? ''}`}
               defaultValue={project.eraLabel ?? ''}
               placeholder="AD, CE, ABY…"
@@ -408,10 +405,9 @@ function EraSettings({ project }: { project: Project }) {
                 eraLabel: e.target.value.trim() || undefined,
               })}
             />
-          </label>
-          <label className="field">
-            <span>Before-era label</span>
-            <input
+          </Field>
+          <Field label="Before-era label">
+            <Input
               key={`era-before-${project.eraBeforeLabel ?? ''}`}
               defaultValue={project.eraBeforeLabel ?? ''}
               placeholder="BC, BCE, BBY…"
@@ -419,7 +415,7 @@ function EraSettings({ project }: { project: Project }) {
                 eraBeforeLabel: e.target.value.trim() || undefined,
               })}
             />
-          </label>
+          </Field>
         </>
       )}
     </>

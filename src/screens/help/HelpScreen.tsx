@@ -7,6 +7,8 @@ import {
   filterHelpSections, HELP_SECTIONS, type HelpBlock, type HelpLink,
 } from './content'
 import './help.css'
+import Button from '../../ui/Button'
+import { Input } from '../../ui/Field'
 
 function HelpAnchor({ link }: { link: HelpLink }) {
   const location = useLocation()
@@ -118,7 +120,7 @@ export default function HelpScreen() {
         <h1>Help</h1>
         <p className="help-lead">Plain answers for writing, saving, and posting with Fabula.</p>
         <div className="help-search">
-          <input
+          <Input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -126,9 +128,9 @@ export default function HelpScreen() {
             aria-label="Search help topics"
           />
           {query && (
-            <button type="button" className="btn" onClick={() => setQuery('')}>
+            <Button onClick={() => setQuery('')}>
               Clear
-            </button>
+            </Button>
           )}
         </div>
       </header>
@@ -155,9 +157,9 @@ export default function HelpScreen() {
           {visible.length === 0 ? (
             <div className="help-empty">
               <p>No help sections match &ldquo;{query.trim()}&rdquo;.</p>
-              <button type="button" className="btn" onClick={() => setQuery('')}>
+              <Button onClick={() => setQuery('')}>
                 Show all topics
-              </button>
+              </Button>
             </div>
           ) : (
             visible.map((sec) => (
