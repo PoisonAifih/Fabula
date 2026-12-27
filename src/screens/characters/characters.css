@@ -263,6 +263,15 @@
 .detect-scope legend { padding: 0 4px; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; }
 .detect-chapter-picks { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 180px; overflow: auto; }
 .detect-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.detect-bar {
+  position: sticky;
+  top: -16px;
+  z-index: 1;
+  margin: 0 -16px;
+  padding: 8px 16px;
+  background: var(--paper);
+  border-bottom: 1px solid color-mix(in srgb, var(--paper-muted) 30%, transparent);
+}
 .detect-hint { font-size: 0.78rem; color: var(--paper-muted); margin: 0; }
 .detect-warn { color: #8a6f3e; font-size: 0.9rem; margin: 0; }
 .detect-err { color: #9e3b2a; margin: 0; }

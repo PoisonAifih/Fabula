@@ -95,6 +95,13 @@ export default function DetectDrawer({
     setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)))
   }
 
+  const chosen = rows.filter((r) => r.selected)
+  const ready = chosen.filter((r) => r.action !== 'skip').length
+  const selectAll = (selected: boolean) => setRows((prev) => prev.map((r) => ({ ...r, selected })))
+  const placeholders = (asPlaceholder: boolean) => {
+    setRows((prev) => prev.map((r) => (r.selected ? { ...r, asPlaceholder } : r)))
+  }
+
   const mergeInto = (fromId: string, intoId: string) => {
     if (!intoId || fromId === intoId) return
     setRows((prev) => {
@@ -238,7 +245,7 @@ export default function DetectDrawer({
           )}
 
           <p className="detect-hint">
-            Offline name guess from capitalised-word frequency in the story.
+            Guesses names from how capitalised words are used. Nothing leaves this device.
           </p>
 
           <div className="detect-actions">
@@ -264,20 +271,45 @@ export default function DetectDrawer({
       {step === 'results' && (
         <div className="detect-body">
           <p className="detect-warn">
-            Rough guess from capitalised-word frequency. No relations suggested.
+            A guess from how capitalised words are used, so some may be places or things.
           </p>
-          <div className="detect-actions">
+          <div className="detect-actions detect-bar">
             <Button onClick={() => setStep('setup')}><ArrowLeft size={16} /> Scope</Button>
             <Button
               variant="primary"
-              disabled={busy || !rows.some((r) => r.selected && r.action !== 'skip')}
+              disabled={busy || !ready}
               onClick={() => void apply()}
             >
-              Apply
+              Apply{ready ? ` (${ready})` : ''}
             </Button>
             <Button disabled={busy} onClick={() => void run()}>
               Re-run
             </Button>
+            {rows.length > 0 && (
+              <>
+                <Button disabled={busy || chosen.length === rows.length} onClick={() => selectAll(true)}>
+                  Select all
+                </Button>
+                <Button disabled={busy || !chosen.length} onClick={() => selectAll(false)}>
+                  Deselect all
+                </Button>
+                <Button
+                  disabled={busy || !chosen.some((r) => !r.asPlaceholder)}
+                  onClick={() => placeholders(true)}
+                >
+                  Selected → placeholders
+                </Button>
+                <Button
+                  disabled={busy || !chosen.some((r) => r.asPlaceholder)}
+                  onClick={() => placeholders(false)}
+                >
+                  Selected → full characters
+                </Button>
+                <span className="detect-hint" role="status">
+                  {chosen.length} of {rows.length} selected
+                </span>
+              </>
+            )}
           </div>
           {error && <p className="detect-err">{error}</p>}
           {toast && <p className="detect-toast">{toast}</p>}
@@ -289,7 +321,7 @@ export default function DetectDrawer({
                 <label className="detect-check">
                   <input
                     aria-label={`Include ${row.name}`}
-                                        type="checkbox"
+                    type="checkbox"
                     checked={row.selected}
                     onChange={(e) => patchRow(row.id, { selected: e.target.checked })}
                   />
@@ -358,7 +390,7 @@ export default function DetectDrawer({
                     </ul>
                   )}
 
-                  {row.importance === 'mention' && (
+                  {row.action === 'create' && (
                     <label className="detect-inline">
                       <input
                         type="checkbox"

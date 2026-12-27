@@ -5,7 +5,7 @@ import { mergeChunkCharacters } from '../src/cast/merge'
 import {
   editDistance, fuzzyNameEqual, namesReferToSame, normalizeName,
 } from '../src/cast/names'
-import { offlineDetectNames } from '../src/cast/offline'
+import { loadNameHints, offlineDetectNames } from '../src/cast/offline'
 import { mapDetectedRelation } from '../src/cast/relations'
 import type { Character } from '../src/db/schema'
 import { isDuplicateRelation } from '../src/db/characters'
@@ -169,6 +169,19 @@ import { isDuplicateRelation } from '../src/db/characters'
   assert.ok(offline.some((c) => c.name === 'Harry' && c.mentions >= 2))
   assert.ok(!offline.some((c) => c.name === 'Ginny'))
   assert.ok(!offline.some((c) => c.name === 'The' || c.name === 'Later'))
+}
+
+// Everyday words, contractions and possessives are not names
+{
+  const text = [
+    'Worried, Mira ran. “Won’t you stay?” Harry asked. Within an hour it rained.',
+    'Won’t they come? Within reach, the School of Witchcraft waited. Worried again, he left with Mira’s coat.',
+    'The world’s end. World’s Fair. The Tower fell, and the Tower rose. You’ve seen Harry’s hat.',
+    'Later Will said no. “Fine,” Will said. They will go, and it will rain, and he will wait.',
+  ].join('\n')
+  const names = offlineDetectNames([{ chapterId: 'c1', chapterTitle: 'Ch1', text }], [], await loadNameHints())
+    .map((c) => c.name).sort()
+  assert.deepEqual(names, ['Harry', 'Mira', 'Will'])
 }
 
 // Vital years

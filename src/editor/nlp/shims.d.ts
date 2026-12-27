@@ -58,6 +58,7 @@ declare module 'retext-passive' {
 
 declare module 'compromise' {
   type Doc = {
+    has(match: string): boolean
     verbs: () => { json: () => unknown[] }
   }
   export default function nlp(text: string): Doc

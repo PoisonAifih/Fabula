@@ -1,7 +1,7 @@
 import { chapterPlainText } from '../db/chapters'
 import type { Chapter, Character, Entity, ID } from '../db/schema'
 import { matchAgainstExisting } from './match'
-import { offlineDetectNames } from './offline'
+import { loadNameHints, offlineDetectNames } from './offline'
 import type {
   DetectResult, DetectScope, MatchedCandidate,
 } from './types'
@@ -95,7 +95,7 @@ export async function detectCharacters(opts: {
   const { blocks } = gatherSourceBlocks(opts.chapters, opts.notes, opts.scope)
   const charsSent = estimateChars(blocks)
   opts.onProgress?.('Scanning…')
-  const merged = offlineDetectNames(blocks, opts.existing)
+  const merged = offlineDetectNames(blocks, opts.existing, await loadNameHints())
   const candidates = matchAgainstExisting(merged, opts.existing)
   const result: DetectResult = {
     projectId: opts.projectId,

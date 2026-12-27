@@ -74,6 +74,12 @@ async function ensureSpellers() {
   await loading
 }
 
+/** Whether a word is in the American or British dictionary exactly as written. */
+export async function loadWordLookup(): Promise<(word: string) => boolean> {
+  await ensureSpellers()
+  return (word) => !!spellUs?.correct(word) || !!spellGb?.correct(word)
+}
+
 /** One word: letters and accents, with apostrophes and single hyphens inside it. */
 const WORD_RE = /\p{L}[\p{L}\p{M}'\u2019]*(?:-[\p{L}\p{M}'\u2019]+)*/gu
 
