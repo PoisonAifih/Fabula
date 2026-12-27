@@ -45,6 +45,8 @@ Single moments and longer stretches of time, on as many timelines as you need. A
 
 ### And also
 
+![A story's overview page, with every section listed in the sidebar](docs/Screenshots/Menus.png)
+
 - **Characters:** profiles, relationships, and names picked out of your chapters
 - **Timetables:** who is where, day by day
 - **Universe map:** places, factions and items on boards you can pin things to
