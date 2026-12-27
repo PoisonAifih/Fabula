@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import AccountChip from '../components/AccountChip'
 import { Link, NavLink, Navigate, useLocation, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -323,10 +324,13 @@ function detectEraStyle(project: Project): EraStyle {
 }
 
 function EraSettings({ project }: { project: Project }) {
-  const style = detectEraStyle(project)
+  // Custom starts from BC / AD, which on its own would read as that style.
+  const [custom, setCustom] = useState(false)
+  const style = custom ? 'custom' : detectEraStyle(project)
   const onlyOld = (project.eraLabelMode ?? 'always') === 'auto'
 
   const setStyle = (next: EraStyle) => {
+    setCustom(next === 'custom')
     if (next === 'plain') {
       updateProject(project.id, {
         eraLabel: undefined,
