@@ -311,6 +311,11 @@ function remapRow(table: BackupTable, row: Record<string, unknown>, map: Map<ID,
   }
   if (table === 'trees') {
     next.rootIds = mapIds(map, (row.rootIds as ID[]) ?? [])
+    if (isObj(row.positions)) {
+      next.positions = Object.fromEntries(
+        Object.entries(row.positions).map(([id, spot]) => [mapId(map, id), spot]),
+      )
+    }
   }
   if (table === 'timetables') {
     if (typeof row.eventId === 'string') next.eventId = mapId(map, row.eventId)

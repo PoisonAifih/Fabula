@@ -112,6 +112,8 @@ export interface Relation extends Scoped {
 export interface FamilyTree extends Scoped {
   name: string
   rootIds: ID[]
+  /** Cards moved by hand, by character id. Everyone else is placed automatically. */
+  positions?: Record<ID, { x: number; y: number }>
 }
 
 export type TimetableSlot = {

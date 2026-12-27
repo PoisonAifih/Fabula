@@ -171,6 +171,9 @@
   font-size: 0.82rem;
 }
 .tree-legend.shut { bottom: 173px; }
+.tree-canvas:focus { outline: none; }
+.tree-canvas .react-flow__node.draggable { touch-action: none; }
+.tree-canvas .react-flow__node.dragging .person-node { cursor: grabbing; }
 .tree-canvas .react-flow__edge {
   cursor: pointer;
 }

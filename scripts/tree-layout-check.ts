@@ -1,6 +1,10 @@
+import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
 import type { Character, ID, Relation, RelationType } from '../src/db/schema'
-import { buildFamilyGraph, TREE_NODE_H, TREE_NODE_W, type BuiltTree } from '../src/screens/trees/layout'
+import { db } from '../src/db/db'
+import { exportProject, importBackup } from '../src/lib/backup'
+import { buildFamilyGraph, gapPoint, TREE_NODE_H, TREE_NODE_W, type BuiltTree } from '../src/screens/trees/layout'
+import { applyPositions, rebasePositions } from '../src/screens/trees/positions'
 import { bracketPath, drawnPathHitsCards, type Obstacle } from '../src/screens/trees/treePaths'
 
 let clock = 0
@@ -161,6 +165,44 @@ for (let run = 0; run < 30; run++) {
   assert.equal(g.members.length, size)
   for (const p of g.positions.values()) assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y))
   assertNoOverlaps(g, `random ${run}`)
+}
+
+
+// Cards moved by hand stay put; the rest step aside instead of hiding under them.
+{
+  const auto = buildFamilyGraph(['Peverell'], family, byId)
+  const harry = auto.positions.get('Harry')!
+  const moved = applyPositions(auto, { Lily: { x: harry.x + 20, y: harry.y }, Nobody: { x: 0, y: 0 } })
+  assert.deepEqual(moved.positions.get('Lily'), { x: harry.x + 20, y: harry.y })
+  assert.equal(moved.positions.has('Nobody'), false, 'someone who left the chart is ignored')
+  assert.equal(moved.positions.get('Harry')!.y, harry.y, 'steps along its own row')
+  assertNoOverlaps(moved, 'saved places')
+  assert.deepEqual(moved.positions.get('James'), auto.positions.get('James'), 'no ripple')
+
+  const down = applyPositions(auto, { Hardwin: { x: 2000, y: 0 } })
+  assert.deepEqual(
+    down.positions.get('gap:descendant:Hardwin:Fleamont'),
+    gapPoint(down.positions.get('Hardwin')!, down.positions.get('Fleamont')!),
+    'the gap box follows its ends',
+  )
+  assert.equal(down.links.find((l) => l.id === 'union:spouse:Hardwin:Iolanthe:L')!.source, 'Iolanthe')
+
+  assert.equal(applyPositions(auto, undefined), auto)
+  assert.equal(applyPositions(auto, {}), auto)
+  const rebased = rebasePositions({ Lily: { x: 10, y: 10 } }, auto, ['Fleamont'])!
+  const from = auto.positions.get('Fleamont')!
+  assert.deepEqual(rebased.Lily, { x: 10 - from.x, y: 10 - from.y })
+}
+
+// A copied story keeps each card where it was put, under the new ids.
+{
+  const who = char('Lone')
+  await db.projects.put({ id: 'p', title: 'T', cover: 'oxblood', anchorLabel: 'Now', presentTime: 0, createdAt: 1, updatedAt: 1 })
+  await db.characters.put(who)
+  await db.trees.put({ id: 't', projectId: 'p', name: 'T', rootIds: ['Lone'], positions: { Lone: { x: 5, y: 6 } }, createdAt: 1, updatedAt: 1 })
+  const { idMap } = await importBackup(await exportProject('p'), 'copy')
+  const copy = await db.trees.get(idMap!.get('t')!)
+  assert.deepEqual(copy!.positions, { [idMap!.get('Lone')!]: { x: 5, y: 6 } })
 }
 
 console.log('tree-layout-check: ok')

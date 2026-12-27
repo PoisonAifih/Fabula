@@ -487,23 +487,35 @@ export const TREE_NODE_H = NODE_H
 export const TREE_UNION_SIZE = UNION_SIZE
 export const TREE_GAP_W = GAP_W
 export const TREE_GAP_H = GAP_H
+export const TREE_ROW_GAP = ROW_GAP
+export const TREE_COL_GAP = COL_GAP
 
 type Spot = { x: number; y: number }
 
 /**
  * The dot between two partners. Normally half way; when another card sits there
- * (someone married twice or more) it moves into the gap beside the far partner.
+ * it slides along the line, or into the gap beside the far partner of someone
+ * married twice or more.
  */
 export function unionPoint(a: Spot, b: Spot, others: Spot[], bIsOuter = true): Spot {
   const [left, right] = a.x <= b.x ? [a, b] : [b, a]
-  let x = (left.x + NODE_W + right.x) / 2
-  const y = (left.y + right.y) / 2 + NODE_H / 2
-  const covered = others.some((o) => x > o.x && x < o.x + NODE_W && y > o.y && y < o.y + NODE_H)
-  if (covered) {
+  const from = { x: left.x + NODE_W, y: left.y + NODE_H / 2 }
+  const to = { x: right.x, y: right.y + NODE_H / 2 }
+  const along = (t: number) => ({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t })
+  const covered = (p: Spot) => others.some((o) => (
+    p.x > o.x - UNION_SIZE && p.x < o.x + NODE_W + UNION_SIZE
+      && p.y > o.y - UNION_SIZE && p.y < o.y + NODE_H + UNION_SIZE
+  ))
+  let at = along(0.5)
+  if (covered(at)) {
     const outer = bIsOuter ? b : a
-    x = outer === right ? right.x - COUPLE_GAP / 2 : left.x + NODE_W + COUPLE_GAP / 2
+    const beside = {
+      x: outer === right ? right.x - COUPLE_GAP / 2 : left.x + NODE_W + COUPLE_GAP / 2,
+      y: outer.y + NODE_H / 2,
+    }
+    at = [beside, ...[0.3, 0.7, 0.15, 0.85].map(along)].find((p) => !covered(p)) ?? at
   }
-  return { x: x - UNION_SIZE / 2, y: y - UNION_SIZE / 2 }
+  return { x: at.x - UNION_SIZE / 2, y: at.y - UNION_SIZE / 2 }
 }
 
 export function placeUnions(positions: Map<ID, Spot>, unions: TreeUnion[], people: Set<ID>) {

@@ -25,6 +25,7 @@ import {
   refuseConnect, TREE_GAP_H, TREE_GAP_W, TREE_NODE_H, TREE_NODE_W, TREE_UNION_SIZE,
   type ConnectChoice, type TreeGap, type TreeLink,
 } from './layout'
+import { applyPositions, moveCard, rebasePositions, snapSpot, type SavedSpots, type Spot } from './positions'
 import './trees.css'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Network, Plus, CircleQuestionMark } from 'lucide-react'
 import Button from '../../ui/Button'
@@ -178,10 +179,89 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
   const location = useLocation()
   const { fitView, setCenter, zoomIn, zoomOut } = useReactFlow()
   const byId = useMemo(() => new Map(characters.map((c) => [c.id, c])), [characters])
-  const graph = useMemo(
-    () => buildFamilyGraph(tree.rootIds, relations, byId),
-    [tree.rootIds, relations, byId],
+  // Keyed by content: saving a card's place must not redo the layout or refit the view.
+  const rootKey = tree.rootIds.join()
+  const auto = useMemo(
+    () => buildFamilyGraph(rootKey ? rootKey.split(',') : [], relations, byId),
+    [rootKey, relations, byId],
   )
+  // Shown ahead of the database while a save is on its way.
+  const [local, setLocal] = useState<SavedSpots | null>(null)
+  const saving = useRef(0)
+  useEffect(() => {
+    if (!saving.current) setLocal(null)
+  }, [tree.updatedAt])
+  const saved = local ?? tree.positions
+  const savedRef = useRef(saved)
+  savedRef.current = saved
+  const placed = useMemo(() => applyPositions(auto, saved), [auto, saved])
+  const [drag, setDrag] = useState<{ id: ID; at: Spot } | null>(null)
+  const graph = useMemo(
+    () => (drag ? moveCard(placed, drag.id, drag.at) : placed),
+    [placed, drag],
+  )
+  /** The places as they were before the last move. */
+  const [lastMove, setLastMove] = useState<{ before: SavedSpots } | null>(null)
+  const nudged = useRef<ID | null>(null)
+
+  const savePositions = useCallback((next: SavedSpots) => {
+    savedRef.current = next
+    setLocal(next)
+    saving.current++
+    void updateTree(tree.id, { positions: Object.keys(next).length ? next : undefined })
+      .finally(() => { saving.current-- })
+  }, [tree.id])
+
+  const moveTo = (id: ID, at: Spot, isNudge = false) => {
+    const before = savedRef.current ?? {}
+    if (!isNudge || nudged.current !== id) setLastMove({ before })
+    nudged.current = isNudge ? id : null
+    savePositions({ ...before, [id]: at })
+  }
+
+  const undoMove = () => {
+    if (!lastMove) return
+    savePositions(lastMove.before)
+    setLastMove(null)
+    nudged.current = null
+  }
+
+  const movedCount = graph.members.filter((m) => saved?.[m.id]).length
+
+  const tidyUp = () => {
+    if (!confirm('Put every card back where the chart would place it?')) return
+    setLastMove({ before: savedRef.current ?? {} })
+    nudged.current = null
+    savePositions({})
+  }
+
+  const onCanvasKey = (e: React.KeyboardEvent) => {
+    const target = e.target as HTMLElement
+    if (target.closest('input, textarea, select, [role="menu"]')) return
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+      e.preventDefault()
+      undoMove()
+      return
+    }
+    const step = e.altKey ? 1 : e.shiftKey ? 40 : 10
+    const by = {
+      ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step],
+    }[e.key]
+    const id = target.closest<HTMLElement>('.react-flow__node')?.dataset.id
+    const from = id ? graph.positions.get(id) : undefined
+    if (!by || connect || !id || !from || !byId.has(id)) return
+    e.preventDefault()
+    e.stopPropagation()
+    moveTo(id, { x: from.x + by[0], y: from.y + by[1] }, true)
+  }
+
+  // The chart takes the keyboard, so arrows and Ctrl+Z work after a click or a drag.
+  const focusChart = (e: React.PointerEvent) => {
+    const target = e.target as HTMLElement
+    if (target.closest('button, input, textarea, select, a, [role="menu"]')) return
+    const node = target.closest<HTMLElement>('.react-flow__node-person')
+    ;(node ?? canvasRef.current)?.focus({ preventScroll: true })
+  }
 
   // Capture focus target once on mount so later autofit / re-renders cannot steal it.
   const focusIdRef = useRef<ID | null>(
@@ -333,6 +413,7 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
           connectHover: connect?.hoverId === m.id && connect.fromId !== m.id,
         },
         selected: m.id === selectedNode,
+        draggable: !connect,
       })),
       // unions
       ...graph.unions.map((u) => ({
@@ -345,6 +426,9 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
         data: { coupleType: u.type },
         selectable: false,
         focusable: false,
+        draggable: false,
+        // A dot must never take a click or a drag meant for a card.
+        style: { pointerEvents: 'none' as const },
       })),
       ...graph.gaps.map((gap) => ({
         id: gap.id,
@@ -353,6 +437,7 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
         width: TREE_GAP_W,
         height: TREE_GAP_H,
         measured: { width: TREE_GAP_W, height: TREE_GAP_H },
+        draggable: false,
         data: {
           gap,
           label: gap.generations == null
@@ -732,6 +817,8 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
         <Button onClick={() => zoomIn({ duration: 150 })}>Zoom in</Button>
         <Button onClick={() => zoomOut({ duration: 150 })}>Zoom out</Button>
         <Button onClick={() => fitHome(200)}>Fit view</Button>
+        <Button disabled={!lastMove} onClick={undoMove}>Undo move</Button>
+        <Button disabled={movedCount === 0} onClick={tidyUp}>Tidy up</Button>
         <Button
           onClick={() => fitView({
             padding: treeViewPadding(canvasRef.current?.clientWidth ?? 0, legendOpen),
@@ -745,6 +832,9 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
       <div
         className="tree-canvas"
         ref={canvasRef}
+        tabIndex={-1}
+        onKeyDownCapture={onCanvasKey}
+        onPointerDownCapture={focusChart}
         onContextMenu={(e) => e.preventDefault()}
         onMouseMove={(e) => {
           if (!connect) return
@@ -806,7 +896,20 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
           onPaneContextMenu={(e) => e.preventDefault()}
           onMoveStart={() => { setMenu(null); setGapMenu(null); setLineMenu(null) }}
           onInit={() => setRfReady(true)}
-          nodesDraggable={false}
+          onNodeDragStart={() => { setMenu(null); setGapMenu(null); setLineMenu(null) }}
+          onNodeDrag={(e, node) => {
+            setDrag({ id: node.id, at: e.altKey ? node.position : snapSpot(placed, node.id, node.position) })
+          }}
+          onNodeDragStop={(e, node) => {
+            const at = e.altKey ? node.position : snapSpot(placed, node.id, node.position)
+            const from = placed.positions.get(node.id)
+            setDrag(null)
+            if (from && (from.x !== at.x || from.y !== at.y)) moveTo(node.id, at)
+          }}
+          nodeDragThreshold={6}
+          selectNodesOnDrag={false}
+          selectionKeyCode={null}
+          multiSelectionKeyCode={null}
           nodesConnectable={false}
           elementsSelectable
           minZoom={TREE_MIN_ZOOM}
@@ -1031,9 +1134,12 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
               type="button"
               role="menuitem"
               onClick={() => {
-                updateTree(tree.id, {
-                  rootIds: isRoot ? tree.rootIds.filter((id) => id !== menu.id) : [...tree.rootIds, menu.id],
-                })
+                const rootIds = isRoot ? tree.rootIds.filter((id) => id !== menu.id) : [...tree.rootIds, menu.id]
+                if (rootIds[0] !== tree.rootIds[0]) {
+                  savePositions(rebasePositions(savedRef.current, auto, rootIds) ?? {})
+                  setLastMove(null)
+                }
+                updateTree(tree.id, { rootIds })
                 setMenu(null)
               }}
             >
@@ -1074,6 +1180,10 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
                 }
                 if (!confirm(lines.join('\n'))) return
                 for (const id of plan.relationIdsToRemove) await removeRelation(id)
+                const kept = { ...savedRef.current }
+                delete kept[menu.id]
+                savePositions(rebasePositions(kept, auto, plan.nextRootIds) ?? {})
+                setLastMove(null)
                 await updateTree(tree.id, { rootIds: plan.nextRootIds })
                 setMenu(null)
               }}
