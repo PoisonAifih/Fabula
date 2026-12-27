@@ -1,5 +1,6 @@
 import type { Character, ID, Relation, RelationType } from '../../db/schema'
 import { siblingOrdinals, sortSiblings } from '../../lib/siblings'
+import { hasIncarnationPath, INCARNATION_LOOP } from '../../db/characters'
 import { layoutFamily, type LayoutFamily } from './familyLayout'
 
 const NODE_W = 150
@@ -462,7 +463,7 @@ export function buildFamilyGraph(
   }
 
   for (const r of relations) {
-    if (r.type !== 'rival' && r.type !== 'other') continue
+    if (r.type !== 'rival' && r.type !== 'other' && r.type !== 'incarnation') continue
     if (!keep.has(r.fromId) || !keep.has(r.toId)) continue
     if (!byId.has(r.fromId) || !byId.has(r.toId)) continue
     links.push({
@@ -825,6 +826,7 @@ export function lineMenuTitle(
   if (r.type === 'cousin') return `${from} is a cousin of ${to}`
   if (r.type === 'descendant') return `${from} is an ancestor of ${to}`
   if (r.type === 'rival') return `${from} is a rival of ${to}`
+  if (r.type === 'incarnation') return `${to} is the reincarnation of ${from}`
   return `${from} is linked to ${to}`
 }
 
@@ -943,7 +945,7 @@ export function planDeleteLine(
 export type ConnectChoice =
   | 'married' | 'partner' | 'parent' | 'child'
   | 'adoptive_parent' | 'adopted_child' | 'sibling' | 'cousin'
-  | 'ancestor' | 'descendant' | 'rival' | 'other'
+  | 'ancestor' | 'descendant' | 'reincarnation_of' | 'past_life_of' | 'rival' | 'other'
 
 export const CONNECT_CHOICES: { id: ConnectChoice; label: string }[] = [
   { id: 'married', label: 'Married to' },
@@ -956,6 +958,8 @@ export const CONNECT_CHOICES: { id: ConnectChoice; label: string }[] = [
   { id: 'cousin', label: 'Cousin of' },
   { id: 'ancestor', label: 'Ancestor of' },
   { id: 'descendant', label: 'Descendant of' },
+  { id: 'reincarnation_of', label: 'Reincarnation of' },
+  { id: 'past_life_of', label: 'Past life of' },
   { id: 'rival', label: 'Rival of' },
   { id: 'other', label: 'Other' },
 ]
@@ -976,6 +980,8 @@ export function connectChoiceRelation(
     case 'cousin': return { fromId: selfId, toId: otherId, type: 'cousin' }
     case 'ancestor': return { fromId: selfId, toId: otherId, type: 'descendant' }
     case 'descendant': return { fromId: otherId, toId: selfId, type: 'descendant' }
+    case 'reincarnation_of': return { fromId: otherId, toId: selfId, type: 'incarnation' }
+    case 'past_life_of': return { fromId: selfId, toId: otherId, type: 'incarnation' }
     case 'rival': return { fromId: selfId, toId: otherId, type: 'rival' }
     case 'other': return { fromId: selfId, toId: otherId, type: 'other' }
   }
@@ -993,6 +999,8 @@ export function connectBannerText(name: string, choice: ConnectChoice): string {
     case 'cousin': return `Click who ${name} is a cousin of. Esc to cancel.`
     case 'ancestor': return `Click who ${name} is an ancestor of. Esc to cancel.`
     case 'descendant': return `Click who ${name} is a descendant of. Esc to cancel.`
+    case 'reincarnation_of': return `Click who ${name} is the reincarnation of. Esc to cancel.`
+    case 'past_life_of': return `Click who ${name} is a past life of. Esc to cancel.`
     case 'rival': return `Click who ${name} is a rival of. Esc to cancel.`
     case 'other': return `Click who ${name} is linked to. Esc to cancel.`
   }
@@ -1034,6 +1042,9 @@ export function refuseConnect(
     && hasLineagePath(mapped.toId, mapped.fromId, relations)
   ) {
     return 'That would make a parent loop.'
+  }
+  if (mapped.type === 'incarnation' && hasIncarnationPath(mapped.toId, mapped.fromId, relations)) {
+    return INCARNATION_LOOP
   }
   return null
 }

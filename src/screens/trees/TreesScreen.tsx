@@ -7,7 +7,7 @@ import {
   type Edge, type EdgeProps, type Node, type NodeProps, type NodeTypes,
 } from '@xyflow/react'
 import { RELATION_STYLE, RELATION_TYPES, relationCss, relationDash } from './relationStyle'
-import { avoidPath, bracketLanes, bracketPath, facingSideHandles, parseQuadratic, type Obstacle } from './treePaths'
+import { arrowPath, avoidPath, bracketLanes, bracketPath, facingSideHandles, parseQuadratic, type Obstacle } from './treePaths'
 import '@xyflow/react/dist/style.css'
 import {
   addRelation, applyTreeLineDelete, createCharacter, deleteCharacter, isDuplicateRelation,
@@ -492,7 +492,7 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
     () => graph.links.map((l) => {
       const bracket = BRACKETED.includes(l.type)
       const vertical = ['parent', 'adopted', 'descendant'].includes(l.type)
-      const around = l.type === 'rival' || l.type === 'other' || bracket
+      const around = l.type === 'rival' || l.type === 'other' || l.type === 'incarnation' || bracket
       const sx = graph.positions.get(l.source)?.x ?? 0
       const sy = graph.positions.get(l.source)?.y ?? 0
       const tx = graph.positions.get(l.target)?.x ?? 0
@@ -518,11 +518,14 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
         interactionWidth: 16,
         markerEnd: ['parent', 'adopted'].includes(l.type)
           ? { type: MarkerType.ArrowClosed, width: 14, height: 14, color }
+          // Points at the later life.
+          : l.type === 'incarnation'
+            ? { type: MarkerType.ArrowClosed, width: 14, height: 14, color }
           : l.type === 'descendant'
             ? { type: MarkerType.ArrowClosed, width: 10, height: 10, color }
             : undefined,
         data: {
-          pathKind: bracket ? 'bracket' : around ? 'avoid' : vertical ? 'smoothstep' : 'straight',
+          pathKind: l.type === 'incarnation' ? 'arrow' : bracket ? 'bracket' : around ? 'avoid' : vertical ? 'smoothstep' : 'straight',
           lane: lanes.get(l.id),
           tooltip,
           obstacles: around ? obstacles : undefined,
@@ -1482,12 +1485,13 @@ function FamilyEdge({
   let edgePath: string
   let labelX: number
   let labelY: number
-  if (pathKind === 'bracket') {
+  if (pathKind === 'bracket' || pathKind === 'arrow') {
     const a = obstacles?.find((o) => o.id === sourceId)
     const b = obstacles?.find((o) => o.id === targetId)
-    const line = a && b
-      ? bracketPath(a, b, obstacles ?? [], (data as { lane?: number }).lane)
-      : null
+    const line = !a || !b ? null
+      : pathKind === 'arrow'
+        ? arrowPath(a, b, obstacles ?? [])
+        : bracketPath(a, b, obstacles ?? [], (data as { lane?: number }).lane)
     ;[edgePath, labelX, labelY] = line
       ? [line.d, line.labelX, line.labelY]
       : getStraightPath({ sourceX, sourceY, targetX, targetY })

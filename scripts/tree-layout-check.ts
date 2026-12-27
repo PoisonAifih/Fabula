@@ -4,10 +4,10 @@ import type { Character, ID, Relation, RelationType } from '../src/db/schema'
 import { db } from '../src/db/db'
 import { isDuplicateRelation } from '../src/db/characters'
 import { exportProject, importBackup } from '../src/lib/backup'
-import { buildFamilyGraph, gapPoint, lineMenuTitle, TREE_NODE_H, TREE_NODE_W, type BuiltTree } from '../src/screens/trees/layout'
+import { buildFamilyGraph, gapPoint, lineMenuTitle, refuseConnect, TREE_NODE_H, TREE_NODE_W, type BuiltTree } from '../src/screens/trees/layout'
 import { applyPositions, rebasePositions } from '../src/screens/trees/positions'
 import { relationCss } from '../src/screens/trees/relationStyle'
-import { bracketPath, drawnPathHitsCards, type Obstacle } from '../src/screens/trees/treePaths'
+import { arrowPath, bracketPath, drawnPathHitsCards, type Obstacle } from '../src/screens/trees/treePaths'
 
 let clock = 0
 const char = (id: ID): Character => ({
@@ -126,6 +126,14 @@ const family = [
     ['Peverell'], [...family, rel('Harry', 'Lily', 'from-a-newer-version' as RelationType)], byId,
   ))
 
+  // A past-life line finds a clear column, and ends on the later life.
+  const life = arrowPath(card('Ignotus'), card('Harry'), all)
+  const inside = all.filter((c) => c.id !== 'Ignotus' && c.id !== 'Harry')
+  assert.equal(drawnPathHitsCards(life.d.replace(/Q \S+ \S+/g, 'L'), inside), false, life.d)
+  assert.ok(life.d.endsWith(` ${y('Harry')}`), life.d)
+  assert.ok(arrowPath(card('Vernon'), card('James'), all).d.startsWith(`M ${x('Vernon') + 28} `))
+  assert.ok(arrowPath(card('James'), card('Vernon'), all).d.startsWith(`M ${x('James') - 28} `))
+
   const again = buildFamilyGraph(['Peverell'], [...family], byId)
   assert.deepEqual([...again.positions], [...g.positions], 'same input, same picture')
 }
@@ -222,6 +230,48 @@ for (let run = 0; run < 30; run++) {
   const { idMap } = await importBackup(await exportProject('p'), 'copy')
   const copy = await db.trees.get(idMap!.get('t')!)
   assert.deepEqual(copy!.positions, { [idMap!.get('Lone')!]: { x: 5, y: 6 } })
+}
+
+// Past lives are drawn between people already on a chart and are not family.
+{
+  const who = new Map(['A', 'B', 'C', 'Kid'].map((n) => [n, char(n)]))
+  const base = [rel('A', 'Kid', 'parent')]
+  const lives = [rel('A', 'B', 'incarnation'), rel('B', 'C', 'incarnation')]
+  const alone = buildFamilyGraph(['A'], [...base, ...lives], who)
+  assert.deepEqual(alone.members.map((m) => m.id).sort(), ['A', 'Kid'], 'pulls nobody in')
+  assert.equal(alone.links.some((l) => l.type === 'incarnation'), false)
+
+  const family = [...base, rel('Kid', 'B', 'parent'), rel('B', 'C', 'parent')]
+  const plain = buildFamilyGraph(['A'], family, who)
+  const drawn = buildFamilyGraph(['A'], [...family, rel('Kid', 'A', 'incarnation'), ...lives], who)
+  assert.deepEqual([...drawn.positions], [...plain.positions], 'changes no places')
+  const line = drawn.links.find((l) => l.id === 'incarnation:A:B')!
+  assert.deepEqual([line.source, line.target], ['A', 'B'], 'runs earlier to later')
+  assert.equal(lineMenuTitle(line, lives, who), 'B is the reincarnation of A')
+
+  const refuse = (self: ID, other: ID, choice: 'reincarnation_of' | 'past_life_of') => (
+    refuseConnect(self, other, choice, lives, isDuplicateRelation)
+  )
+  const loop = 'That would make a loop of past lives.'
+  assert.equal(refuse('A', 'B', 'reincarnation_of'), loop)
+  assert.equal(refuse('C', 'A', 'past_life_of'), loop, 'loop along a chain')
+  assert.equal(refuse('A', 'B', 'past_life_of'), 'That bond is already recorded.')
+  assert.equal(refuse('B', 'A', 'reincarnation_of'), 'That bond is already recorded.')
+  assert.equal(refuse('A', 'A', 'past_life_of'), 'A person cannot be linked to themselves.')
+  assert.equal(refuse('Kid', 'C', 'reincarnation_of'), null, 'several earlier lives')
+  assert.equal(refuse('A', 'Kid', 'past_life_of'), null, 'several later lives')
+
+  // Not ancestry: a past life can still be recorded as that person's child.
+  assert.equal(refuseConnect('C', 'A', 'parent', lives, isDuplicateRelation), null)
+
+  await db.characters.bulkPut([...who.values()])
+  await db.relations.bulkPut(lives)
+  const { idMap } = await importBackup(await exportProject('p'), 'copy')
+  const copy = await db.relations.get(idMap!.get('incarnation:A:B')!)
+  assert.deepEqual(
+    [copy!.type, copy!.fromId, copy!.toId],
+    ['incarnation', idMap!.get('A'), idMap!.get('B')],
+  )
 }
 
 console.log('tree-layout-check: ok')

@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
+  hasIncarnationPath, INCARNATION_LOOP,
   addRelation, createCharacter, deleteCharacter, isDuplicateRelation,
   listCharacters, listRelations, listRelationsFor, removeRelation, updateCharacter,
 } from '../../db/characters'
@@ -29,7 +30,7 @@ type BondKind =
   | 'parent_of' | 'child_of'
   | 'adopted_parent_of' | 'adopted_child_of'
   | 'distant_ancestor_of' | 'distant_descendant_of'
-  | 'spouse' | 'partner' | 'sibling' | 'cousin' | 'rival' | 'other'
+  | 'spouse' | 'partner' | 'sibling' | 'cousin' | 'reincarnation_of' | 'past_life_of' | 'rival' | 'other'
 
 const BOND_OPTIONS: { id: BondKind; label: string }[] = [
   { id: 'parent_of', label: 'is parent of' },
@@ -42,6 +43,8 @@ const BOND_OPTIONS: { id: BondKind; label: string }[] = [
   { id: 'partner', label: 'partner of' },
   { id: 'sibling', label: 'sibling of' },
   { id: 'cousin', label: 'cousin of' },
+  { id: 'reincarnation_of', label: 'Reincarnation of' },
+  { id: 'past_life_of', label: 'Past life of' },
   { id: 'rival', label: 'rival of' },
   { id: 'other', label: 'other' },
 ]
@@ -58,6 +61,8 @@ function bondToRelation(selfId: ID, otherId: ID, bond: BondKind): { fromId: ID; 
     case 'partner': return { fromId: selfId, toId: otherId, type: 'partner' }
     case 'sibling': return { fromId: selfId, toId: otherId, type: 'sibling' }
     case 'cousin': return { fromId: selfId, toId: otherId, type: 'cousin' }
+    case 'reincarnation_of': return { fromId: otherId, toId: selfId, type: 'incarnation' }
+    case 'past_life_of': return { fromId: selfId, toId: otherId, type: 'incarnation' }
     case 'rival': return { fromId: selfId, toId: otherId, type: 'rival' }
     case 'other': return { fromId: selfId, toId: otherId, type: 'other' }
   }
@@ -615,6 +620,23 @@ function relationPhrase(r: Relation, selfId: ID, byId: Map<ID, Character>) {
   return `${r.type} of ${other}${label}`
 }
 
+function IncarnationLink({ relation: r, selfId, byId, projectId }: {
+  relation: Relation
+  selfId: ID
+  byId: Map<ID, Character>
+  projectId: ID
+}) {
+  const later = r.toId === selfId
+  const otherId = later ? r.fromId : r.toId
+  return (
+    <>
+      {later ? 'Reincarnation of ' : 'Past life of '}
+      <Link to={`/p/${projectId}/characters/${otherId}`}>{byId.get(otherId)?.name ?? 'Unknown'}</Link>
+      {r.label ? ` (${r.label})` : ''}
+    </>
+  )
+}
+
 function RelationEditor({ projectId, character, characters, relations, byId, allRelations }: {
   projectId: ID
   character: Character
@@ -642,7 +664,9 @@ function RelationEditor({ projectId, character, characters, relations, byId, all
           return (
             <li key={r.id} className="rel-row">
               <span>
-                {relationPhrase(r, character.id, byId)}
+                {r.type === 'incarnation'
+                  ? <IncarnationLink relation={r} selfId={character.id} byId={byId} projectId={projectId} />
+                  : relationPhrase(r, character.id, byId)}
                 {filled && (
                   <span className="gap-filled-hint">
                     {' '}This gap is now filled — you can remove the distant link.
@@ -667,6 +691,10 @@ function RelationEditor({ projectId, character, characters, relations, byId, all
             const mapped = bondToRelation(character.id, toId, bond)
             if (isDuplicateRelation(relations, mapped.fromId, mapped.toId, mapped.type)) {
               setDupMsg('That bond is already recorded.')
+              return
+            }
+            if (mapped.type === 'incarnation' && hasIncarnationPath(mapped.toId, mapped.fromId, allRelations)) {
+              setDupMsg(INCARNATION_LOOP)
               return
             }
             const pending = [...relations]

@@ -7,6 +7,7 @@
   --tree-adopted: #0b746c;
   --tree-descendant: #a85a06;
   --tree-rival: #b71c1c;
+  --tree-incarnation: #27227a;
   --tree-other: #4a433c;
   display: grid;
 }
@@ -19,6 +20,7 @@
   --tree-adopted: #0d8a80;
   --tree-descendant: #c46a08;
   --tree-rival: #c62828;
+  --tree-incarnation: #2e2a8f;
   --tree-other: #5c5348;
 }
 :root[data-theme='obsidian'] .trees {
@@ -30,6 +32,7 @@
   --tree-adopted: #5ee0d4;
   --tree-descendant: #ffb45a;
   --tree-rival: #ff6b6b;
+  --tree-incarnation: #9d86ff;
   --tree-other: #d0d0d0;
 }
 .trees {

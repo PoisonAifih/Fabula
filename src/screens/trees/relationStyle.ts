@@ -18,6 +18,7 @@ export const RELATION_STYLE: Record<RelationType, RelationStroke> = {
   adopted: { label: 'Adopted', cssVar: '--tree-adopted', dash: '7 4', light: '#0d8a80', dark: '#0b746c', obsidian: '#5ee0d4' },
   descendant: { label: 'Ancestor', cssVar: '--tree-descendant', dash: '2 3', light: '#c46a08', dark: '#a85a06', obsidian: '#ffb45a' },
   rival: { label: 'Rival', cssVar: '--tree-rival', dash: '5 4', light: '#c62828', dark: '#b71c1c', obsidian: '#ff6b6b' },
+  incarnation: { label: 'Reincarnation', cssVar: '--tree-incarnation', dash: '10 3 2 3', light: '#2e2a8f', dark: '#27227a', obsidian: '#9d86ff' },
   other: { label: 'Other', cssVar: '--tree-other', light: '#5c5348', dark: '#4a433c', obsidian: '#d0d0d0' },
 }
 

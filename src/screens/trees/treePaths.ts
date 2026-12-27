@@ -126,11 +126,30 @@ const CORNER = 6
 
 export type LinePath = { d: string; labelX: number; labelY: number }
 
+type Point = [number, number]
+
+/** A path of straight runs with softened corners. */
+function rounded(points: Point[]) {
+  const toward = ([x, y]: Point, [px, py]: Point): Point => {
+    const length = Math.hypot(px - x, py - y)
+    const t = length ? Math.min(CORNER, length / 2) / length : 0
+    return [x + (px - x) * t, y + (py - y) * t]
+  }
+  const d = [`M ${points[0].join(' ')}`]
+  for (let i = 1; i < points.length - 1; i++) {
+    d.push(`L ${toward(points[i], points[i - 1]).join(' ')}`)
+    d.push(`Q ${points[i].join(' ')} ${toward(points[i], points[i + 1]).join(' ')}`)
+  }
+  d.push(`L ${points[points.length - 1].join(' ')}`)
+  return d.join(' ')
+}
+
 /**
- * A sibling line: straight between neighbours, otherwise a low bracket over the
- * two cards that rises only as far as the cards between them make it.
+ * The corners of a sibling line: straight between neighbours, otherwise a low
+ * bracket over the two cards that rises only as far as the cards between them
+ * make it. Runs from the left card to the right one.
  */
-export function bracketPath(a: Obstacle, b: Obstacle, others: Obstacle[], lane = 0): LinePath {
+function bracketPoints(a: Obstacle, b: Obstacle, others: Obstacle[], lane: number): Point[] {
   const [left, right] = a.x <= b.x ? [a, b] : [b, a]
   const blockers = others.filter((o) => o.id !== a.id && o.id !== b.id)
 
@@ -139,7 +158,7 @@ export function bracketPath(a: Obstacle, b: Obstacle, others: Obstacle[], lane =
   const midY = left.y + left.h / 2
   if (Math.abs(left.y - right.y) < 4 && to > from
     && !blockers.some((o) => segmentHitsBox(from, midY, to, midY, o, 1))) {
-    return { d: `M ${from} ${midY} L ${to} ${right.y + right.h / 2}`, labelX: (from + to) / 2, labelY: midY }
+    return [[from, midY], [to, right.y + right.h / 2]]
   }
 
   const x1 = left.x + left.w / 2 + BRACKET_INSET
@@ -158,24 +177,68 @@ export function bracketPath(a: Obstacle, b: Obstacle, others: Obstacle[], lane =
     }
     const clear = !blockers.some((o) => segmentHitsBox(x1, edge(left), x1, y, o, 2)
       || segmentHitsBox(x2, edge(right), x2, y, o, 2))
-    return { y, clear, y1: edge(left), y2: edge(right) }
+    const points: Point[] = [[x1, edge(left)], [x1, y], [x2, y], [x2, edge(right)]]
+    return { points, clear }
   }
 
   const above = route(-1)
-  const under = above.clear ? above : route(1)
-  const r = under.clear ? under : above
-  const dir = Math.sign(x2 - x1) || 1
-  const corner = Math.min(CORNER, Math.abs(x2 - x1) / 2)
-  const back = (end: number) => r.y + Math.sign(end - r.y) * corner
-  const d = [
-    `M ${x1} ${r.y1}`,
-    `L ${x1} ${back(r.y1)}`,
-    `Q ${x1} ${r.y} ${x1 + dir * corner} ${r.y}`,
-    `L ${x2 - dir * corner} ${r.y}`,
-    `Q ${x2} ${r.y} ${x2} ${back(r.y2)}`,
-    `L ${x2} ${r.y2}`,
-  ].join(' ')
-  return { d, labelX: (x1 + x2) / 2, labelY: r.y }
+  if (above.clear) return above.points
+  const under = route(1)
+  return under.clear ? under.points : above.points
+}
+
+/** The label goes on the middle of the line's middle run. */
+function labelled(points: Point[]): LinePath {
+  const i = Math.floor((points.length - 1) / 2)
+  return {
+    d: rounded(points),
+    labelX: (points[i][0] + points[i + 1][0]) / 2,
+    labelY: (points[i][1] + points[i + 1][1]) / 2,
+  }
+}
+
+export function bracketPath(a: Obstacle, b: Obstacle, others: Obstacle[], lane = 0): LinePath {
+  return labelled(bracketPoints(a, b, others, lane))
+}
+
+/** Attach this far from a card's middle, clear of the parent arrow. */
+const ARROW_INSET = 44
+/** How far a line leaves a row before turning. */
+const ARROW_STUB = 18
+
+/**
+ * A line with a direction, from one card to another on any rows. Across rows it
+ * travels down a column with no cards in it.
+ */
+export function arrowPath(from: Obstacle, to: Obstacle, others: Obstacle[]): LinePath {
+  if (Math.abs(from.y - to.y) < from.h) {
+    const points = bracketPoints(from, to, others, 2)
+    return labelled(from.x <= to.x ? points : points.reverse())
+  }
+  const cards = [from, to, ...others.filter((o) => o.id !== from.id && o.id !== to.id)]
+  const down = from.y < to.y ? 1 : -1
+  const y1 = down > 0 ? from.y + from.h : from.y
+  const y2 = down > 0 ? to.y : to.y + to.h
+  const run1 = y1 + down * ARROW_STUB
+  const run2 = y2 - down * ARROW_STUB
+  const length = (points: Point[]) => points.slice(1)
+    .reduce((sum, p, i) => sum + Math.abs(p[0] - points[i][0]) + Math.abs(p[1] - points[i][1]), 0)
+  const clear = (points: Point[]) => points.slice(1).every((p, i) => !cards.some((o) => (
+    !(i === 0 && o === from) && !(i === points.length - 2 && o === to)
+      && segmentHitsBox(points[i][0], points[i][1], p[0], p[1], o, 2)
+  )))
+
+  const best = cards
+    .flatMap((o) => [o.x - 20, o.x + o.w + 20])
+    .map((column): Point[] => {
+      const x1 = from.x + from.w / 2 + (column < from.x + from.w / 2 ? -ARROW_INSET : ARROW_INSET)
+      const x2 = to.x + to.w / 2 + (column < to.x + to.w / 2 ? -ARROW_INSET : ARROW_INSET)
+      return [[x1, y1], [x1, run1], [column, run1], [column, run2], [x2, run2], [x2, y2]]
+    })
+    .filter(clear)
+    .sort((a, b) => length(a) - length(b) || a[2][0] - b[2][0])[0]
+  if (best) return labelled(best)
+  return labelled([[from.x + from.w / 2 + ARROW_INSET, y1], [to.x + to.w / 2 + ARROW_INSET, y2]])
 }
 
 /** Brackets whose spans overlap get different heights, so they never share a stroke. */

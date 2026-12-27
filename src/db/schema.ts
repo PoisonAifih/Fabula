@@ -97,6 +97,8 @@ export interface Character extends Scoped {
 export type RelationType =
   | 'parent' | 'spouse' | 'sibling' | 'adopted' | 'partner' | 'rival' | 'other'
   | 'descendant' | 'cousin'
+  /** A reincarnation: fromId is the earlier life, toId the later one. */
+  | 'incarnation'
 
 export interface Relation extends Scoped {
   fromId: ID

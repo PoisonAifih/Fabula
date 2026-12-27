@@ -196,10 +196,12 @@ await db.relations.put(rel('r-parent', A, B, 'parent'))
     cousin: { fromId: self, toId: other, type: 'cousin' },
     ancestor: { fromId: self, toId: other, type: 'descendant' },
     descendant: { fromId: other, toId: self, type: 'descendant' },
+    reincarnation_of: { fromId: other, toId: self, type: 'incarnation' },
+    past_life_of: { fromId: self, toId: other, type: 'incarnation' },
     rival: { fromId: self, toId: other, type: 'rival' },
     other: { fromId: self, toId: other, type: 'other' },
   }
-  assert.equal(CONNECT_CHOICES.length, 12)
+  assert.equal(CONNECT_CHOICES.length, 14)
   for (const choice of CONNECT_CHOICES) {
     assert.deepEqual(connectChoiceRelation(self, other, choice.id), expect[choice.id])
   }
@@ -229,7 +231,7 @@ await db.relations.put(rel('r-parent', A, B, 'parent'))
 }
 
 {
-  assert.equal(RELATION_TYPES.length, 9)
+  assert.equal(RELATION_TYPES.length, 10)
   const light = RELATION_TYPES.map((t) => RELATION_STYLE[t].light)
   const dark = RELATION_TYPES.map((t) => RELATION_STYLE[t].dark)
   const obsidian = RELATION_TYPES.map((t) => RELATION_STYLE[t].obsidian)
