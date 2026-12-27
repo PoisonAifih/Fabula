@@ -184,6 +184,36 @@ import { isDuplicateRelation } from '../src/db/characters'
   assert.deepEqual(names, ['Harry', 'Mira', 'Will'])
 }
 
+// A name inside a fuller name is the same person, not another one
+{
+  const text = [
+    'Then Gilderoy Lockhart smiled. Later Lockhart said nothing, and Lockhart left. “Hello,” Gilderoy said.',
+    'Then Harry James Potter ran. Soon Harry Potter sat with James Potter. Then Harry nodded, and Harry laughed.',
+    'He saw Potter there, and then Potter left. He met Lily Potter too, and Lily Potter waved.',
+    'He met Sirius Black. Then Sirius said no, and Sirius Black left in a black coat.',
+    'He met Seamus Finnigan and saw Seamus. Then Dobby said hi, and Dobby’s sock fell. Soon Dobby left.',
+    'He took Dobby’s Nimbus away.',
+  ].join('\n')
+  const block = [{ chapterId: 'c1', chapterTitle: 'Ch1', text }]
+  const hints = await loadNameHints()
+  const found = offlineDetectNames(block, [], hints)
+  assert.deepEqual(found.map((c) => c.name).sort(), [
+    'Dobby', 'Gilderoy Lockhart', 'Harry James Potter', 'James Potter', 'Lily Potter', 'Seamus Finnigan', 'Sirius Black',
+  ])
+  const by = (name: string) => found.find((c) => c.name === name)!
+  assert.deepEqual([...by('Gilderoy Lockhart').aliases].sort(), ['Gilderoy', 'Lockhart'])
+  assert.equal(by('Gilderoy Lockhart').mentions, 4)
+  // Potter could be any of them
+  assert.deepEqual([...by('Harry James Potter').aliases].sort(), ['Harry', 'Harry Potter'])
+
+  // Parts of people already in the cast are left out, their relatives are not
+  const cast = [{ id: 'x', projectId: 'p', name: 'Gilderoy Lockhart', aliases: [], bio: '', fields: {}, createdAt: 0, updatedAt: 0 },
+    { id: 'y', projectId: 'p', name: 'Harry Potter', aliases: [], bio: '', fields: {}, createdAt: 0, updatedAt: 0 }] as Character[]
+  const rest = offlineDetectNames(block, cast, hints)
+  assert.deepEqual(rest.map((c) => c.name).sort(), ['Dobby', 'James Potter', 'Lily Potter', 'Seamus Finnigan', 'Sirius Black'])
+  assert.ok(!rest.some((c) => c.aliases.includes('Potter')))
+}
+
 // Vital years
 {
   const v = parseVitalYears(['born 1980', 'son of James'], { calendarYear: 0 })
