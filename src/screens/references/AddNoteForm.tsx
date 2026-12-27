@@ -4,6 +4,9 @@ import { parseSafeHttpUrl } from '../../db/references'
 import type { Chapter, ID } from '../../db/schema'
 import LinkedPicker, { type LinkOption } from './LinkedPicker'
 import { Plus } from 'lucide-react'
+import Button from '../../ui/Button'
+import { Dialog } from '../../ui/Popup'
+import { Field, Input, Select, Textarea } from '../../ui/Field'
 
 export type NewNote = {
   title: string
@@ -35,10 +38,9 @@ export default function AddNoteForm({
   const empty = !title.trim() && !body.trim() && !url.trim()
 
   return (
-    <div className="map-veil" onClick={onCancel}>
+    <Dialog label="Add note" onClose={onCancel}>
       <form
-        className="parchment-card map-veil-card ref-add"
-        onClick={(e) => e.stopPropagation()}
+        className="parchment-card ref-add"
         onSubmit={async (e) => {
           e.preventDefault()
           if (empty) return
@@ -61,59 +63,54 @@ export default function AddNoteForm({
           }
         }}
       >
-        <div className="map-veil-head">
+        <div className="ref-add-head">
           <h2>Add note</h2>
-          <button type="button" className="btn" onClick={onCancel}>Close</button>
+          <Button onClick={onCancel}>Close</Button>
         </div>
-        <label className="field">
-          <span>Header</span>
-          <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>Body</span>
-          <textarea rows={4} value={body} onChange={(e) => setBody(e.target.value)} />
-        </label>
-        <label className="field">
-          <span>Belongs to</span>
-          <select value={chapterId} onChange={(e) => setChapterId(e.target.value)}>
+        <Field label="Header">
+          <Input data-autofocus value={title} onChange={(e) => setTitle(e.target.value)} />
+        </Field>
+        <Field label="Body">
+          <Textarea rows={4} value={body} onChange={(e) => setBody(e.target.value)} />
+        </Field>
+        <Field label="Belongs to">
+          <Select value={chapterId} onChange={(e) => setChapterId(e.target.value)}>
             <option value="">Whole story</option>
             {chapters.map((c) => <option key={c.id} value={c.id}>{c.title || 'Untitled chapter'}</option>)}
-          </select>
-        </label>
+          </Select>
+        </Field>
         {withLink ? (
           <>
-            <label className="field">
-              <span>Link</span>
-              <input
+            <Field label="Link">
+              <Input
                 autoFocus
                 value={url}
                 placeholder="https://…"
                 onChange={(e) => { setUrl(e.target.value); setError(null) }}
               />
-            </label>
-            <button
-              type="button"
-              className="btn ref-link-btn"
+            </Field>
+            <Button
+              size="small"
+              className="ref-link-btn"
               onClick={() => { setUrl(''); setError(null); setWithLink(false) }}
             >
               Remove link
-            </button>
+            </Button>
           </>
         ) : (
-          <button type="button" className="btn ref-link-btn" onClick={() => setWithLink(true)}>
+          <Button size="small" className="ref-link-btn" onClick={() => setWithLink(true)}>
             <Plus size={16} /> Add link
-          </button>
+          </Button>
         )}
-        <label className="field">
-          <span>Tags (comma separated)</span>
-          <input value={tagsText} onChange={(e) => setTagsText(e.target.value)} />
-        </label>
+        <Field label="Tags (comma separated)">
+          <Input value={tagsText} onChange={(e) => setTagsText(e.target.value)} />
+        </Field>
         <LinkedPicker linkedIds={linkedIds} options={options} onChange={setLinkedIds} />
         {error && <p className="tl-range-error" role="alert">{error}</p>}
-        <button type="submit" className="btn primary" disabled={empty || busy}>
+        <Button type="submit" variant="primary" disabled={empty || busy}>
           Add note
-        </button>
+        </Button>
       </form>
-    </div>
+    </Dialog>
   )
 }

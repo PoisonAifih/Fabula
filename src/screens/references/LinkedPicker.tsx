@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { ID } from '../../db/schema'
 import { X } from 'lucide-react'
+import Button from '../../ui/Button'
+import { Field, Input } from '../../ui/Field'
 
 export type LinkOption = { id: ID; label: string; kind: string }
 
@@ -19,8 +21,7 @@ export default function LinkedPicker({
     .slice(0, 12)
 
   return (
-    <div className="field">
-      <span>Characters, events and places</span>
+    <Field label="Characters, events and places" as="div">
       {linkedIds.length > 0 && (
         <div className="ref-links" style={{ marginTop: 6 }}>
           {linkedIds.map((id) => (
@@ -35,7 +36,7 @@ export default function LinkedPicker({
           ))}
         </div>
       )}
-      <input
+      <Input
         placeholder="Add character / event / place…"
         aria-label="Find something to attach"
         value={q}
@@ -46,12 +47,12 @@ export default function LinkedPicker({
         {picks.map((p) => (
           <li key={p.id}>
             <span className="grow">{p.kind}: {p.label}</span>
-            <button type="button" className="btn" onClick={() => onChange([...linkedIds, p.id])}>
+            <Button onClick={() => onChange([...linkedIds, p.id])}>
               Attach
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
-    </div>
+    </Field>
   )
 }

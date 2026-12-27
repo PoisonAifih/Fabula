@@ -17,6 +17,8 @@ import NoteEditor from './NoteEditor'
 import { postItStyleFor } from './postIt'
 import './references.css'
 import { Plus, StickyNote } from 'lucide-react'
+import Button from '../../ui/Button'
+import { Input, Select } from '../../ui/Field'
 
 function hostOf(url: string) {
   try { return new URL(url).hostname } catch { return url }
@@ -86,20 +88,20 @@ export default function ReferencesScreen({ project }: { project: Project }) {
       <aside className="refs-rail">
         <div className="refs-rail-head">
           <h2 className="section-label"><StickyNote size={20} /> Notes</h2>
-          <button type="button" className="btn" onClick={() => setAdding(true)}><Plus size={16} /> Add note</button>
+          <Button size="small" onClick={() => setAdding(true)}><Plus size={16} /> Add note</Button>
         </div>
         <div className="refs-filters">
-          <input placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />
-          <select aria-label="Belongs to" value={scope} onChange={(e) => setScope(e.target.value)}>
+          <Input placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Select aria-label="Belongs to" value={scope} onChange={(e) => setScope(e.target.value)}>
             <option value="">All notes</option>
             <option value="story">Whole story</option>
             {chapters.map((c) => <option key={c.id} value={c.id}>{c.title || 'Untitled chapter'}</option>)}
-          </select>
-          <select aria-label="Tag" value={tag} onChange={(e) => setTag(e.target.value)}>
+          </Select>
+          <Select aria-label="Tag" value={tag} onChange={(e) => setTag(e.target.value)}>
             <option value="">All tags</option>
             {allTags.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
-          <select aria-label="Characters, events and places" value={linked} onChange={(e) => setLinked(e.target.value)}>
+          </Select>
+          <Select aria-label="Characters, events and places" value={linked} onChange={(e) => setLinked(e.target.value)}>
             <option value="">Anything attached</option>
             {characters.map((c) => (
               <option key={c.id} value={c.id}>Char: {c.name}</option>
@@ -110,7 +112,7 @@ export default function ReferencesScreen({ project }: { project: Project }) {
             {entities.map((e) => (
               <option key={e.id} value={e.id}>{e.kind === 'note' ? 'card' : e.kind}: {e.name}</option>
             ))}
-          </select>
+          </Select>
         </div>
         {filtered.length === 0 ? (
           <p className="hand empty-hint">{emptyHint}</p>

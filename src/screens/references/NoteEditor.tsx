@@ -9,6 +9,8 @@ import Favicon from './Favicon'
 import LinkedPicker, { type LinkOption } from './LinkedPicker'
 import { useDraft } from './useDraft'
 import { ExternalLink, Plus, StickyNote } from 'lucide-react'
+import Button from '../../ui/Button'
+import { Field, Input, Select, Textarea } from '../../ui/Field'
 
 type Changes = {
   title?: string
@@ -48,9 +50,8 @@ export default function NoteEditor({
     <div className="ref-editor">
       <div className="ref-editor-head">
         <h2 className="section-label"><StickyNote size={20} /> Note</h2>
-        <button
-          type="button"
-          className="btn danger-ghost"
+        <Button
+          variant="danger"
           onClick={async () => {
             if (!confirm(`Delete note "${noteLabel(item)}"?`)) return
             if (item.source === 'panel') await deleteNote(item.id)
@@ -59,12 +60,11 @@ export default function NoteEditor({
           }}
         >
           Delete
-        </button>
+        </Button>
       </div>
 
-      <label className="field">
-        <span>Header</span>
-        <input
+      <Field label="Header">
+        <Input
           value={title.value}
           onChange={(e) => title.change(e.target.value)}
           onBlur={async () => {
@@ -75,39 +75,35 @@ export default function NoteEditor({
             }
           }}
         />
-      </label>
-      <label className="field">
-        <span>Body</span>
-        <textarea
+      </Field>
+      <Field label="Body">
+        <Textarea
           rows={8}
           value={body.value}
           onChange={(e) => body.change(e.target.value)}
           onBlur={() => void body.commit()}
         />
-      </label>
+      </Field>
       {item.source === 'panel' ? (
-        <div className="field">
-          <span>Belongs to</span>
+        <Field label="Belongs to" as="div">
           <p className="ref-where">{belongsLabel(item.chapterId, chapters)}</p>
-        </div>
+        </Field>
       ) : (
-        <label className="field">
-          <span>Belongs to</span>
-          <select
+        <Field label="Belongs to">
+          <Select
             value={item.chapterId ?? ''}
             onChange={(e) => void updateReference(item.id, { chapterId: e.target.value || undefined })}
           >
             <option value="">Whole story</option>
             {chapters.map((c) => <option key={c.id} value={c.id}>{c.title || 'Untitled chapter'}</option>)}
             {chapterGone && <option value={item.chapterId}>Deleted chapter</option>}
-          </select>
-        </label>
+          </Select>
+        </Field>
       )}
       {showLink ? (
         <>
-          <label className="field">
-            <span>Link</span>
-            <input
+          <Field label="Link">
+            <Input
               autoFocus={addingLink}
               value={url.value}
               placeholder="https://…"
@@ -115,7 +111,7 @@ export default function NoteEditor({
               onBlur={() => void url.commit()}
             />
             {url.error && <p className="tl-range-error" role="alert">{url.error}</p>}
-          </label>
+          </Field>
           <div className="ref-link-row">
             {safe && (
               <>
@@ -125,9 +121,9 @@ export default function NoteEditor({
                 </a>
               </>
             )}
-            <button
-              type="button"
-              className="btn ref-link-btn"
+            <Button
+              size="small"
+              className="ref-link-btn"
               onClick={() => {
                 url.change('')
                 void url.commit()
@@ -135,22 +131,21 @@ export default function NoteEditor({
               }}
             >
               Remove link
-            </button>
+            </Button>
           </div>
         </>
       ) : (
-        <button type="button" className="btn ref-link-btn" onClick={() => setAddingLink(true)}>
+        <Button size="small" className="ref-link-btn" onClick={() => setAddingLink(true)}>
           <Plus size={16} /> Add link
-        </button>
+        </Button>
       )}
-      <label className="field">
-        <span>Tags (comma separated)</span>
-        <input
+      <Field label="Tags (comma separated)">
+        <Input
           value={tags.value}
           onChange={(e) => tags.change(e.target.value)}
           onBlur={() => void tags.commit()}
         />
-      </label>
+      </Field>
       <LinkedPicker
         linkedIds={item.linkedIds}
         options={options}
