@@ -20,6 +20,7 @@
   --gold-dim: #8a6f3e;
   --accent: #9e3b2a;
   --accent-ink: #f3e6d0;
+  --mistake: #b3261e;
   --btn-ink: var(--gold);
   --btn-edge: var(--gold-dim);
   --paper-btn-ink: #5a2a1a;
@@ -71,6 +72,7 @@
   --gold: #ffffff;
   --gold-dim: #9a9a9a;
   --accent: #ff5a5a;
+  --mistake: #ff6b6b;
   --accent-ink: #ffffff;
   --btn-ink: var(--gold);
   --btn-edge: var(--gold-dim);

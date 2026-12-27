@@ -39,6 +39,14 @@ export async function updateChapter(
   }
 }
 
+export function addIgnoredMarks(id: ID, keys: string[]) {
+  const t = now()
+  return db.chapters.where('id').equals(id).modify((row) => {
+    row.ignoredMarks = [...new Set([...(row.ignoredMarks ?? []), ...keys])]
+    row.updatedAt = t
+  })
+}
+
 export function deleteChapter(id: ID) {
   const t = now()
   return db.chapters.update(id, { deletedAt: t, updatedAt: t })

@@ -10,6 +10,7 @@ export type WorkerRequest =
     paragraphs: Paragraph[]
     knownWords: string[]
     settings: GrammarSettings
+    live?: boolean
   }
   | { type: 'abort'; jobId: string }
 
@@ -36,6 +37,7 @@ self.onmessage = (ev: MessageEvent<WorkerRequest>) => {
     paragraphs: msg.paragraphs,
     knownWords: msg.knownWords,
     settings: msg.settings,
+    live: msg.live,
     signal: ctrl.signal,
     onProgress: (done, total) => {
       const res: WorkerResponse = { type: 'progress', jobId: msg.jobId, done, total }

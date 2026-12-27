@@ -1,4 +1,4 @@
-import type { EditorIssue } from '../../db/schema'
+import type { EditorIssue, EngineIssue } from '../../db/schema'
 import { issueId } from '../paragraphs'
 import { dialogueRanges, maskDialogue, offsetInRanges } from './dialogue'
 import type { GrammarSettings } from './settings'
@@ -21,7 +21,7 @@ export async function retextChecks(
   p: number,
   text: string,
   settings: GrammarSettings,
-): Promise<EditorIssue[]> {
+): Promise<EngineIssue[]> {
   const dialogue = dialogueRanges(text)
   const source = settings.checkDialogue ? text : maskDialogue(text, dialogue)
 
@@ -86,7 +86,7 @@ export async function retextChecks(
   processor = processor.use(retextStringify) as ReturnType<typeof u>
 
   const file = await processor.process(source) as VFileLike
-  const out: EditorIssue[] = []
+  const out: EngineIssue[] = []
 
   for (const msg of file.messages ?? []) {
     const start = msg.place?.start?.offset
@@ -98,9 +98,11 @@ export async function retextChecks(
     if (isPassive && offsetInRanges(start, dialogue)) continue
 
     let quote = text.slice(start, end)
+    let at = start
     if (!quote || !text.includes(quote)) {
       quote = msg.actual ?? ''
       if (!quote || !text.includes(quote)) continue
+      at = text.indexOf(quote)
     }
     const replacement = msg.expected?.[0] ?? quote
     const type: EditorIssue['type'] = isPassive
@@ -116,6 +118,8 @@ export async function retextChecks(
       replacement,
       type,
       why,
+      start: at,
+      fixes: (msg.expected ?? []).slice(0, 3),
     })
   }
   return out

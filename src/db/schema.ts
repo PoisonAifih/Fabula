@@ -209,6 +209,9 @@ export type EditorIssue = {
   why: string
 }
 
+/** Engine output: live marks also use the character offset and every suggested fix. */
+export type EngineIssue = EditorIssue & { start?: number; fixes?: string[] }
+
 export type ChapterReview = {
   hash: string
   at: number
@@ -235,6 +238,8 @@ export interface Chapter extends Scoped {
   eventId?: ID
   /** Last grammar/style review (not indexed). */
   review?: ChapterReview
+  /** Mistakes the writer chose to ignore, by rule and wording (not indexed). */
+  ignoredMarks?: string[]
 }
 
 export interface ChapterComment extends Scoped {

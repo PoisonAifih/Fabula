@@ -177,6 +177,7 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
       {
         kind: 'list',
         items: [
+          { lead: 'Red marks', text: 'Spelling, grammar and punctuation mistakes are underlined in red while you write. Click a marked word, or press Alt+Enter with the cursor in it, to fix or ignore it; switch this off under Settings, Grammar.' },
           { lead: 'Check panel', text: 'Runs an offline spelling and rule-based grammar check in a background worker.' },
           { lead: 'Comments', text: 'Select text and add inline comments (Ctrl+Alt+M) to leave revision notes for yourself.' },
           { lead: 'Notes', text: 'Keep chapter and story notes open beside your draft (Ctrl+Alt+N). The same notes, and the others for that chapter, are on the Notes page.' },

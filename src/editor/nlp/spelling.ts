@@ -1,4 +1,4 @@
-import type { EditorIssue } from '../../db/schema'
+import type { EngineIssue } from '../../db/schema'
 import { issueId } from '../paragraphs'
 import { isKnownWord } from './knownWords'
 import type { EnglishVariant } from './settings'
@@ -78,27 +78,42 @@ function speller(variant: EnglishVariant): Spell {
   return (variant === 'en-GB' ? spellGb : spellUs) ?? spellUs!
 }
 
-const WORD_RE = /[A-Za-z][A-Za-z'-]*/g
+/** Letters with accents and curly apostrophes stay inside one word. */
+const WORD_RE = /\p{L}[\p{L}\p{M}'\u2019-]*/gu
+
+/** Two swapped letters (“teh”) are the likeliest typo; the dictionary often misses them. */
+function swapped(word: string, spell: Spell): string[] {
+  const lower = word.toLowerCase()
+  const out: string[] = []
+  for (let i = 0; i + 1 < lower.length; i++) {
+    const next = lower.slice(0, i) + lower[i + 1] + lower[i] + lower.slice(i + 2)
+    if (next !== lower && spell.correct(next)) {
+      out.push(word[0] === lower[0] ? next : next[0]!.toUpperCase() + next.slice(1))
+    }
+  }
+  return out
+}
 
 export async function spellingChecks(
   p: number,
   text: string,
   knownWords: string[],
   variant: EnglishVariant,
-): Promise<EditorIssue[]> {
+): Promise<EngineIssue[]> {
   await ensureSpellers()
   const spell = speller(variant)
   const known = new Set(knownWords)
-  const out: EditorIssue[] = []
+  const out: EngineIssue[] = []
   let m: RegExpExecArray | null
-  const re = new RegExp(WORD_RE.source, 'g')
+  const re = new RegExp(WORD_RE.source, WORD_RE.flags)
   while ((m = re.exec(text))) {
-    const word = m[0]
+    // Closing quotes and cut-off dashes are not part of the word.
+    const word = m[0].replace(/['\u2019-]+$/, '')
     const start = m.index
     if (word.length < 2) continue
     if (/\d/.test(word)) continue
     if (/^https?:/i.test(text.slice(Math.max(0, start - 8), start + word.length))) continue
-    if (/^[A-Z]/.test(word) && start > 0) {
+    if (/^\p{Lu}/u.test(word) && start > 0) {
       const prev = text.slice(0, start).trimEnd()
       const afterBreak = !prev
         || /[.!?]"?$/.test(prev)
@@ -106,9 +121,13 @@ export async function spellingChecks(
         || /\n$/.test(prev)
       if (!afterBreak) continue
     }
-    if (isKnownWord(word, known)) continue
-    if (spell.correct(word)) continue
-    const suggestions = spell.suggest(word)
+    const plain = word.replace(/\u2019/g, "'")
+    const stem = plain.replace(/'s$/i, '')
+    if (isKnownWord(word, known) || isKnownWord(plain, known) || isKnownWord(stem, known)) continue
+    // Accented forms of dictionary words (café, naïve) are fine.
+    if (spell.correct(plain) || spell.correct(plain.normalize('NFD').replace(/\p{M}/gu, ''))) continue
+    if (plain.includes('-') && plain.split('-').every((part) => isKnownWord(part, known) || spell.correct(part))) continue
+    const suggestions = [...new Set([...swapped(plain, spell), ...spell.suggest(plain)])]
     const replacement = suggestions[0] ?? word
     const quote = word
     if (!text.includes(quote)) continue
@@ -119,6 +138,8 @@ export async function spellingChecks(
       replacement,
       type: 'spelling',
       why: suggestions[0] ? `Did you mean “${suggestions[0]}”?` : 'Unknown word',
+      start,
+      fixes: suggestions.slice(0, 3),
     })
   }
   return out

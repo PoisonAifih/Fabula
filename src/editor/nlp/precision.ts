@@ -1,10 +1,10 @@
-import type { EditorIssue } from '../../db/schema'
+import type { EditorIssue, EngineIssue } from '../../db/schema'
 import { issueId } from '../paragraphs'
 import { dialogueRanges, maskDialogue, offsetInRanges } from './dialogue'
 import type { GrammarSettings } from './settings'
 
 function push(
-  out: EditorIssue[],
+  out: EngineIssue[],
   p: number,
   text: string,
   start: number,
@@ -24,6 +24,7 @@ function push(
     replacement,
     type,
     why,
+    start,
   })
 }
 
@@ -32,8 +33,8 @@ export function precisionChecks(
   p: number,
   text: string,
   settings: GrammarSettings,
-): EditorIssue[] {
-  const out: EditorIssue[] = []
+): EngineIssue[] {
+  const out: EngineIssue[] = []
   const dialogue = dialogueRanges(text)
   const source = settings.checkDialogue ? text : maskDialogue(text, dialogue)
   const allowDlg = settings.checkDialogue

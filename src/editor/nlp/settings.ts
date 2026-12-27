@@ -18,6 +18,8 @@ export type GrammarSettings = {
   checkDialogue: boolean
   /** Native browser underlines; off by default (duplicates Fabula spelling). */
   browserSpellcheck: boolean
+  /** Red marks on mistakes in the editor; on unless switched off. */
+  markWhileWriting: boolean
   rules: Record<RuleFamily, boolean>
 }
 
@@ -40,7 +42,7 @@ const KEY = 'fabula.grammar.settings'
 function defaults(): GrammarSettings {
   const rules = {} as Record<RuleFamily, boolean>
   for (const r of RULE_DOCS) rules[r.id] = r.defaultOn
-  return { variant: 'en-US', checkDialogue: false, browserSpellcheck: false, rules }
+  return { variant: 'en-US', checkDialogue: false, browserSpellcheck: false, markWhileWriting: true, rules }
 }
 
 export function getGrammarSettings(): GrammarSettings {
@@ -53,6 +55,7 @@ export function getGrammarSettings(): GrammarSettings {
       variant: j.variant === 'en-GB' ? 'en-GB' : 'en-US',
       checkDialogue: !!j.checkDialogue,
       browserSpellcheck: !!j.browserSpellcheck,
+      markWhileWriting: j.markWhileWriting !== false,
       rules: { ...base.rules, ...(j.rules ?? {}) },
     }
   } catch {
@@ -72,6 +75,7 @@ export function patchGrammarSettings(patch: Partial<GrammarSettings>) {
     variant: patch.variant ?? cur.variant,
     checkDialogue: patch.checkDialogue ?? cur.checkDialogue,
     browserSpellcheck: patch.browserSpellcheck ?? cur.browserSpellcheck,
+    markWhileWriting: patch.markWhileWriting ?? cur.markWhileWriting,
     rules: { ...cur.rules, ...(patch.rules ?? {}) },
   }
   setGrammarSettings(next)

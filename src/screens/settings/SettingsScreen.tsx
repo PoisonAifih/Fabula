@@ -301,6 +301,14 @@ function GrammarSettingsPanel() {
       <label className="settings-note" style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
         <input
           type="checkbox"
+          checked={gs.markWhileWriting}
+          onChange={(e) => save({ ...gs, markWhileWriting: e.target.checked })}
+        />
+        <span>Mark mistakes while I write</span>
+      </label>
+      <label className="settings-note" style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+        <input
+          type="checkbox"
           checked={gs.checkDialogue}
           onChange={(e) => save({ ...gs, checkDialogue: e.target.checked })}
         />

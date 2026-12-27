@@ -14,7 +14,7 @@ import type { SuggestionProps } from '@tiptap/suggestion'
 import { safeUrl } from '../../manuscript/html'
 import { listCharacters } from '../../db/characters'
 import {
-  chapterPlainText, countChapterWords, createChapter, deleteChapter,
+  addIgnoredMarks, chapterPlainText, countChapterWords, createChapter, deleteChapter,
   listChapters, parseGoogleDocUrl, reorderChapters, updateChapter,
 } from '../../db/chapters'
 import { db } from '../../db/db'
@@ -34,7 +34,12 @@ import {
   attachPublishedFrameFit, buildPublishedSrcdoc, type PublishedTheme,
 } from '../../manuscript/published'
 import { getGrammarSettings } from '../../editor/nlp/settings'
-import { hashPlain } from '../../editor/paragraphs'
+import { ignoreKeyFor } from '../../editor/liveMarks/mistakes'
+import {
+  applyMistakeFix, LiveMarks, refreshLiveMarks, type LiveConfig, type OpenMistake,
+} from '../../editor/liveMarks/plugin'
+import MistakePopup from './MistakePopup'
+import { hashPlain, paragraphsFromTipTapJson } from '../../editor/paragraphs'
 import ExportMenu from '../../export/ExportMenu'
 import LinkedFilePanel from '../../linkedFile/LinkedFilePanel'
 import { writeLinkedNow } from '../../linkedFile/mirror'
@@ -123,7 +128,9 @@ function chapterStatus(ch: Chapter): string {
   const review = ch.review
   if (!review) return 'not checked'
   const hash = hashPlain(chapterPlainText(ch))
-  const visible = review.issues.filter((i) => !review.ignored.includes(i.id))
+  const paras = ch.ignoredMarks?.length ? paragraphsFromTipTapJson(ch.content) : []
+  const visible = review.issues.filter((i) => !review.ignored.includes(i.id)
+    && !ch.ignoredMarks?.includes(ignoreKeyFor(i, paras[i.p]?.text ?? '')))
   if (hash !== review.hash) return 'changed since check'
   if (visible.length === 0) return 'clean'
   return `${visible.length} issue${visible.length === 1 ? '' : 's'}`
@@ -1071,8 +1078,20 @@ function ChapterPane({
     }
   }, [])
 
+  const [openMistake, setOpenMistake] = useState<OpenMistake | null>(null)
+  const liveConfig = useRef<LiveConfig>({ enabled: false, knownWords: [], ignored: new Set() })
+  liveConfig.current = {
+    enabled: !showGdoc && viewMode === 'write',
+    knownWords: check.knownWords,
+    ignored: check.ignoredKeys,
+  }
+
   const editor = useEditor({
     extensions: [
+      LiveMarks.configure({
+        config: () => liveConfig.current,
+        onOpen: setOpenMistake,
+      }),
       StarterKit.configure({
         heading: false,
         paragraph: false,
@@ -1155,6 +1174,15 @@ function ChapterPane({
       scheduleSave(JSON.stringify(ed.getJSON()))
     },
   }, [chapterId, scheduleSave, suggestionRender, navigate])
+
+  const knownKey = check.knownWords.join('\n')
+  const ignoredKey = [...check.ignoredKeys].join('\n')
+  useEffect(() => {
+    const refresh = () => withLiveEditor(editor, (ed) => refreshLiveMarks(ed.view))
+    refresh()
+    window.addEventListener('storage', refresh)
+    return () => window.removeEventListener('storage', refresh)
+  }, [editor, knownKey, ignoredKey, showGdoc, viewMode])
 
   const placeCommentButton = () => {
     const hide = () => setCommentButton((prev) => (prev ? null : prev))
@@ -2318,6 +2346,34 @@ function ChapterPane({
         </div>
       )}
       </div>
+
+      {openMistake && editor && viewMode === 'write' && !showGdoc && (
+        <MistakePopup
+          editor={editor}
+          open={openMistake}
+          onClose={(refocus) => {
+            setOpenMistake(null)
+            if (refocus) withLiveEditor(editor, (ed) => ed.view.dom.focus({ preventScroll: true }))
+          }}
+          onFix={(fix) => {
+            withLiveEditor(editor, (ed) => {
+              applyMistakeFix(ed.view, openMistake, fix)
+              ed.view.dom.focus({ preventScroll: true })
+            })
+            setOpenMistake(null)
+          }}
+          onIgnore={() => {
+            void addIgnoredMarks(chapter.id, openMistake.mistake.keys)
+            setOpenMistake(null)
+            withLiveEditor(editor, (ed) => ed.view.dom.focus({ preventScroll: true }))
+          }}
+          onAddToDictionary={() => {
+            void check.addToDictionary(openMistake.mistake.quote)
+            setOpenMistake(null)
+            withLiveEditor(editor, (ed) => ed.view.dom.focus({ preventScroll: true }))
+          }}
+        />
+      )}
 
       <div className="ms-status">
         <span>{chapterWords} words in chapter</span>

@@ -1081,3 +1081,38 @@
 }
 :root[data-theme='obsidian'] .ms-err { color: var(--accent); }
 :root[data-theme='obsidian'] .gdoc-err { color: var(--accent) !important; }
+
+/* Mistakes marked while writing */
+.ms-editor .ms-mistake {
+  text-decoration: underline wavy var(--mistake);
+  text-decoration-thickness: 1.5px;
+  text-decoration-skip-ink: none;
+  text-underline-offset: 3px;
+  background: color-mix(in srgb, var(--mistake) 16%, transparent);
+  border-radius: 2px;
+}
+.ms-mistake-popup {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(300px, calc(100vw - 16px));
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--paper);
+  color: var(--paper-ink);
+  border: 1px solid var(--paper-muted);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow-wrap: anywhere;
+  --btn-ink: var(--paper-btn-ink);
+  --btn-edge: var(--paper-btn-edge);
+}
+.ms-mistake-popup p { margin: 0; font-size: 0.92rem; }
+.ms-mistake-popup strong { color: var(--mistake); }
+.ms-mistake-popup div { display: flex; flex-wrap: wrap; gap: 6px; }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  chapterPlainText, extractGoogleDocId, tipTapToPlain, updateChapter,
+  addIgnoredMarks, chapterPlainText, extractGoogleDocId, tipTapToPlain, updateChapter,
 } from '../../db/chapters'
 import { updateProject } from '../../db/db'
 import type {
@@ -9,6 +9,7 @@ import type {
 import { applyIssueToTipTapJson, quoteStillPresent } from '../../editor/apply'
 import { checkGrammar } from '../../editor/grammar'
 import { buildKnownWords } from '../../editor/nlp/knownWords'
+import { ignoredMarkKeys, ignoreKeyFor } from '../../editor/liveMarks/mistakes'
 import { hashPlain, paragraphsFromTipTapJson } from '../../editor/paragraphs'
 import { resolveIssuesAgainstPlain } from '../../gdocs/resolve'
 
@@ -77,21 +78,32 @@ export function useChapterCheck({
     return paragraphsFromTipTapJson(chapter.content)
   }, [pasteMode, pasteText, gdocSource, gdocText, chapter])
 
+  const ignoredKeys = useMemo(
+    () => ignoredMarkKeys(chapter),
+    [chapter?.ignoredMarks, chapter?.review, chapter?.content],
+  )
+
+  const unignored = useMemo(
+    () => issues.filter((i) => !ignored.includes(i.id)
+      && !ignoredKeys.has(ignoreKeyFor(i, paras[i.p]?.text ?? ''))),
+    [issues, ignored, ignoredKeys, paras],
+  )
+
   const resolved = useMemo(() => {
     if (!gdocSource || !gdocText) return null
-    return resolveIssuesAgainstPlain(issues.filter((i) => !ignored.includes(i.id)), gdocText)
-  }, [gdocSource, gdocText, issues, ignored])
+    return resolveIssuesAgainstPlain(unignored, gdocText)
+  }, [gdocSource, gdocText, unignored])
 
   const fixedIds = useMemo(() => new Set(resolved?.fixedIds ?? []), [resolved])
 
   const openIssues = useMemo(
-    () => issues.filter((i) => !ignored.includes(i.id) && !fixedIds.has(i.id)),
-    [issues, ignored, fixedIds],
+    () => unignored.filter((i) => !fixedIds.has(i.id)),
+    [unignored, fixedIds],
   )
 
   const fixedIssues = useMemo(
-    () => issues.filter((i) => !ignored.includes(i.id) && fixedIds.has(i.id)),
-    [issues, ignored, fixedIds],
+    () => unignored.filter((i) => fixedIds.has(i.id)),
+    [unignored, fixedIds],
   )
 
   const visibleIssues = useMemo((): VisibleIssue[] => {
@@ -219,7 +231,9 @@ export function useChapterCheck({
   const ignoreIssue = async (iss: EditorIssue) => {
     const nextIgnored = [...ignored, iss.id]
     setIgnored(nextIgnored)
-    if (canPersist) await persistReview(issues, nextIgnored)
+    if (!chapter || !canPersist) return
+    await addIgnoredMarks(chapter.id, [ignoreKeyFor(iss, paras[iss.p]?.text ?? '')])
+    await persistReview(issues, nextIgnored)
   }
 
   const doneIssue = async (iss: EditorIssue) => {
@@ -232,8 +246,8 @@ export function useChapterCheck({
     if (!chapter || pasteMode || gdocSource) return
     let content = chapter.content
     const remaining = [...issues]
-    for (const iss of issues) {
-      if (iss.type !== type || ignored.includes(iss.id)) continue
+    for (const iss of unignored) {
+      if (iss.type !== type) continue
       const applied = applyIssueToTipTapJson(content, iss.p, iss.quote, iss.replacement)
       if (!applied.ok) continue
       content = applied.content
@@ -287,5 +301,7 @@ export function useChapterCheck({
     doneIssue,
     acceptAllType,
     addToDictionary,
+    knownWords,
+    ignoredKeys,
   }
 }

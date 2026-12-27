@@ -1,12 +1,13 @@
-import type { EditorIssue } from '../db/schema'
+import type { EngineIssue } from '../db/schema'
 import { issueId, type Paragraph } from './paragraphs'
 
 function push(
-  out: EditorIssue[],
+  out: EngineIssue[],
   p: number,
   quote: string,
   replacement: string,
   why: string,
+  start = 0,
 ) {
   if (!quote) return
   out.push({
@@ -16,12 +17,13 @@ function push(
     replacement,
     type: 'mechanical',
     why,
+    start,
   })
 }
 
 /** Deterministic mechanical copy checks. */
-export function offlineChecks(paras: Paragraph[]): EditorIssue[] {
-  const out: EditorIssue[] = []
+export function offlineChecks(paras: Paragraph[]): EngineIssue[] {
+  const out: EngineIssue[] = []
   for (const { index: p, text } of paras) {
     if (!text) continue
 
@@ -29,19 +31,19 @@ export function offlineChecks(paras: Paragraph[]): EditorIssue[] {
     const dw = /\b([A-Za-z][A-Za-z'-]*)\s+\1\b/g
     let m: RegExpExecArray | null
     while ((m = dw.exec(text))) {
-      push(out, p, m[0], m[1], 'Doubled word')
+      push(out, p, m[0], m[1], 'Doubled word', m.index)
     }
 
     // double spaces
     const ds = / {2,}/g
     while ((m = ds.exec(text))) {
-      push(out, p, m[0], ' ', 'Double space')
+      push(out, p, m[0], ' ', 'Double space', m.index)
     }
 
     // space before punctuation
     const sp = / +([.,;:!?])/g
     while ((m = sp.exec(text))) {
-      push(out, p, m[0], m[1], 'Space before punctuation')
+      push(out, p, m[0], m[1], 'Space before punctuation', m.index)
     }
 
     // unbalanced quotes / brackets
@@ -71,7 +73,7 @@ export function offlineChecks(paras: Paragraph[]): EditorIssue[] {
     while ((m = low.exec(text))) {
       const quote = m[0]
       const replacement = `. ${m[1].toUpperCase()}`
-      push(out, p, quote, replacement, 'Sentence should start with a capital')
+      push(out, p, quote, replacement, 'Sentence should start with a capital', m.index)
     }
   }
   return out

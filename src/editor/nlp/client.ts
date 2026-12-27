@@ -1,4 +1,4 @@
-import type { EditorIssue } from '../../db/schema'
+import type { EngineIssue } from '../../db/schema'
 import type { Paragraph } from '../paragraphs'
 import type { GrammarSettings } from './settings'
 import type { WorkerRequest, WorkerResponse } from './worker'
@@ -17,8 +17,9 @@ export async function runNlpInWorker(opts: {
   knownWords: string[]
   settings: GrammarSettings
   signal?: AbortSignal
+  live?: boolean
   onProgress?: (done: number, total: number) => void
-}): Promise<EditorIssue[]> {
+}): Promise<EngineIssue[]> {
   // Node / tests: no Worker
   if (typeof Worker === 'undefined') {
     const { runLocalEngine } = await import('./engine')
@@ -66,6 +67,7 @@ export async function runNlpInWorker(opts: {
       paragraphs: opts.paragraphs,
       knownWords: opts.knownWords,
       settings: opts.settings,
+      live: opts.live,
     }
     w.postMessage(req)
   })
