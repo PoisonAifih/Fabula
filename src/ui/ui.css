@@ -6,7 +6,8 @@
 .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ---- dialog ---- */
-.ui-dialog {
+/* :where() lets each page's backdrop class set its own layout, whatever order the CSS loads in. */
+:where(.ui-dialog) {
   position: fixed;
   inset: 0;
   width: 100%;

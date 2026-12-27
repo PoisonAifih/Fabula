@@ -15,6 +15,9 @@ import { isPlaceholder } from '../../lib/checks'
 import { formatStoryRange } from '../../lib/time'
 import './timetables.css'
 import { ArrowDown, ArrowUp, CalendarDays, Plus, X } from 'lucide-react'
+import Button from '../../ui/Button'
+import { Dialog } from '../../ui/Popup'
+import { Field, Input, Select, Textarea } from '../../ui/Field'
 
 function packNote(location: string, note: string) {
   const loc = location.trim()
@@ -59,7 +62,7 @@ export default function TimetablesScreen({ project }: { project: Project }) {
       <aside className="ttables-rail">
         <div className="ttables-rail-head">
           <h2 className="section-label"><CalendarDays size={20} /> Timetables</h2>
-          <button type="button" className="btn" onClick={() => setCreating(true)}><Plus size={16} /> New timetable</button>
+          <Button size="small" onClick={() => setCreating(true)}><Plus size={16} /> New timetable</Button>
         </div>
         {tables.length === 0 ? (
           <p className="hand empty-hint">No schedules yet.</p>
@@ -170,9 +173,8 @@ function TimetableView({
   return (
     <div className="ttable-view">
       <div className="ttable-meta">
-        <label className="field">
-          <span>Name</span>
-          <input
+        <Field label="Name">
+          <Input
             defaultValue={table.name}
             onBlur={(e) => {
               const name = e.target.value.trim()
@@ -180,10 +182,9 @@ function TimetableView({
               else e.target.value = table.name
             }}
           />
-        </label>
-        <label className="field">
-          <span>Linked event</span>
-          <select
+        </Field>
+        <Field label="Linked event">
+          <Select
             value={table.eventId ?? ''}
             onChange={(e) => {
               const v = e.target.value
@@ -200,14 +201,13 @@ function TimetableView({
                 )}
               </option>
             ))}
-          </select>
-        </label>
+          </Select>
+        </Field>
         <div className="ttable-toolbar">
-          <button type="button" className="btn" onClick={() => setEditDays(true)}>Edit days</button>
-          <button type="button" className="btn" onClick={() => setEditSlots(true)}>Edit slots</button>
-          <button
-            type="button"
-            className="btn danger-ghost"
+          <Button onClick={() => setEditDays(true)}>Edit days</Button>
+          <Button onClick={() => setEditSlots(true)}>Edit slots</Button>
+          <Button
+            variant="danger"
             onClick={async () => {
               if (!confirm(`Delete timetable "${table.name}"?`)) return
               await deleteTimetable(table.id)
@@ -215,7 +215,7 @@ function TimetableView({
             }}
           >
             Delete
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -371,6 +371,9 @@ function CellPopover({
   const [span, setSpan] = useState(existing?.span ?? 1)
   const [characterIds, setCharacterIds] = useState<ID[]>(existing?.characterIds ?? [])
   const [charQuery, setCharQuery] = useState('')
+  const values = JSON.stringify([title, location, note, color, day, slotId, span, characterIds])
+  const [initial] = useState(values)
+  const leave = () => { if (values === initial || confirm('Discard your changes to this entry?')) onClose() }
 
   const slotIdx = table.slots.findIndex((s) => s.id === slotId)
   const maxSpan = slotIdx >= 0 ? table.slots.length - slotIdx : 1
@@ -387,45 +390,40 @@ function CellPopover({
     .sort((a, b) => Number(isPlaceholder(a)) - Number(isPlaceholder(b)) || a.name.localeCompare(b.name))
 
   return (
-    <div className="ttable-veil" onClick={onClose}>
-      <aside className="ttable-pop parchment-card" onClick={(e) => e.stopPropagation()}>
+    <Dialog className="ttable-veil" label={existing ? 'Edit entry' : 'New entry'} onClose={leave}>
+      <aside className="ttable-pop parchment-card">
         <div className="ttable-pop-head">
           <h2>{existing ? 'Edit entry' : 'New entry'}</h2>
-          <button type="button" className="btn" onClick={onClose}>Close</button>
+          <Button onClick={leave}>Close</Button>
         </div>
 
-        <label className="field">
-          <span>Title</span>
-          <input value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
-        </label>
+        <Field label="Title">
+          <Input value={title} onChange={(e) => setTitle(e.target.value)} data-autofocus />
+        </Field>
 
         <div className="ttable-pop-row">
-          <label className="field">
-            <span>Day</span>
-            <select value={day} onChange={(e) => setDay(Number(e.target.value))}>
+          <Field label="Day">
+            <Select value={day} onChange={(e) => setDay(Number(e.target.value))}>
               {table.days.map((d, i) => <option key={d} value={i}>{d}</option>)}
-            </select>
-          </label>
-          <label className="field">
-            <span>Slot</span>
-            <select value={slotId} onChange={(e) => { setSlotId(e.target.value); setSpan(1) }}>
+            </Select>
+          </Field>
+          <Field label="Slot">
+            <Select value={slotId} onChange={(e) => { setSlotId(e.target.value); setSpan(1) }}>
               {table.slots.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-            </select>
-          </label>
-          <label className="field">
-            <span>Span</span>
-            <input
+            </Select>
+          </Field>
+          <Field label="Span">
+            <Input
               type="number"
               min={1}
               max={maxSpan}
               value={span}
               onChange={(e) => setSpan(Math.max(1, Math.min(maxSpan, Number(e.target.value) || 1)))}
             />
-          </label>
+          </Field>
         </div>
 
-        <label className="field">
-          <span>Colour</span>
+        <Field label="Colour">
           <div className="ttable-swatches">
             {CELL_PALETTE.map((c) => (
               <button
@@ -438,21 +436,19 @@ function CellPopover({
               />
             ))}
           </div>
-        </label>
+        </Field>
 
-        <label className="field">
-          <span>Location</span>
-          <input
+        <Field label="Location">
+          <Input
             value={location}
             onChange={(e) => setLocation(e.target.value)}
             placeholder="Room, hall, deck…"
           />
-        </label>
+        </Field>
 
-        <label className="field">
-          <span>Note</span>
-          <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
-        </label>
+        <Field label="Note">
+          <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+        </Field>
 
         <div className="ttable-chars">
           <span className="field"><span>Characters</span></span>
@@ -472,28 +468,26 @@ function CellPopover({
               )
             })}
           </div>
-          <label className="field">
-            <span className="sr-only">Search characters</span>
-            <input
+          <Field label="Search characters" hideLabel>
+            <Input
               value={charQuery}
               onChange={(e) => setCharQuery(e.target.value)}
               placeholder="Search characters…"
             />
-          </label>
+          </Field>
           {charQuery.trim() && (
             <ul className="ttable-char-pick">
               {filtered.slice(0, 8).map((c) => (
                 <li key={c.id}>
-                  <button
-                    type="button"
-                    className={`btn ${isPlaceholder(c) ? 'ttable-char-ph' : ''}`}
+                  <Button
+                    className={isPlaceholder(c) ? 'ttable-char-ph' : ''}
                     onClick={() => {
                       setCharacterIds((prev) => [...prev, c.id])
                       setCharQuery('')
                     }}
                   >
                     {c.name}{isPlaceholder(c) ? ' · placeholder' : ''}
-                  </button>
+                  </Button>
                 </li>
               ))}
               {filtered.length === 0 && <li className="hand empty-hint">No matches.</li>}
@@ -503,22 +497,20 @@ function CellPopover({
 
         <div className="card-actions">
           {existing ? (
-            <button
-              type="button"
-              className="btn danger-ghost"
+            <Button
+              variant="danger"
               onClick={() => {
                 if (!confirm('Delete this entry?')) return
                 void onDelete(existing.id)
               }}
             >
               Delete
-            </button>
+            </Button>
           ) : (
-            <button type="button" className="btn" onClick={onClose}>Cancel</button>
+            <Button onClick={leave}>Cancel</Button>
           )}
-          <button
-            type="button"
-            className="btn primary"
+          <Button
+            variant="primary"
             disabled={!title.trim() || !slotId}
             onClick={() => {
               const base = existing ?? newCell({
@@ -538,10 +530,10 @@ function CellPopover({
             }}
           >
             {existing ? 'Save' : 'Add'}
-          </button>
+          </Button>
         </div>
       </aside>
-    </div>
+    </Dialog>
   )
 }
 
@@ -557,6 +549,11 @@ function DaysDialog({
   ) => void | Promise<void>
 }) {
   const [draft, setDraft] = useState(() => days.map((name, oldIndex) => ({ name, oldIndex })))
+
+  const leave = () => {
+    const same = draft.map((d) => d.name).join('\n') === days.join('\n')
+    if (same || confirm('Discard your changes to the days?')) onCancel()
+  }
 
   const applyPreset = (preset: string[]) => {
     setDraft(preset.map((name, i) => ({
@@ -574,18 +571,16 @@ function DaysDialog({
   }
 
   return (
-    <div className="ttable-veil" onClick={onCancel}>
-      <aside className="ttable-pop parchment-card" onClick={(e) => e.stopPropagation()}>
+    <Dialog className="ttable-veil" label="Edit days" onClose={leave}>
+      <aside className="ttable-pop parchment-card">
         <div className="ttable-pop-head">
           <h2>Edit days</h2>
-          <button type="button" className="btn" onClick={onCancel}>Close</button>
+          <Button onClick={leave}>Close</Button>
         </div>
         <div className="ttable-toolbar">
-          <button type="button" className="btn" onClick={() => applyPreset(DEFAULT_DAYS)}>Mon–Fri</button>
-          <button type="button" className="btn" onClick={() => applyPreset(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])}>Mon–Sun</button>
-          <button
-            type="button"
-            className="btn"
+          <Button onClick={() => applyPreset(DEFAULT_DAYS)}>Mon–Fri</Button>
+          <Button onClick={() => applyPreset(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])}>Mon–Sun</Button>
+          <Button
             onClick={() => {
               const n = Number(prompt('How many days?', String(draft.length)) || 0)
               if (!Number.isFinite(n) || n < 1 || n > 14) return
@@ -595,34 +590,31 @@ function DaysDialog({
             }}
           >
             Custom count
-          </button>
+          </Button>
         </div>
         <ul className="ttable-edit-list">
           {draft.map((d, i) => (
             <li key={i}>
-              <input
+              <Input
                 value={d.name}
                 onChange={(e) => {
                   const v = e.target.value
                   setDraft((prev) => prev.map((x, j) => (j === i ? { ...x, name: v } : x)))
                 }}
               />
-              <button type="button" className="btn tl-icon" disabled={draft.length <= 1} aria-label="Remove" title="Remove" onClick={() => removeAt(i)}><X size={16} /></button>
+              <Button className="tl-icon" disabled={draft.length <= 1} aria-label="Remove" title="Remove" onClick={() => removeAt(i)}><X size={16} /></Button>
             </li>
           ))}
         </ul>
-        <button
-          type="button"
-          className="btn"
+        <Button
           onClick={() => setDraft((d) => [...d, { name: `Day ${d.length + 1}`, oldIndex: -1 }])}
         >
           <Plus size={16} /> Add day
-        </button>
+        </Button>
         <div className="card-actions">
-          <button type="button" className="btn" onClick={onCancel}>Cancel</button>
-          <button
-            type="button"
-            className="btn primary"
+          <Button onClick={leave}>Cancel</Button>
+          <Button
+            variant="primary"
             disabled={draft.length === 0 || draft.some((d) => !d.name.trim())}
             onClick={() => {
               const names = draft.map((d) => d.name.trim())
@@ -633,10 +625,10 @@ function DaysDialog({
             }}
           >
             Save days
-          </button>
+          </Button>
         </div>
       </aside>
-    </div>
+    </Dialog>
   )
 }
 
@@ -667,17 +659,21 @@ function SlotsDialog({
     setDraft((d) => d.filter((_, j) => j !== i))
   }
 
+  const leave = () => {
+    if (JSON.stringify(draft) === JSON.stringify(slots) || confirm('Discard your changes to the slots?')) onCancel()
+  }
+
   return (
-    <div className="ttable-veil" onClick={onCancel}>
-      <aside className="ttable-pop parchment-card ttable-pop-wide" onClick={(e) => e.stopPropagation()}>
+    <Dialog className="ttable-veil" label="Edit slots" onClose={leave}>
+      <aside className="ttable-pop parchment-card ttable-pop-wide">
         <div className="ttable-pop-head">
           <h2>Edit slots</h2>
-          <button type="button" className="btn" onClick={onCancel}>Close</button>
+          <Button onClick={leave}>Close</Button>
         </div>
         <ul className="ttable-edit-list slots">
           {draft.map((s, i) => (
             <li key={s.id}>
-              <input
+              <Input
                 value={s.label}
                 aria-label="Label"
                 onChange={(e) => {
@@ -685,7 +681,7 @@ function SlotsDialog({
                   setDraft((prev) => prev.map((x, j) => (j === i ? { ...x, label: v } : x)))
                 }}
               />
-              <input
+              <Input
                 value={s.start ?? ''}
                 placeholder="Start"
                 aria-label="Start"
@@ -694,7 +690,7 @@ function SlotsDialog({
                   setDraft((prev) => prev.map((x, j) => (j === i ? { ...x, start: v || undefined } : x)))
                 }}
               />
-              <input
+              <Input
                 value={s.end ?? ''}
                 placeholder="End"
                 aria-label="End"
@@ -703,24 +699,21 @@ function SlotsDialog({
                   setDraft((prev) => prev.map((x, j) => (j === i ? { ...x, end: v || undefined } : x)))
                 }}
               />
-              <button type="button" className="btn tl-icon" disabled={i === 0} aria-label="Move up" title="Move up" onClick={() => move(i, -1)}><ArrowUp size={16} /></button>
-              <button type="button" className="btn tl-icon" disabled={i === draft.length - 1} aria-label="Move down" title="Move down" onClick={() => move(i, 1)}><ArrowDown size={16} /></button>
-              <button type="button" className="btn tl-icon" disabled={draft.length <= 1} aria-label="Remove" title="Remove" onClick={() => removeAt(i)}><X size={16} /></button>
+              <Button className="tl-icon" disabled={i === 0} aria-label="Move up" title="Move up" onClick={() => move(i, -1)}><ArrowUp size={16} /></Button>
+              <Button className="tl-icon" disabled={i === draft.length - 1} aria-label="Move down" title="Move down" onClick={() => move(i, 1)}><ArrowDown size={16} /></Button>
+              <Button className="tl-icon" disabled={draft.length <= 1} aria-label="Remove" title="Remove" onClick={() => removeAt(i)}><X size={16} /></Button>
             </li>
           ))}
         </ul>
-        <button
-          type="button"
-          className="btn"
+        <Button
           onClick={() => setDraft((d) => [...d, { id: crypto.randomUUID(), label: `Period ${d.length + 1}` }])}
         >
           <Plus size={16} /> Add slot
-        </button>
+        </Button>
         <div className="card-actions">
-          <button type="button" className="btn" onClick={onCancel}>Cancel</button>
-          <button
-            type="button"
-            className="btn primary"
+          <Button onClick={leave}>Cancel</Button>
+          <Button
+            variant="primary"
             disabled={draft.length === 0 || draft.some((s) => !s.label.trim())}
             onClick={() => {
               const ids = new Set(draft.map((s) => s.id))
@@ -742,10 +735,10 @@ function SlotsDialog({
             }}
           >
             Save slots
-          </button>
+          </Button>
         </div>
       </aside>
-    </div>
+    </Dialog>
   )
 }
 
@@ -760,11 +753,11 @@ function VeilForm({
 }) {
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
+  const leave = () => { if (!name.trim() || confirm('Discard what you typed?')) onCancel() }
   return (
-    <div className="ttable-veil" onClick={onCancel}>
+    <Dialog className="ttable-veil" label={title} onClose={leave}>
       <form
         className="ttable-pop parchment-card"
-        onClick={(e) => e.stopPropagation()}
         onSubmit={async (e) => {
           e.preventDefault()
           if (!name.trim() || busy) return
@@ -774,20 +767,19 @@ function VeilForm({
         }}
       >
         <h2>{title}</h2>
-        <label className="field">
-          <span>Name</span>
-          <input
+        <Field label="Name">
+          <Input
             value={name}
             placeholder={placeholder}
             onChange={(e) => setName(e.target.value)}
-            autoFocus
+            data-autofocus
           />
-        </label>
+        </Field>
         <div className="card-actions">
-          <button type="button" className="btn" onClick={onCancel}>Cancel</button>
-          <button type="submit" className="btn primary" disabled={!name.trim() || busy}>{submitLabel}</button>
+          <Button onClick={leave}>Cancel</Button>
+          <Button type="submit" variant="primary" disabled={!name.trim() || busy}>{submitLabel}</Button>
         </div>
       </form>
-    </div>
+    </Dialog>
   )
 }

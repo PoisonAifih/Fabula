@@ -54,6 +54,7 @@ function watchLinks() {
 /** Things the back button closes before it leaves the screen, topmost first. */
 const OPEN_LAYERS: [shown: string, closer: string][] = [
   ['.veil', '.veil'],
+  ['.ttable-veil', '.ttable-veil'],
   ['.detect-drawer', '.detect-close'],
   ['.ms-side-open .ms-side-stack:not(.ms-side-stack-hidden)', '.ms-side-open .ms-side-stack:not(.ms-side-stack-hidden) .ms-side-collapse'],
   ['.ui-menu', '[aria-haspopup="menu"][aria-controls][aria-expanded="true"]'],
