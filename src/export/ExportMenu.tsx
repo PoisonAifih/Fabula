@@ -4,6 +4,7 @@ import { docxMarginInches, loadPagePrefs } from '../screens/manuscript/pageLayou
 import { downloadExport } from './runExport'
 import type { DocxOptions, ExportFormat, ExportScope, TxtOptions } from './types'
 import { ChevronDown } from 'lucide-react'
+import Button from '../ui/Button'
 
 export default function ExportMenu({
   project,
@@ -92,15 +93,13 @@ export default function ExportMenu({
 
   return (
     <div className="ed-save" ref={rootRef}>
-      <button
-        type="button"
-        className="btn"
+      <Button
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((v) => !v)}
       >
         Export <ChevronDown size={16} />
-      </button>
+      </Button>
       {open && (
         <div className="ed-save-menu" role="menu" style={{ minWidth: 220 }}>
           <fieldset className="ed-export-fieldset">
@@ -207,15 +206,14 @@ export default function ExportMenu({
             </label>
           )}
 
-          <button
-            type="button"
+          <Button
             role="menuitem"
-            className="btn primary"
+            variant="primary"
             disabled={busy || !scopeOk}
             onClick={() => void run()}
           >
             {busy ? 'Exporting…' : `Download .${format}`}
-          </button>
+          </Button>
         </div>
       )}
       {err && <span className="ed-hint" style={{ color: 'var(--accent)' }}>{err}</span>}

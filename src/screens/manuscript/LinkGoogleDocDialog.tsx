@@ -9,6 +9,9 @@ import { friendlyGoogleError } from '../../gdocs/friendlyError'
 import { applyTabImport, type TabChoice } from '../../gdocs/import'
 import { applyRememberedRoles, type GDocTabRole } from '../../gdocs/tabs'
 import { parseGoogleDocUrl } from '../../gdocs/url'
+import Button from '../../ui/Button'
+import { Dialog } from '../../ui/Popup'
+import { Field, Input, Select } from '../../ui/Field'
 
 type Row = {
   tabId: string
@@ -45,6 +48,11 @@ export default function LinkGoogleDocDialog({
     setSessionKnown(isGoogleSessionKnown())
     setNeedsReconnect(googleNeedsReconnect())
   }), [])
+
+  const [savedUrl] = useState(url)
+  const leave = () => {
+    if (!url.trim() || url === savedUrl || confirm('Discard the typed link?')) onClose()
+  }
 
   const loadTabs = async () => {
     setErr(null)
@@ -122,11 +130,11 @@ export default function LinkGoogleDocDialog({
   }
 
   return (
-    <div className="ms-link-overlay" role="dialog" aria-modal="true" aria-label="Link Google Doc">
+    <Dialog className="ms-link-overlay" label="Link Google Doc" onClose={leave}>
       <div className="ms-link-panel">
         <header className="ms-link-head">
           <h2>Link Google Doc</h2>
-          <button type="button" className="btn" onClick={onClose}>Close</button>
+          <Button onClick={leave}>Close</Button>
         </header>
 
         <p className="hand" style={{ margin: 0, fontSize: '0.85rem' }}>
@@ -134,28 +142,24 @@ export default function LinkGoogleDocDialog({
           link&rdquo;) open without signing in; private docs need Google sign-in.
         </p>
 
-        <label className="field">
-          <span>Document URL</span>
-          <input
+        <Field label="Document URL">
+          <Input
             value={url}
             placeholder="https://docs.google.com/document/d/…/edit"
             onChange={(e) => setUrl(e.target.value)}
           />
-        </label>
+        </Field>
 
         <div className="settings-row" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          <button
-            type="button"
-            className="btn primary"
+          <Button
+            variant="primary"
             disabled={busy}
             onClick={() => void loadTabs()}
           >
             {busy ? 'Loading…' : project.googleDoc ? 'Re-sync tabs' : 'Fetch tabs'}
-          </button>
+          </Button>
           {!connected && clientId && !isTauriShell() && (
-            <button
-              type="button"
-              className="btn"
+            <Button
               disabled={busy}
               onClick={() => {
                 void connectGoogleDocs({ interactive: true }).then(
@@ -165,7 +169,7 @@ export default function LinkGoogleDocDialog({
               }}
             >
               {needsReconnect || sessionKnown ? 'Log in again to Google' : 'Connect Google'}
-            </button>
+            </Button>
           )}
           {needsReconnect && (
             <span className="hand" style={{ fontSize: '0.8rem' }}>Connected (log in again needed)</span>
@@ -177,14 +181,13 @@ export default function LinkGoogleDocDialog({
             <p className="settings-err gdoc-err" style={{ color: 'crimson', margin: 0 }}>{err}</p>
             {errNeedsConnect && !connected && clientId && !isTauriShell() && (
               <div>
-                <button
-                  type="button"
-                  className="btn primary"
+                <Button
+                  variant="primary"
                   disabled={busy}
                   onClick={connectAndLoad}
                 >
                   {needsReconnect || sessionKnown ? 'Log in again to Google' : 'Connect Google'}
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -202,23 +205,23 @@ export default function LinkGoogleDocDialog({
                     {r.title}
                     {r.isNew ? <em> · new</em> : null}
                   </span>
-                  <select
+                  <Select
                     value={r.role}
                     onChange={(e) => setRole(r.tabId, e.target.value as GDocTabRole)}
                   >
                     <option value="chapter">Chapter</option>
                     <option value="notes">Notes</option>
                     <option value="ignore">Ignore</option>
-                  </select>
+                  </Select>
                 </li>
               ))}
             </ul>
-            <button type="button" className="btn primary" disabled={busy} onClick={() => void apply()}>
+            <Button variant="primary" disabled={busy} onClick={() => void apply()}>
               {busy ? 'Applying…' : 'Apply'}
-            </button>
+            </Button>
           </div>
         )}
       </div>
-    </div>
+    </Dialog>
   )
 }

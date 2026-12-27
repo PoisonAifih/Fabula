@@ -19,6 +19,7 @@ import {
   clearWebHandle, ensureWritePermission, loadWebHandle, pickSaveHandle,
   saveWebHandle, supportsFileSystemAccess,
 } from './webFs'
+import Button from '../ui/Button'
 
 function formatUpdated(at: number) {
   const d = new Date(at)
@@ -291,31 +292,29 @@ export default function LinkedFilePanel({
             </div>
           )}
           {!cfg ? (
-            <button type="button" className="btn" disabled={busy} onClick={() => void linkFile()}>
+            <Button disabled={busy} onClick={() => void linkFile()}>
               Link a Word file…
-            </button>
+            </Button>
           ) : (
             <div style={{ display: 'grid', gap: 4 }}>
               <p className="ed-hint" style={{ margin: 0 }}>
                 Linked: {cfg.path}
               </p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                <button
-                  type="button"
-                  className="btn"
+                <Button
                   disabled={busy}
                   onClick={() => void writeLinkedNow(project.id, snapshot)}
                 >
                   Write now
-                </button>
+                </Button>
                 {webFs && (
-                  <button type="button" className="btn" disabled={busy} onClick={() => void reauth()}>
+                  <Button disabled={busy} onClick={() => void reauth()}>
                     Re-authorize
-                  </button>
+                  </Button>
                 )}
-                <button type="button" className="btn" disabled={busy} onClick={() => void unlink()}>
+                <Button disabled={busy} onClick={() => void unlink()}>
                   Unlink
-                </button>
+                </Button>
               </div>
               {statusText(status) && (
                 <p className="ed-hint" style={{ margin: 0 }} role="status">{statusText(status)}</p>
@@ -325,15 +324,13 @@ export default function LinkedFilePanel({
         </>
       )}
 
-      <button
-        type="button"
-        className="btn"
+      <Button
         style={{ marginTop: 6 }}
         disabled={busy}
         onClick={() => void runImportPick()}
       >
         Import from .docx/.txt
-      </button>
+      </Button>
 
       {importErr && (
         <p className="ed-hint" style={{ color: 'var(--accent)', margin: '4px 0 0' }}>{importErr}</p>
@@ -353,13 +350,13 @@ export default function LinkedFilePanel({
             ))}
           </ul>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-            <button type="button" className="btn primary" disabled={busy} onClick={() => void applyImport('new')}>
+            <Button variant="primary" disabled={busy} onClick={() => void applyImport('new')}>
               Add as new chapters
-            </button>
-            <button type="button" className="btn" disabled={busy || !chapters.length} onClick={() => void applyImport('update')}>
+            </Button>
+            <Button disabled={busy || !chapters.length} onClick={() => void applyImport('update')}>
               Update existing in order
-            </button>
-            <button type="button" className="btn" onClick={() => setImportPreview(null)}>Cancel</button>
+            </Button>
+            <Button onClick={() => setImportPreview(null)}>Cancel</Button>
           </div>
         </div>
       )}

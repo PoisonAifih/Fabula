@@ -16,6 +16,8 @@ import {
 } from '../../gdocs/txt'
 import { inPhoneApp } from '../../lib/phoneApp'
 import { ChevronDown } from 'lucide-react'
+import Button from '../../ui/Button'
+import { Field, Input } from '../../ui/Field'
 
 export type SaveMenuHandle = { open: () => void }
 
@@ -258,37 +260,31 @@ const SaveMenu = forwardRef<SaveMenuHandle, {
 
   return (
     <div className="ed-save" ref={rootRef}>
-      <button
+      <Button
         ref={buttonRef}
-        type="button"
-        className="btn"
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((v) => !v)}
       >
         Save <ChevronDown size={16} />
-      </button>
+      </Button>
       {open && createPortal(
         <div ref={menuRef} className="ed-save-menu ed-save-float" role="menu">
-          <button
-            type="button"
+          <Button
             role="menuitem"
-            className="btn"
             disabled={busy || !chapter}
             onClick={() => void saveChapterToDrive()}
           >
             {busy ? 'Saving…' : 'Save to Google Drive'}
-          </button>
+          </Button>
           <p className="ed-hint" style={{ margin: '4px 6px' }}>Ctrl+Shift+S</p>
-          <button
-            type="button"
+          <Button
             role="menuitem"
-            className="btn"
             disabled={busy || !chapters.length}
             onClick={() => void saveAllToDrive()}
           >
             Save all chapters to Drive
-          </button>
+          </Button>
           <p className="ed-hint" style={{ margin: '4px 6px' }}>
             Folder: {project.driveFolderId
               ? (
@@ -309,22 +305,21 @@ const SaveMenu = forwardRef<SaveMenuHandle, {
           <p className="ed-hint" style={{ margin: 0 }}>
             Drive folder link (the connected Google account needs edit access), or create a Fabula folder.
           </p>
-          <label className="field">
-            <span>Drive folder link</span>
-            <input
+          <Field label="Drive folder link">
+            <Input
               value={folderDraft}
               placeholder="https://drive.google.com/drive/folders/…"
               onChange={(e) => setFolderDraft(e.target.value)}
             />
-          </label>
+          </Field>
           <div className="ed-save-folder-actions">
-            <button type="button" className="btn" disabled={busy} onClick={() => void saveFolderLink()}>
+            <Button disabled={busy} onClick={() => void saveFolderLink()}>
               Use this folder
-            </button>
-            <button type="button" className="btn primary" disabled={busy} onClick={() => void createFabulaFolder()}>
+            </Button>
+            <Button variant="primary" disabled={busy} onClick={() => void createFabulaFolder()}>
               {busy ? 'Creating…' : 'Create Fabula folder'}
-            </button>
-            <button type="button" className="btn" onClick={() => setNeedFolder(false)}>Cancel</button>
+            </Button>
+            <Button onClick={() => setNeedFolder(false)}>Cancel</Button>
           </div>
         </div>,
         document.body,

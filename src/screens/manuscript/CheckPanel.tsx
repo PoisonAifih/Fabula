@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import type { EditorIssue, EditorIssueType } from '../../db/schema'
 import './check.css'
 import { Check } from 'lucide-react'
+import Button from '../../ui/Button'
 
 const TYPE_ORDER: EditorIssueType[] = [
   'grammar', 'spelling', 'punctuation', 'style', 'clarity', 'mechanical',
@@ -88,7 +89,7 @@ export default function CheckPanel({
   }
 
   const settingsLink: ReactNode = onOpenSettings ? (
-    <button type="button" className="btn" onClick={onOpenSettings}>Settings</button>
+    <Button onClick={onOpenSettings}>Settings</Button>
   ) : (
     <Link to="/settings" className="ms-check-hint">Settings</Link>
   )
@@ -98,16 +99,15 @@ export default function CheckPanel({
       <div className="ms-check-summary" role="status">{summary}</div>
 
       <div className="ms-check-toolbar">
-        <button
-          type="button"
-          className="btn primary"
+        <Button
+          variant="primary"
           disabled={busy}
           onClick={onCheck}
         >
           {busy ? 'Checking…' : pasteMode ? 'Check text' : 'Check chapter'}
-        </button>
+        </Button>
         {busy && (
-          <button type="button" className="btn" onClick={onCancel}>Cancel</button>
+          <Button onClick={onCancel}>Cancel</Button>
         )}
         {progress && <span className="ms-check-progress">{progress}</span>}
         {error && <span className="ms-check-err">{error}</span>}
@@ -116,21 +116,20 @@ export default function CheckPanel({
 
       <div className="ms-check-filters">
         {(['all', ...TYPE_ORDER] as CheckFilter[]).map((t) => (
-          <button
+          <Button
             key={t}
-            type="button"
-            className={`btn ${filter === t ? 'on' : ''}`}
+            className={filter === t ? 'on' : ''}
             onClick={() => onFilter(t)}
           >
             {t}{counts[t] ? ` (${counts[t]})` : ''}
-          </button>
+          </Button>
         ))}
       </div>
 
       {filter !== 'all' && filter !== 'mechanical' && !pasteMode && !gdocSource && (
-        <button type="button" className="btn" onClick={() => onAcceptAllType(filter)}>
+        <Button onClick={() => onAcceptAllType(filter)}>
           Accept all {filter}
-        </button>
+        </Button>
       )}
 
       {visibleIssues.length === 0 && visibleFixed.length === 0 && (
@@ -160,59 +159,47 @@ export default function CheckPanel({
           <span className="ms-check-issue-actions">
             {gdocSource ? (
               <>
-                <button
-                  type="button"
-                  className="btn"
+                <Button
                   onClick={(e) => {
                     e.stopPropagation()
                     onCopyText(iss.replacement, 'Fix copied')
                   }}
                 >
                   Copy fix
-                </button>
-                <button
-                  type="button"
-                  className="btn"
+                </Button>
+                <Button
                   onClick={(e) => { e.stopPropagation(); onFindInDocs(iss) }}
                 >
                   Find in Docs
-                </button>
-                <button
-                  type="button"
-                  className="btn"
+                </Button>
+                <Button
                   onClick={(e) => { e.stopPropagation(); onDone(iss) }}
                 >
                   Done
-                </button>
+                </Button>
               </>
             ) : !pasteMode && (
-              <button
-                type="button"
-                className="btn"
+              <Button
                 disabled={!!iss.stale}
                 onClick={(e) => { e.stopPropagation(); onAccept(iss) }}
               >
                 Accept
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
-              className="btn"
+            <Button
               onClick={(e) => { e.stopPropagation(); onIgnore(iss) }}
             >
               Ignore
-            </button>
+            </Button>
             {iss.type === 'spelling' && (
-              <button
-                type="button"
-                className="btn"
+              <Button
                 onClick={(e) => {
                   e.stopPropagation()
                   void Promise.resolve(onAddToDictionary(iss.quote)).then(() => onIgnore(iss))
                 }}
               >
                 Add to dictionary
-              </button>
+              </Button>
             )}
           </span>
         </div>

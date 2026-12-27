@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { autoUpdate, computePosition, flip, offset, shift, size } from '@floating-ui/dom'
 import type { Editor } from '@tiptap/react'
 import type { OpenMistake } from '../../editor/liveMarks/plugin'
+import Button from '../../ui/Button'
 
 function fixLabel(quote: string, fix: string) {
   if (quote.replace(/ +/g, ' ') === fix) return 'Remove extra space'
@@ -104,13 +105,13 @@ export default function MistakePopup({
       </p>
       <div>
         {mistake.fixes.map((fix) => (
-          <button key={fix} type="button" className="btn ms-mistake-fix" onClick={() => onFix(fix)}>
+          <Button key={fix} className="ms-mistake-fix" onClick={() => onFix(fix)}>
             {fixLabel(mistake.quote, fix)}
-          </button>
+          </Button>
         ))}
-        <button type="button" className="btn" onClick={onIgnore}>Ignore</button>
+        <Button onClick={onIgnore}>Ignore</Button>
         {mistake.type === 'spelling' && (
-          <button type="button" className="btn" onClick={onAddToDictionary}>Add to dictionary</button>
+          <Button onClick={onAddToDictionary}>Add to dictionary</Button>
         )}
       </div>
     </div>,

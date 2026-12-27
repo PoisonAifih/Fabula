@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Character, Entity, Project } from '../../db/schema'
 import CheckPanel from './CheckPanel'
 import { useChapterCheck } from './useChapterCheck'
+import { Textarea } from '../../ui/Field'
 
 export default function PasteCheckView({
   project,
@@ -39,7 +40,7 @@ export default function PasteCheckView({
         <div className="ms-panel">
           <h2 className="section-label" style={{ marginTop: 0 }}>Paste text</h2>
           <p className="ms-check-hint">Check only — nothing is saved to a chapter.</p>
-          <textarea
+          <Textarea
             className="ms-paste"
             value={pasteText}
             onChange={(e) => setPasteText(e.target.value)}

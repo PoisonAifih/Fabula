@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ChapterComment } from '../../db/schema'
+import Button from '../../ui/Button'
+import { Textarea } from '../../ui/Field'
 
 export default function CommentsPanel({
   comments,
@@ -87,7 +89,7 @@ export default function CommentsPanel({
             }}
           >
             <span className="ms-comment-quote">{pendingQuote || 'Selected text'}</span>
-            <textarea
+            <Textarea
               ref={newRef}
               value={newText}
               rows={3}
@@ -107,10 +109,10 @@ export default function CommentsPanel({
               }}
             />
             <div className="ms-comment-actions">
-              <button type="button" className="btn" disabled={!newText.trim()} onClick={saveNew}>
+              <Button disabled={!newText.trim()} onClick={saveNew}>
                 Comment
-              </button>
-              <button type="button" className="btn" onClick={onCancelNew}>Cancel</button>
+              </Button>
+              <Button onClick={onCancelNew}>Cancel</Button>
             </div>
           </li>
         )}
@@ -124,7 +126,7 @@ export default function CommentsPanel({
               {orphaned.has(c.id) ? 'Orphaned' : (quotes[c.id] || 'Selected text')}
             </button>
             {editId === c.id ? (
-              <textarea
+              <Textarea
                 value={editText}
                 rows={3}
                 onChange={(e) => setEditText(e.target.value)}
@@ -134,32 +136,28 @@ export default function CommentsPanel({
             )}
             <div className="ms-comment-actions">
               {editId === c.id ? (
-                <button
-                  type="button"
-                  className="btn"
+                <Button
                   onClick={() => {
                     onSave(c.id, editText)
                     setEditId(null)
                   }}
                 >
                   Save
-                </button>
+                </Button>
               ) : (
-                <button
-                  type="button"
-                  className="btn"
+                <Button
                   onClick={() => {
                     setEditId(c.id)
                     setEditText(c.text)
                   }}
                 >
                   Edit
-                </button>
+                </Button>
               )}
-              <button type="button" className="btn" onClick={() => onResolve(c.id, !c.resolved)}>
+              <Button onClick={() => onResolve(c.id, !c.resolved)}>
                 {c.resolved ? 'Reopen' : 'Resolve'}
-              </button>
-              <button type="button" className="btn btn-delete" onClick={() => onDelete(c.id)}>Delete</button>
+              </Button>
+              <Button className="btn-delete" onClick={() => onDelete(c.id)}>Delete</Button>
             </div>
           </li>
         ))}

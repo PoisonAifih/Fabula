@@ -6,6 +6,8 @@ import { fromReference, noteLabel } from '../../db/noteView'
 import { listReferences } from '../../db/references'
 import type { ID } from '../../db/schema'
 import { useFlushOnHide } from '../../lib/phoneApp'
+import Button from '../../ui/Button'
+import { Textarea } from '../../ui/Field'
 
 type Scope = 'chapter' | 'project'
 
@@ -103,24 +105,22 @@ export default function NotesPanel({
         <span className="ms-save" aria-live="polite">{saved ? 'Saved' : ''}</span>
       </div>
       <div className="ms-notes-scope" role="group" aria-label="Note scope">
-        <button
-          type="button"
-          className={`btn ${scope === 'chapter' ? 'on' : ''}`}
+        <Button
+          className={scope === 'chapter' ? 'on' : ''}
           aria-pressed={scope === 'chapter'}
           onClick={() => changeScope('chapter')}
         >
           This chapter
-        </button>
-        <button
-          type="button"
-          className={`btn ${scope === 'project' ? 'on' : ''}`}
+        </Button>
+        <Button
+          className={scope === 'project' ? 'on' : ''}
           aria-pressed={scope === 'project'}
           onClick={() => changeScope('project')}
         >
           Whole story
-        </button>
+        </Button>
       </div>
-      <textarea
+      <Textarea
         className="ms-notes-text"
         aria-label={scope === 'chapter' ? 'Notes for this chapter' : 'Notes for the whole story'}
         value={text}

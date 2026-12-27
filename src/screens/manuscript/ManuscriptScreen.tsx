@@ -73,6 +73,8 @@ import { useChapterCheck } from './useChapterCheck'
 import WorkSkinPanel from './WorkSkinPanel'
 import './manuscript.css'
 import { ArrowLeft, ArrowRight, Bold, ChevronDown, ChevronRight, GripVertical, Image as ImageIcon, Italic, Link as LinkIcon, List, ListOrdered, MessageCirclePlus, Minus, Plus, Quote, Strikethrough, TextAlignCenter, TextAlignEnd, TextAlignJustify, TextAlignStart, Underline } from 'lucide-react'
+import Button from '../../ui/Button'
+import { Field, Input, Select, Textarea } from '../../ui/Field'
 
 const PASTE_ID = '__paste__'
 
@@ -689,31 +691,28 @@ export default function ManuscriptScreen({ project }: { project: Project }) {
 
   return (
     <div className={`ms${listOpen ? ' ms-list-open' : ''}`}>
-      <button
-        type="button"
-        className="btn ms-chapters-toggle"
+      <Button
+        className="ms-chapters-toggle"
         aria-expanded={listOpen}
         onClick={() => setListToggled(!listOpen)}
       >
         <span>Chapters{selected ? ` · ${selected.title || 'Untitled'}` : ''}</span>
         <ChevronDown size={16} />
-      </button>
+      </Button>
       <aside className="ms-rail">
         <div className="ms-rail-head">
           <h2 className="section-label">Chapters</h2>
-          <button type="button" className="btn" onClick={onNew}><Plus size={16} /> New</button>
-          {!inPhoneApp && <button type="button" className="btn" onClick={() => setLinkOpen(true)}>
+          <Button onClick={onNew}><Plus size={16} /> New</Button>
+          {!inPhoneApp && <Button onClick={() => setLinkOpen(true)}>
             Link Google Doc…
-          </button>}
+          </Button>}
           {!inPhoneApp && project.googleDoc?.id && (
-            <button
-              type="button"
-              className="btn"
+            <Button
               disabled={syncBusy}
               onClick={() => void onRefreshGdoc()}
             >
               {syncBusy ? 'Refreshing…' : 'Refresh from Google Docs'}
-            </button>
+            </Button>
           )}
           {!inPhoneApp && <ExportMenu
             project={project}
@@ -777,7 +776,7 @@ export default function ManuscriptScreen({ project }: { project: Project }) {
           <div className="coming" style={{ padding: '2rem' }}>
             <h2>Editor</h2>
             <p className="hand">Pick a chapter, or start a new one.</p>
-            <button type="button" className="btn" onClick={onNew}><Plus size={16} /> New chapter</button>
+            <Button onClick={onNew}><Plus size={16} /> New chapter</Button>
           </div>
         )}
       </div>
@@ -1709,72 +1708,65 @@ function ChapterPane({
           ['published', 'As published'],
           ['skin', 'Work skin'],
         ] as const).map(([id, label]) => (
-          <button
+          <Button
             key={id}
-            type="button"
             role="tab"
             aria-selected={viewMode === id}
-            className={`btn ${viewMode === id ? 'on' : ''}`}
+            className={viewMode === id ? 'on' : ''}
             onClick={() => {
               if (viewMode === 'write' || viewMode === 'html') void flushSave()
               onViewMode(id)
             }}
           >
             {label}
-          </button>
+          </Button>
         ))}
         {viewMode === 'published' && (
           <>
-            <button type="button" className="btn" disabled={chapterIndex <= 0} onClick={() => goChapter(-1)}>
+            <Button disabled={chapterIndex <= 0} onClick={() => goChapter(-1)}>
               <ArrowLeft size={16} /> Prev
-            </button>
-            <button
-              type="button"
-              className="btn"
+            </Button>
+            <Button
               disabled={chapterIndex < 0 || chapterIndex >= chapters.length - 1}
               onClick={() => goChapter(1)}
             >
               Next <ArrowRight size={16} />
-            </button>
-            <button
-              type="button"
-              className="btn"
+            </Button>
+            <Button
               onClick={() => setPubTheme((t) => (t === 'light' ? 'dark' : 'light'))}
             >
               Site skin: {pubTheme}
-            </button>
+            </Button>
           </>
         )}
         {viewMode !== 'skin' && (
           <div className="ms-page-controls" role="group" aria-label="Page layout">
             <span className="ms-check-hint">View:</span>
-            <button
-              type="button"
-              className={`btn ${pagePrefs.mode === 'pageless' || narrow ? 'on' : ''}`}
+            <Button
+              className={pagePrefs.mode === 'pageless' || narrow ? 'on' : ''}
               onClick={() => updatePagePrefs({ mode: 'pageless' })}
             >
               Pageless
-            </button>
-            <button
-              type="button"
-              className={`btn ${pageMode ? 'on' : ''}`}
+            </Button>
+            <Button
+              className={pageMode ? 'on' : ''}
               disabled={narrow}
               title={narrow ? 'Page view needs a wider window' : undefined}
               onClick={() => updatePagePrefs({ mode: 'page' })}
             >
               Page
-            </button>
+            </Button>
             {pageMode && (
               <>
-                <select
+                <Select
                   aria-label="Page size"
                   value={pagePrefs.size}
                   onChange={(e) => updatePagePrefs({ size: e.target.value as PagePrefs['size'] })}
                 >
                   <option value="letter">Letter</option>
                   <option value="a4">A4</option>
-                </select>
-                <select
+                </Select>
+                <Select
                   aria-label="Margins"
                   value={pagePrefs.margin}
                   onChange={(e) => updatePagePrefs({ margin: e.target.value as PagePrefs['margin'] })}
@@ -1782,49 +1774,45 @@ function ChapterPane({
                   <option value="narrow">Narrow</option>
                   <option value="normal">Normal</option>
                   <option value="wide">Wide</option>
-                </select>
+                </Select>
                 <span className="ms-check-hint">~{wordsPerPage} words/page</span>
               </>
             )}
             <div className="ms-zoom" role="group" aria-label="Zoom">
               <span className="ms-check-hint">Zoom</span>
-              <button
-                type="button"
-                className="btn ms-zoom-btn"
+              <Button
+                className="ms-zoom-btn"
                 aria-label="Zoom out"
                 disabled={zoom <= ZOOM_MIN}
                 onClick={() => setZoom((z) => z - ZOOM_STEP)}
               >
                 <Minus size={16} />
-              </button>
-              <button
-                type="button"
-                className="btn ms-zoom-pct"
+              </Button>
+              <Button
+                className="ms-zoom-pct"
                 aria-label={`Zoom ${zoom} percent. Reset to 100 percent`}
                 title="Reset to 100%"
                 onClick={() => setZoom(100)}
               >
                 {zoom}%
-              </button>
-              <button
-                type="button"
-                className="btn ms-zoom-btn"
+              </Button>
+              <Button
+                className="ms-zoom-btn"
                 aria-label="Zoom in"
                 disabled={zoom >= ZOOM_MAX}
                 onClick={() => setZoom((z) => z + ZOOM_STEP)}
               >
                 <Plus size={16} />
-              </button>
+              </Button>
               <div className="ms-zoom-presets">
-                <button
-                  type="button"
-                  className="btn ms-zoom-btn"
+                <Button
+                  className="ms-zoom-btn"
                   aria-label="Zoom presets"
                   aria-expanded={zoomMenuOpen}
                   onClick={() => setZoomMenuOpen((o) => !o)}
                 >
                   <ChevronDown size={16} />
-                </button>
+                </Button>
                 {zoomMenuOpen && (
                   <ul className="ms-zoom-menu" role="listbox" aria-label="Zoom presets">
                     {ZOOM_PRESETS.map((p) => (
@@ -1849,9 +1837,8 @@ function ChapterPane({
       </div>
 
       <div className={`ms-meta${detailsOpen ? ' ms-meta-open' : ''}`}>
-        <label className="field" style={{ flex: 1 }}>
-          <span>Title <AlertBadge projectId={project.id} sourceId={chapterId} /></span>
-          <input
+        <Field label={<>Title <AlertBadge projectId={project.id} sourceId={chapterId} /></>} style={{ flex: 1 }}>
+          <Input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             onBlur={() => {
@@ -1860,18 +1847,16 @@ function ChapterPane({
               if (next !== chapter.title) void updateChapter(chapterId, { title: next })
             }}
           />
-        </label>
-        <button
-          type="button"
-          className="btn ms-details-toggle"
+        </Field>
+        <Button
+          className="ms-details-toggle"
           aria-expanded={detailsOpen}
           onClick={() => setDetailsOpen((o) => !o)}
         >
           Details
-        </button>
-        {!inPhoneApp && <label className="field" style={{ flex: 1.2 }}>
-          <span>Linked Google Doc</span>
-          <input
+        </Button>
+        {!inPhoneApp && <Field label="Linked Google Doc" style={{ flex: 1.2 }}>
+          <Input
             value={gdocUrl}
             placeholder="https://docs.google.com/document/d/…"
             onChange={(e) => setGdocUrl(e.target.value)}
@@ -1911,10 +1896,9 @@ function ChapterPane({
               Tab missing in Google Doc
             </span>
           )}
-        </label>}
-        <label className="field">
-          <span>Story time</span>
-          <select
+        </Field>}
+        <Field label="Story time">
+          <Select
             value={chapter.eventId ?? ''}
             onChange={(e) => {
               const v = e.target.value
@@ -1927,11 +1911,10 @@ function ChapterPane({
                 {ev.title} ({formatStoryTime(ev.storyTime, project, 'year', ev.approximate)})
               </option>
             ))}
-          </select>
-        </label>
-        <button
-          type="button"
-          className="btn btn-delete"
+          </Select>
+        </Field>
+        <Button
+          className="btn-delete"
           style={{ alignSelf: 'end' }}
           onClick={async () => {
             if (!confirm('Delete this chapter?')) return
@@ -1940,7 +1923,7 @@ function ChapterPane({
           }}
         >
           Delete
-        </button>
+        </Button>
         {inPhoneApp && (
           <p className="phone-note">Google Docs, Drive and file downloads: {PHONE_LATER.toLowerCase()}</p>
         )}
@@ -1948,20 +1931,20 @@ function ChapterPane({
 
       {!showGdoc && viewMode === 'write' && (
         <div className="ms-toolbar" role="toolbar" aria-label="Formatting">
-          <button type="button" title="Bold" aria-label="Bold"
-            className={`btn ms-tb-icon ${editor?.isActive('bold') ? 'on' : ''}`}
-            onClick={() => editor?.chain().focus().toggleBold().run()}><Bold size={16} /></button>
-          <button type="button" title="Italic" aria-label="Italic"
-            className={`btn ms-tb-icon ${editor?.isActive('italic') ? 'on' : ''}`}
-            onClick={() => editor?.chain().focus().toggleItalic().run()}><Italic size={16} /></button>
-          <button type="button" title="Underline" aria-label="Underline"
-            className={`btn ms-tb-icon ${editor?.isActive('underline') ? 'on' : ''}`}
-            onClick={() => editor?.chain().focus().toggleUnderline().run()}><Underline size={16} /></button>
-          <button type="button" title="Strikethrough" aria-label="Strikethrough"
-            className={`btn ms-tb-icon ${editor?.isActive('strike') ? 'on' : ''}`}
-            onClick={() => editor?.chain().focus().toggleStrike().run()}><Strikethrough size={16} /></button>
-          <button type="button" title="Link" aria-label="Link"
-            className={`btn ms-tb-icon ${editor?.isActive('link') ? 'on' : ''}`}
+          <Button title="Bold" aria-label="Bold"
+            className={`ms-tb-icon ${editor?.isActive('bold') ? 'on' : ''}`}
+            onClick={() => editor?.chain().focus().toggleBold().run()}><Bold size={16} /></Button>
+          <Button title="Italic" aria-label="Italic"
+            className={`ms-tb-icon ${editor?.isActive('italic') ? 'on' : ''}`}
+            onClick={() => editor?.chain().focus().toggleItalic().run()}><Italic size={16} /></Button>
+          <Button title="Underline" aria-label="Underline"
+            className={`ms-tb-icon ${editor?.isActive('underline') ? 'on' : ''}`}
+            onClick={() => editor?.chain().focus().toggleUnderline().run()}><Underline size={16} /></Button>
+          <Button title="Strikethrough" aria-label="Strikethrough"
+            className={`ms-tb-icon ${editor?.isActive('strike') ? 'on' : ''}`}
+            onClick={() => editor?.chain().focus().toggleStrike().run()}><Strikethrough size={16} /></Button>
+          <Button title="Link" aria-label="Link"
+            className={`ms-tb-icon ${editor?.isActive('link') ? 'on' : ''}`}
             onClick={() => {
               withLiveEditor(editor, (ed) => {
                 const prev = ed.getAttributes('link').href as string | undefined
@@ -1978,9 +1961,9 @@ function ChapterPane({
               })
             }}>
             <LinkIcon size={16} />
-          </button>
-          <button type="button" title="Image" aria-label="Image"
-            className="btn ms-tb-icon"
+          </Button>
+          <Button title="Image" aria-label="Image"
+            className="ms-tb-icon"
             onClick={() => {
               withLiveEditor(editor, (ed) => {
                 const raw = window.prompt('Image URL', 'https://')
@@ -1992,65 +1975,62 @@ function ChapterPane({
               })
             }}>
             <ImageIcon size={16} />
-          </button>
-          <button type="button" title="Blockquote" aria-label="Blockquote"
-            className={`btn ms-tb-icon ${editor?.isActive('blockquote') ? 'on' : ''}`}
+          </Button>
+          <Button title="Blockquote" aria-label="Blockquote"
+            className={`ms-tb-icon ${editor?.isActive('blockquote') ? 'on' : ''}`}
             onClick={() => editor?.chain().focus().toggleBlockquote().run()}>
             <Quote size={16} />
-          </button>
-          <button type="button" title="Em dash" aria-label="Em dash"
-            className="btn ms-tb-icon"
-            onClick={() => editor?.chain().focus().insertContent('—').run()}>—</button>
-          <button type="button" title="Bulleted list" aria-label="Bulleted list"
-            className={`btn ms-tb-icon ${editor?.isActive('bulletList') ? 'on' : ''}`}
+          </Button>
+          <Button title="Em dash" aria-label="Em dash"
+            className="ms-tb-icon"
+            onClick={() => editor?.chain().focus().insertContent('—').run()}>—</Button>
+          <Button title="Bulleted list" aria-label="Bulleted list"
+            className={`ms-tb-icon ${editor?.isActive('bulletList') ? 'on' : ''}`}
             onClick={() => editor?.chain().focus().toggleBulletList().run()}>
             <List size={16} />
-          </button>
-          <button type="button" title="Numbered list" aria-label="Numbered list"
-            className={`btn ms-tb-icon ${editor?.isActive('orderedList') ? 'on' : ''}`}
+          </Button>
+          <Button title="Numbered list" aria-label="Numbered list"
+            className={`ms-tb-icon ${editor?.isActive('orderedList') ? 'on' : ''}`}
             onClick={() => editor?.chain().focus().toggleOrderedList().run()}>
             <ListOrdered size={16} />
-          </button>
-          <button type="button" title="Align left" aria-label="Align left"
-            className={`btn ms-tb-icon ${editor?.isActive({ textAlign: 'left' }) ? 'on' : ''}`}
+          </Button>
+          <Button title="Align left" aria-label="Align left"
+            className={`ms-tb-icon ${editor?.isActive({ textAlign: 'left' }) ? 'on' : ''}`}
             onClick={() => editor?.chain().focus().setTextAlign('left').run()}>
             <TextAlignStart size={16} />
-          </button>
-          <button type="button" title="Center" aria-label="Center"
-            className={`btn ms-tb-icon ${editor?.isActive({ textAlign: 'center' }) ? 'on' : ''}`}
+          </Button>
+          <Button title="Center" aria-label="Center"
+            className={`ms-tb-icon ${editor?.isActive({ textAlign: 'center' }) ? 'on' : ''}`}
             onClick={() => editor?.chain().focus().setTextAlign('center').run()}>
             <TextAlignCenter size={16} />
-          </button>
-          <button type="button" title="Align right" aria-label="Align right"
-            className={`btn ms-tb-icon ${editor?.isActive({ textAlign: 'right' }) ? 'on' : ''}`}
+          </Button>
+          <Button title="Align right" aria-label="Align right"
+            className={`ms-tb-icon ${editor?.isActive({ textAlign: 'right' }) ? 'on' : ''}`}
             onClick={() => editor?.chain().focus().setTextAlign('right').run()}>
             <TextAlignEnd size={16} />
-          </button>
-          <button type="button" title="Justify" aria-label="Justify"
-            className={`btn ms-tb-icon ${editor?.isActive({ textAlign: 'justify' }) ? 'on' : ''}`}
+          </Button>
+          <Button title="Justify" aria-label="Justify"
+            className={`ms-tb-icon ${editor?.isActive({ textAlign: 'justify' }) ? 'on' : ''}`}
             onClick={() => editor?.chain().focus().setTextAlign('justify').run()}>
             <TextAlignJustify size={16} />
-          </button>
-          <button type="button" className="btn"
-            onClick={() => editor?.chain().focus().undo().run()}>Undo</button>
-          <button type="button" className="btn"
-            onClick={() => editor?.chain().focus().redo().run()}>Redo</button>
-          <button
-            type="button"
-            className={`btn ${checkOpen ? 'on' : ''}`}
+          </Button>
+          <Button 
+            onClick={() => editor?.chain().focus().undo().run()}>Undo</Button>
+          <Button 
+            onClick={() => editor?.chain().focus().redo().run()}>Redo</Button>
+          <Button
+            className={checkOpen ? 'on' : ''}
             onClick={() => selectSideTab('check')}
           >
             Check
-          </button>
-          <button
-            type="button"
-            className="btn"
+          </Button>
+          <Button
             disabled={!hasSelection}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => beginComment()}
           >
             Comment
-          </button>
+          </Button>
           <SaveMenu ref={saveMenuRef} project={project} chapter={chapter} chapters={chapters} />
           <span className="ms-save">
             {saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'Saved' : ''}
@@ -2061,13 +2041,12 @@ function ChapterPane({
 
       {(showGdoc || viewMode !== 'write') && (
         <div className="ms-toolbar" role="toolbar" aria-label="Chapter tools">
-          <button
-            type="button"
-            className={`btn ${checkOpen ? 'on' : ''}`}
+          <Button
+            className={checkOpen ? 'on' : ''}
             onClick={() => selectSideTab('check')}
           >
             Check
-          </button>
+          </Button>
           <SaveMenu ref={saveMenuRef} project={project} chapter={chapter} chapters={chapters} />
           <span className="ms-save">
             {saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'Saved' : ''}
@@ -2093,9 +2072,9 @@ function ChapterPane({
               >
                 Open in Google Docs
               </a>
-              <button type="button" className="btn" onClick={() => setPreferLocal(true)}>
+              <Button onClick={() => setPreferLocal(true)}>
                 Use local text instead
-              </button>
+              </Button>
             </div>
             <p className="hand" style={{ margin: 0, fontSize: '0.85rem' }}>
               Editing happens in Google Docs.
@@ -2121,9 +2100,9 @@ function ChapterPane({
             {gdocId && preferLocal && (
               <p style={{ marginTop: 0, fontSize: '0.78rem', color: 'var(--paper-muted)' }}>
                 Local text mode.{' '}
-                <button type="button" className="btn" onClick={() => setPreferLocal(false)}>
+                <Button onClick={() => setPreferLocal(false)}>
                   Show Google Doc preview
-                </button>
+                </Button>
               </p>
             )}
             <EditorContent editor={editor} />
@@ -2147,15 +2126,13 @@ function ChapterPane({
             className={`ms-panel ms-html-view ${pageMode ? 'ms-page-sheet' : 'ms-pageless'}`}
             style={pageCss}
           >
-            <button
-              type="button"
-              className="btn"
+            <Button
               onClick={() => { void navigator.clipboard?.writeText(htmlViewText) }}
             >
               Copy
-            </button>
+            </Button>
             <p className="ms-html-hint">Unsupported tags are removed; their text is kept.</p>
-            <textarea
+            <Textarea
               className="ms-html-pre"
               spellCheck={false}
               value={htmlViewText}
