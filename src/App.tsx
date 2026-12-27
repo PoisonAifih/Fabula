@@ -10,6 +10,7 @@ import { helpLinkState, settingsLinkState } from './lib/navBack'
 import { syncEngine } from './sync/engine'
 import { useTheme } from './theme/useTheme'
 import { Settings, X } from 'lucide-react'
+import Button, { buttonClass } from './ui/Button'
 
 function DriveResult() {
   const [message, setMessage] = useState('')
@@ -29,7 +30,7 @@ function DriveResult() {
   return message ? (
     <div className="drive-result" role="status">
       {message}
-      <button type="button" aria-label="Dismiss" onClick={() => setMessage('')}><X size={16} /></button>
+      <Button variant="quiet" size="icon" aria-label="Dismiss" onClick={() => setMessage('')}><X size={16} /></Button>
     </div>
   ) : null
 }
@@ -51,7 +52,7 @@ export default function App() {
           <Link
             to="/help"
             state={helpLinkState(location.pathname, location.search)}
-            className="btn"
+            className={buttonClass()}
             title="Help"
           >
             Help
@@ -59,15 +60,15 @@ export default function App() {
           <Link
             to="/settings"
             state={settingsLinkState(location.pathname, location.search)}
-            className="btn"
+            className={buttonClass({ size: 'icon' })}
             title="Settings"
             aria-label="Settings"
           >
             <Settings size={16} />
           </Link>
-          <button className="theme-toggle btn" onClick={cycle} title={switchHint} aria-label={switchHint}>
+          <Button className="theme-toggle" onClick={cycle} title={switchHint} aria-label={switchHint}>
             {themeName}
-          </button>
+          </Button>
         </div>
       )}
       <Routes>

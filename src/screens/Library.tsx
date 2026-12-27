@@ -10,6 +10,10 @@ import {
 import { inPhoneApp, PHONE_LATER } from '../lib/phoneApp'
 import './Library.css'
 import { Feather, Flower2, X } from 'lucide-react'
+import Button, { buttonClass } from '../ui/Button'
+import { Field, Input } from '../ui/Field'
+import Menu, { MenuItem } from '../ui/Menu'
+import { Dialog } from '../ui/Popup'
 
 const COVERS: CoverColor[] = ['oxblood', 'forest', 'midnight', 'umber', 'plum']
 
@@ -20,7 +24,6 @@ export default function Library() {
     [],
   )
   const [creating, setCreating] = useState(false)
-  const [backupOpen, setBackupOpen] = useState(false)
   const [backupMsg, setBackupMsg] = useState<string | null>(null)
   const [saveBanner, setSaveBanner] = useState(() => {
     try { return localStorage.getItem('fabula.saveGuide.bannerDismissed') !== '1' } catch { return true }
@@ -33,7 +36,6 @@ export default function Library() {
       const data = await exportAll()
       downloadBackup(data, backupFilename('fabula-library', data.exportedAt))
       setBackupMsg(null)
-      setBackupOpen(false)
     } catch (e) {
       setBackupMsg(e instanceof BackupError ? e.message : 'Export failed.')
     }
@@ -55,7 +57,6 @@ export default function Library() {
           ? `Imported copy: ${result.projects} stor${result.projects === 1 ? 'y' : 'ies'}, ${result.rows} rows.`
           : `Merged: ${result.projects} stor${result.projects === 1 ? 'y' : 'ies'}, ${result.rows} rows.`,
       )
-      setBackupOpen(false)
     } catch (e) {
       setBackupMsg(e instanceof BackupError ? e.message : 'Import failed.')
     }
@@ -71,28 +72,19 @@ export default function Library() {
         </div>
         <p>Your shelf of stories</p>
         <div className="library-actions">
-          <div className="backup-menu">
-            <button type="button" className="btn" onClick={() => setBackupOpen((v) => !v)}>
-              Backup
-            </button>
-            {backupOpen && (
-              <div className="backup-pop" role="menu">
-                {inPhoneApp ? (
-                  <p className="phone-note">Backup downloads: {PHONE_LATER.toLowerCase()}</p>
-                ) : (
-                  <button type="button" className="btn" role="menuitem" onClick={() => void runExportAll()}>
-                    Export all
-                  </button>
-                )}
-                <button type="button" className="btn" role="menuitem" onClick={() => onPickImport('merge')}>
-                  Import file… (Merge)
-                </button>
-                <button type="button" className="btn" role="menuitem" onClick={() => onPickImport('copy')}>
-                  Import as copy…
-                </button>
-              </div>
+          <Menu
+            label="Backup"
+            align="center"
+            trigger={(props) => <Button {...props}>Backup</Button>}
+          >
+            {inPhoneApp ? (
+              <p className="phone-note">Backup downloads: {PHONE_LATER.toLowerCase()}</p>
+            ) : (
+              <MenuItem onClick={() => void runExportAll()}>Export all</MenuItem>
             )}
-          </div>
+            <MenuItem onClick={() => onPickImport('merge')}>Import file… (Merge)</MenuItem>
+            <MenuItem onClick={() => onPickImport('copy')}>Import as copy…</MenuItem>
+          </Menu>
         </div>
         {backupMsg && <p className="library-backup-msg">{backupMsg}</p>}
         <input
@@ -112,17 +104,15 @@ export default function Library() {
         <div className="library-save-banner">
           <p>Your stories live only in this browser. Back them up or sync them.</p>
           <div className="library-save-banner-actions">
-            <Link to="/settings" className="btn primary">Save your work</Link>
-            <button
-              type="button"
-              className="btn"
+            <Link to="/settings" className={buttonClass({ variant: 'primary' })}>Save your work</Link>
+            <Button
               onClick={() => {
                 try { localStorage.setItem('fabula.saveGuide.bannerDismissed', '1') } catch { /* */ }
                 setSaveBanner(false)
               }}
             >
               Dismiss
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -185,26 +175,22 @@ function NewStoryCard({ onCancel, onCreate }: {
   const [cover, setCover] = useState<CoverColor>('oxblood')
 
   return (
-    <div className="veil" onClick={onCancel}>
+    <Dialog label="A New Story" onClose={onCancel}>
       <form
         className="parchment-card"
-        onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => {
           e.preventDefault()
           if (title.trim()) onCreate({ title, subtitle, cover })
         }}
       >
         <h2>A New Story</h2>
-        <label className="field">
-          <span>Title</span>
-          <input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="The Ember Throne" />
-        </label>
-        <label className="field">
-          <span>Subtitle</span>
-          <input value={subtitle} onChange={(e) => setSubtitle(e.target.value)} placeholder="Book One" />
-        </label>
-        <div className="field">
-          <span>Binding</span>
+        <Field label="Title">
+          <Input data-autofocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="The Ember Throne" />
+        </Field>
+        <Field label="Subtitle">
+          <Input value={subtitle} onChange={(e) => setSubtitle(e.target.value)} placeholder="Book One" />
+        </Field>
+        <Field label="Binding" as="div">
           <div className="swatches">
             {COVERS.map((c) => (
               <button
@@ -216,12 +202,12 @@ function NewStoryCard({ onCancel, onCreate }: {
               />
             ))}
           </div>
-        </div>
+        </Field>
         <div className="card-actions">
-          <button type="button" className="btn" onClick={onCancel}>Cancel</button>
-          <button type="submit" className="btn primary" disabled={!title.trim()}>Bind the book</button>
+          <Button onClick={onCancel}>Cancel</Button>
+          <Button type="submit" variant="primary" disabled={!title.trim()}>Bind the book</Button>
         </div>
       </form>
-    </div>
+    </Dialog>
   )
 }

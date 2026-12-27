@@ -13,7 +13,6 @@
   /* ---- tap targets ---- */
   .btn,
   a.back, button.back,
-  .backup-pop .btn,
   summary,
   input:not([type='checkbox']):not([type='radio']):not([type='range']),
   select { min-height: 44px; }

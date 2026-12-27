@@ -55,7 +55,7 @@ function watchLinks() {
 const OPEN_LAYERS: [shown: string, closer: string][] = [
   ['.veil', '.veil'],
   ['.ms-side-open .ms-side-stack:not(.ms-side-stack-hidden)', '.ms-side-open .ms-side-stack:not(.ms-side-stack-hidden) .ms-side-collapse'],
-  ['.backup-pop', '.backup-menu > button'],
+  ['.ui-menu', '[aria-haspopup="menu"][aria-controls][aria-expanded="true"]'],
   ['.ms-list-open .ms-editor', '.ms-chapters-toggle'],
 ]
 
