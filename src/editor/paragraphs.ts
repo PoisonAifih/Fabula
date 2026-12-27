@@ -1,5 +1,5 @@
 /** Top-level TipTap blocks treated as paragraphs for the editor. */
-const BLOCKS = new Set(['paragraph', 'heading', 'blockquote'])
+const BLOCKS = new Set(['paragraph', 'heading', 'blockquote', 'detailsSummary'])
 
 function inlinePlain(nodes: unknown[] | undefined, italic?: [number, number][]): string {
   if (!nodes) return ''

@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import { DOMParser } from 'linkedom'
 import { tipTapToHtml, htmlToTipTapJson, safeUrl } from '../src/manuscript/html'
 import { prettyPrintHtml } from '../src/manuscript/prettyHtml'
+import { paragraphsFromTipTapJson } from '../src/editor/paragraphs'
+import { applyIssueToTipTapJson } from '../src/editor/apply'
+import { tipTapToPlain } from '../src/db/chapters'
 
 ;(globalThis as unknown as { DOMParser: typeof DOMParser }).DOMParser = DOMParser
 
@@ -326,6 +329,34 @@ function roundTripThroughPretty(html: string): string {
   const once = tipTapToHtml(srcJson, names)
   const twice = tipTapToHtml(htmlToTipTapJson(prettyPrintHtml(once)), names)
   assert.equal(twice, once)
+}
+
+// click-to-open sections
+{
+  const src = '<details class="diary"><summary class="t"><em>Click <b>me</b></em></summary>'
+    + '<div class="diary-page"><p class="diary-voice">Hidden</p></div>loose'
+    + '<details open><summary>Inner</summary><p>deep</p></details></details><p>after</p>'
+  const once = tipTapToHtml(htmlToTipTapJson(src))
+  for (const part of [
+    '<details class="diary">', '<summary class="t"><em>Click </em>', '</summary>', '<div class="diary-page">',
+    '<p class="diary-voice">Hidden</p>', '<p>loose</p>', '<details open="open">', '<summary>Inner</summary>',
+  ]) assert.ok(once.includes(part), `${part} in ${once}`)
+  assert.ok(once.indexOf('Hidden') < once.lastIndexOf('</details>'))
+  assert.ok(once.indexOf('after') > once.lastIndexOf('</details>'))
+  assert.equal(roundTripThroughPretty(once), once)
+  assert.equal(roundTripThroughPretty(roundTripThroughPretty(once)), once)
+
+  // no summary, or one that is not first
+  assert.ok(tipTapToHtml(htmlToTipTapJson('<details><p>x</p></details>')).includes('<summary>Details</summary>'))
+  const late = tipTapToHtml(htmlToTipTapJson('<details><p>x</p><summary>S</summary></details>'))
+  assert.ok(late.indexOf('<summary>S</summary>') < late.indexOf('<p>x</p>'))
+
+  // the checker sees the title and the hidden text as separate paragraphs, and fixes the right one
+  const json = htmlToTipTapJson('<p>one</p><details><summary>teh title</summary><p>teh text</p></details><p>two</p>')
+  assert.deepEqual(paragraphsFromTipTapJson(json).map((p) => p.text), ['one', 'teh title', 'teh text', 'two'])
+  const fixed = applyIssueToTipTapJson(json, 2, 'teh', 'the')
+  assert.ok(fixed.ok && fixed.content.includes('teh title') && fixed.content.includes('the text'))
+  assert.equal(tipTapToPlain(json), 'one\nteh title\nteh text\ntwo')
 }
 
 console.log('html-roundtrip checks ok')

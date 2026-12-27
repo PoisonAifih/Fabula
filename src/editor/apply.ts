@@ -2,7 +2,7 @@ type Mark = { type: string; attrs?: Record<string, unknown> }
 type TextNode = { type: 'text'; text: string; marks?: Mark[] }
 type Inline = TextNode | { type: string; content?: Inline[]; attrs?: Record<string, unknown> }
 
-const BLOCKS = new Set(['paragraph', 'heading', 'blockquote', 'listItem'])
+const BLOCKS = new Set(['paragraph', 'heading', 'blockquote', 'listItem', 'detailsSummary'])
 
 function collectBlocks(doc: { content?: unknown[] }): { type: string; content?: Inline[] }[] {
   const out: { type: string; content?: Inline[] }[] = []

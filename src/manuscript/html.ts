@@ -135,6 +135,12 @@ function walk(nodes: TipNode[] | undefined, nameById: Map<ID, string>, parts: st
       parts.push(`<div${classAttr(n.attrs)}>`)
       walk(n.content, nameById, parts)
       parts.push('</div>')
+    } else if (n.type === 'details') {
+      parts.push(`<details${classAttr(n.attrs)}${n.attrs?.open ? ' open="open"' : ''}>`)
+      walk(n.content, nameById, parts)
+      parts.push('</details>')
+    } else if (n.type === 'detailsSummary') {
+      parts.push(`<summary${classAttr(n.attrs)}>${walkInline(n.content, nameById)}</summary>`)
     } else if (n.content) {
       walk(n.content, nameById, parts)
     }
@@ -410,6 +416,25 @@ export function htmlToTipTapJson(html: string): string {
           type: 'styledDiv',
           attrs: attrs ?? {},
           content: inner,
+        })
+      } else if (tag === 'details') {
+        const rest = e.cloneNode(true) as Element
+        const summary = Array.from(rest.children).find((c) => c.tagName.toLowerCase() === 'summary')
+        summary?.remove()
+        const line = summary ? trimInlineNodes(inline(summary)).filter((n) => n.type !== 'image') : []
+        const open = e.getAttribute('open') !== null
+        out.push({
+          type: 'details',
+          attrs: { ...(attrs?.class ? { class: attrs.class } : {}), ...(open ? { open } : {}) },
+          content: [
+            {
+              type: 'detailsSummary',
+              attrs: summary ? blockNodeAttrs(summary) : undefined,
+              // What browsers show when there is no summary.
+              content: line.length ? line : [{ type: 'text', text: 'Details' }],
+            },
+            ...block(rest),
+          ],
         })
       } else if (tag === 'ul' || tag === 'ol') {
         const items: TipNode[] = []

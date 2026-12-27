@@ -114,7 +114,7 @@ export async function buildDocxBlob(opts: {
     const walk = (node: TipTapNode) => {
       if (!node?.type) return
       const alignment = paraAlign(node.attrs?.textAlign, AlignmentType)
-      if (node.type === 'paragraph') {
+      if (node.type === 'paragraph' || node.type === 'detailsSummary') {
         const kids = inlineRuns(node.content)
         out.push(new Paragraph({
           style: 'Normal',

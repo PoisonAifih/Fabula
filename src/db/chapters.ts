@@ -109,7 +109,7 @@ export function tipTapToPlain(raw: string) {
       if (Array.isArray(n.content)) {
         for (const c of n.content) walk(c)
         if (n.type === 'paragraph' || n.type === 'heading' || n.type === 'blockquote'
-          || n.type === 'listItem') {
+          || n.type === 'listItem' || n.type === 'detailsSummary') {
           parts.push('\n')
         }
       }

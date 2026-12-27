@@ -26,7 +26,7 @@ import { formatStoryTime } from '../../lib/time'
 import { googleDocEditUrl, googleDocPreviewUrl } from '../../gdocs/url'
 import { formatSyncedAgo, gdocsUserMessage, refreshProjectFromGdoc } from '../../gdocs/sync'
 import {
-  ClassedBlockquote, ClassedHeading, ClassedParagraph, ClassSpan, StyledDiv,
+  ClassedBlockquote, ClassedHeading, ClassedParagraph, ClassSpan, Details, DetailsSummary, StyledDiv,
 } from '../../manuscript/extensions'
 import { htmlToTipTapJson, tipTapToHtml } from '../../manuscript/html'
 import { prettyPrintHtml } from '../../manuscript/prettyHtml'
@@ -72,7 +72,7 @@ import { inPhoneApp, PHONE_LATER, useFlushOnHide } from '../../lib/phoneApp'
 import { useChapterCheck } from './useChapterCheck'
 import WorkSkinPanel from './WorkSkinPanel'
 import './manuscript.css'
-import { ArrowLeft, ArrowRight, Bold, ChevronDown, ChevronRight, GripVertical, Image as ImageIcon, Italic, Link as LinkIcon, List, ListOrdered, MessageCirclePlus, Minus, Plus, Quote, Strikethrough, TextAlignCenter, TextAlignEnd, TextAlignJustify, TextAlignStart, Underline } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Bold, ChevronDown, ChevronRight, GripVertical, Image as ImageIcon, Italic, Link as LinkIcon, List, ListCollapse, ListOrdered, MessageCirclePlus, Minus, Plus, Quote, Strikethrough, TextAlignCenter, TextAlignEnd, TextAlignJustify, TextAlignStart, Underline } from 'lucide-react'
 import Button from '../../ui/Button'
 import { Field, Input, Select, Textarea } from '../../ui/Field'
 
@@ -1103,6 +1103,8 @@ function ChapterPane({
       ClassSpan,
       CommentMark,
       StyledDiv,
+      Details,
+      DetailsSummary,
       Image.configure({ allowBase64: false }),
       TextAlign.configure({ types: ['heading', 'paragraph', 'blockquote'] }),
       Mention.configure({
@@ -1980,6 +1982,13 @@ function ChapterPane({
             className={`ms-tb-icon ${editor?.isActive('blockquote') ? 'on' : ''}`}
             onClick={() => editor?.chain().focus().toggleBlockquote().run()}>
             <Quote size={16} />
+          </Button>
+          <Button
+            title="Click-to-open section: select the line to click and the text to hide"
+            aria-label="Click-to-open section"
+            className={`ms-tb-icon ${editor?.isActive('details') ? 'on' : ''}`}
+            onClick={() => editor?.chain().focus().toggleDetails().run()}>
+            <ListCollapse size={16} />
           </Button>
           <Button title="Em dash" aria-label="Em dash"
             className="ms-tb-icon"

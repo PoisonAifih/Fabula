@@ -114,6 +114,17 @@ export function attachPublishedFrameFit(frame: HTMLIFrameElement): () => void {
       })
     })
 
+    // The page never measures shorter than its frame, so let go of the height when a section closes.
+    const onToggle = () => {
+      const kept: [Element, number][] = []
+      for (let el = frame.parentElement; el; el = el.parentElement) kept.push([el, el.scrollTop])
+      frame.style.height = 'auto'
+      measure()
+      for (const [el, top] of kept) el.scrollTop = top
+    }
+    doc.addEventListener('toggle', onToggle, true)
+    cleanups.push(() => doc.removeEventListener('toggle', onToggle, true))
+
     const fonts = doc.fonts
     if (fonts?.ready) {
       void fonts.ready.then(measure)

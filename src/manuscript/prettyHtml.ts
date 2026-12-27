@@ -1,5 +1,5 @@
-const LEAF = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'])
-const CONTAINER = new Set(['div', 'ul', 'ol', 'li', 'blockquote', 'section', 'article', 'pre'])
+const LEAF = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'summary'])
+const CONTAINER = new Set(['div', 'ul', 'ol', 'li', 'blockquote', 'section', 'article', 'pre', 'details'])
 const SELF_BLOCK = new Set(['hr', 'img'])
 
 /** Indent between block tags only; keep leaf content byte-for-byte. */

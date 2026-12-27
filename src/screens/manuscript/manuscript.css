@@ -468,6 +468,14 @@
   color: var(--paper-muted);
   font-style: italic;
 }
+.ms-editor .ms-fold {
+  margin: 0.8em 0;
+  padding: 0.4em 0.8em;
+  border: 1px dashed color-mix(in srgb, var(--gold) 65%, transparent);
+  border-radius: 4px;
+}
+.ms-editor .ms-fold > summary { display: block; font-weight: 600; }
+.ms-editor .ms-fold > summary::before { content: '▾ '; color: var(--paper-muted); }
 .ms-editor ul, .ms-editor ol { padding-left: 1.4em; }
 .ms-editor img {
   max-width: 100%;
