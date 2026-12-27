@@ -1605,7 +1605,7 @@ function AddRelativeModal({
         )}
         {dupMsg && <p className="rel-dup" role="status">{dupMsg}</p>}
         <div className="card-actions">
-          <Button onClick={leave}>Cancel</Button>
+          <Button data-autofocus onClick={leave}>Cancel</Button>
           <Button
             type="submit"
             variant="primary"
