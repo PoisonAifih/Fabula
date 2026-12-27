@@ -30,12 +30,16 @@ export function Dialog({ onClose, label, className = 'veil', children }: {
       className={`ui-dialog ${className}`}
       aria-label={label}
       onCancel={(e) => {
-        if (e.target !== e.currentTarget) return
+        if (e.target !== e.currentTarget || !e.nativeEvent.cancelable) return
         e.preventDefault()
         onClose()
       }}
-      // The browser may close it anyway after a second Escape.
-      onClose={(e) => { if (!e.currentTarget.open) onClose() }}
+      // The browser may close it anyway after a second Escape. Reopen it if onClose chose to stay.
+      onClose={(e) => {
+        if (e.currentTarget.open) return
+        onClose()
+        requestAnimationFrame(() => { if (ref.current && !ref.current.open) ref.current.showModal() })
+      }}
       onPointerDown={(e) => { pressed.current = e.target }}
       onClick={(e) => {
         // A drag that started inside the box and ended outside is not a press outside.

@@ -36,9 +36,10 @@ export default function AddNoteForm({
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const empty = !title.trim() && !body.trim() && !url.trim()
+  const leave = () => { if (empty || confirm('Discard this note?')) onCancel() }
 
   return (
-    <Dialog label="Add note" onClose={onCancel}>
+    <Dialog label="Add note" onClose={leave}>
       <form
         className="parchment-card ref-add"
         onSubmit={async (e) => {
@@ -65,7 +66,7 @@ export default function AddNoteForm({
       >
         <div className="ref-add-head">
           <h2>Add note</h2>
-          <Button onClick={onCancel}>Close</Button>
+          <Button onClick={leave}>Close</Button>
         </div>
         <Field label="Header">
           <Input data-autofocus value={title} onChange={(e) => setTitle(e.target.value)} />
