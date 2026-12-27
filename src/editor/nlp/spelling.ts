@@ -102,6 +102,8 @@ function written(spell: Spell, gb: Spell, word: string, before: string, after: s
   if (parts.length > 2) return true // fo'c'sle, bo's'n
   if (parts.length === 2) {
     const [head, tail] = parts as [string, string]
+    // there’d, that’ll, who’ve
+    if (/^(there|that|who|what|it|where|how|when|why)$/.test(head) && /^(d|ll|ve|re|s)$/.test(tail)) return true
     // y'know, d'you, t'other, o'er, ma'am, e'en
     if (head.length <= 1 && tail.length >= 2 && any(tail)) return true
     if (/^(ma'am|o'er|e'er|e'en|ne'er|y'all|ha'penny|cap'n|s'pose|c'mon)$/.test(lower)) return true
@@ -144,13 +146,34 @@ function suggestions(word: string, variant: EnglishVariant, spell: Spell): strin
     const next = lower.slice(0, i) + lower[i + 1] + lower[i] + lower.slice(i + 2)
     if (next !== lower && spell.correct(next)) swapped.push(match(next))
   }
+  // A contraction typed without its apostrophe (“dont”, “Ive”) is the meant word.
+  const contracted: string[] = []
+  for (let i = 1; i < lower.length; i++) {
+    const next = `${word.slice(0, i)}'${word.slice(i)}`
+    if (/(n't|'ve|'re|'ll|'m|'d)$/i.test(next) && spell.correct(next)) contracted.push(next)
+  }
   const limit = lower.length <= 5 ? 1 : 2
-  const out = [...new Set([...swapped, ...spell.suggest(word)])]
+  const out = [...new Set([...contracted, ...swapped, ...spell.suggest(word)])]
     .filter((s) => distance(lower, s.toLowerCase()) <= limit)
     .slice(0, 3)
   if (suggested.size > 4000) suggested.clear()
   suggested.set(key, out)
   return out
+}
+
+/** How British spellings differ from American ones. */
+const AMERICAN: [RegExp, string][] = [
+  [/our/, 'or'], [/re(s|d)?$/, 'er$1'], [/is(e|es|ed|ing|ation|ations)$/, 'iz$1'], [/ys(e|es|ed|ing)$/, 'yz$1'],
+  [/ll(ed|ing|er|ers)$/, 'l$1'], [/ogue(s)?$/, 'og$1'], [/ence(s)?$/, 'ense$1'], [/^grey/, 'gray'], [/mme(s)?$/, 'm$1'],
+  [/ae|oe/, 'e'], [/^plough/, 'plow'], [/^tyre/, 'tire'], [/^pyjama/, 'pajama'], [/^mould/, 'mold'], [/wards$/, 'ward'],
+]
+
+/** The American spelling of a British word, when there is a plain one. */
+function american(word: string, us: Spell): string | undefined {
+  for (const [from, to] of AMERICAN) {
+    const other = word.replace(from, to)
+    if (other !== word && us.correct(other)) return other
+  }
 }
 
 type Token = { word: string; start: number; unknown: boolean; hint?: boolean }
@@ -224,11 +247,12 @@ export async function spellingChecks(
   const out: EngineIssue[] = []
   for (const { word, start, unknown, hint } of tokens) {
     if (hint) {
-      const fix = suggestions(word, variant, spell)
-      if (!fix.length) continue
+      // Accepted either way; the panel only mentions it when the American form is certain.
+      const fix = american(word, spell)
+      if (!fix) continue
       out.push({
-        id: issueId(p, 'style', word), p, quote: word, replacement: fix[0]!, type: 'style',
-        why: `British spelling. American English usually writes “${fix[0]}”.`, start, fixes: fix,
+        id: issueId(p, 'style', word), p, quote: word, replacement: fix, type: 'style',
+        why: `British spelling. American English usually writes “${fix}”.`, start, fixes: [fix],
       })
     }
     if (!unknown || skip.has(start)) continue

@@ -92,7 +92,8 @@ export async function retextChecks(
 
     const quote = text.slice(start, end)
     if (!quote) continue
-    const expected = msg.expected ?? []
+    // Keep the writer's own kind of apostrophe.
+    const expected = (msg.expected ?? []).map((x) => (text.includes('\u2019') ? x : x.replace(/\u2019/g, "'")))
     // Which kind of apostrophe is used is judged for the whole chapter, not here.
     const straight = (x: string) => x.replace(/\u2019/g, "'")
     if (expected.length && straight(expected[0]!) === straight(quote)) continue
