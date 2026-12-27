@@ -21,6 +21,9 @@ import { formatStoryRange } from '../../lib/time'
 import DetectDrawer from './DetectDrawer'
 import './characters.css'
 import { ChevronDown, ChevronRight, Plus, Sparkles, CircleQuestionMark, Users, X } from 'lucide-react'
+import Button from '../../ui/Button'
+import { Dialog } from '../../ui/Popup'
+import { Field, Input, Select, Textarea } from '../../ui/Field'
 
 type BondKind =
   | 'parent_of' | 'child_of'
@@ -106,30 +109,28 @@ export default function CharactersScreen({ project }: { project: Project }) {
         <div className="chars-rail-head">
           <h2 className="section-label"><Users size={20} /> Roster</h2>
           <div className="chars-rail-actions">
-            <button type="button" className="btn" onClick={() => setCreating(true)}><Plus size={16} /> New character</button>
-            <button
-              type="button"
-              className="btn"
+            <Button size="small" onClick={() => setCreating(true)}><Plus size={16} /> New character</Button>
+            <Button
+              size="small"
               onClick={async () => {
                 const c = await createCharacter(project.id, 'Unknown', { placeholder: true })
                 navigate(`/p/${project.id}/characters/${c.id}`)
               }}
             >
               <Plus size={16} /> Placeholder
-            </button>
-            <button type="button" className="btn" onClick={() => setDetectOpen(true)}>
+            </Button>
+            <Button size="small" onClick={() => setDetectOpen(true)}>
               <Sparkles size={16} /> Detect from story
-            </button>
+            </Button>
           </div>
         </div>
-        <label className="field chars-search">
-          <span className="sr-only">Search</span>
-          <input
+        <Field label="Search" hideLabel className="chars-search">
+          <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search name or alias…"
           />
-        </label>
+        </Field>
         {filtered.length === 0 ? (
           <p className="hand empty-hint">{characters.length ? 'No matches.' : 'No souls recorded yet.'}</p>
         ) : (
@@ -279,16 +280,15 @@ function Dossier({ character: c, project, characters, onDeleted }: {
       {isPlaceholder(c) && (
         <div className="placeholder-banner" role="status">
           <span>Placeholder character — not important</span>
-          <button
-            type="button"
-            className="btn primary"
+          <Button
+            variant="primary"
             onClick={async () => {
               await updateCharacter(c.id, { placeholder: undefined })
               window.setTimeout(() => nameRef.current?.focus(), 50)
             }}
           >
             Make it a real character
-          </button>
+          </Button>
         </div>
       )}
       <header className="dossier-head">
@@ -300,9 +300,8 @@ function Dossier({ character: c, project, characters, onDeleted }: {
           ) : (
             <span className="portrait-empty" aria-hidden>{monogram(c.name)}</span>
           )}
-          <label className="field">
-            <span>Portrait URL</span>
-            <input
+          <Field label="Portrait URL">
+            <Input
               defaultValue={c.portrait?.startsWith('data:') ? '' : (c.portrait ?? '')}
               placeholder="https://…"
               onBlur={(e) => {
@@ -310,7 +309,7 @@ function Dossier({ character: c, project, characters, onDeleted }: {
                 if (v) updateCharacter(c.id, { portrait: v })
               }}
             />
-          </label>
+          </Field>
           <label className="portrait-pick">
             <span>Upload image</span>
             <input
@@ -325,33 +324,30 @@ function Dossier({ character: c, project, characters, onDeleted }: {
             />
           </label>
           {c.portrait && (
-            <button type="button" className="btn portrait-clear" onClick={() => updateCharacter(c.id, { portrait: undefined })}>
+            <Button size="small" className="portrait-clear" onClick={() => updateCharacter(c.id, { portrait: undefined })}>
               Clear portrait
-            </button>
+            </Button>
           )}
         </div>
 
         <div className="dossier-title">
           <p className="dossier-file-mark">Admission file · {project.title}</p>
-          <label className="field">
-            <span>Name <AlertBadge projectId={project.id} sourceId={c.id} /></span>
-            <input
+          <Field label={<>Name <AlertBadge projectId={project.id} sourceId={c.id} /></>}>
+            <Input
               ref={nameRef}
               defaultValue={c.name}
               onBlur={(e) => e.target.value.trim() && updateCharacter(c.id, { name: e.target.value.trim() })}
             />
-          </label>
-          <label className="field">
-            <span>Role</span>
-            <input
+          </Field>
+          <Field label="Role">
+            <Input
               defaultValue={c.role ?? ''}
               onBlur={(e) => updateCharacter(c.id, { role: e.target.value.trim() || undefined })}
             />
-          </label>
+          </Field>
           {age && <p className="dossier-age">{age}</p>}
-          <button
-            type="button"
-            className="btn danger-ghost"
+          <Button
+            variant="danger"
             onClick={async () => {
               if (!confirm(`Strike "${c.name}" from the record?`)) return
               await deleteCharacter(c.id)
@@ -359,19 +355,16 @@ function Dossier({ character: c, project, characters, onDeleted }: {
             }}
           >
             Delete character
-          </button>
+          </Button>
         </div>
       </header>
 
       <section>
         <h2 className="section-label"><em>01</em> Vital dates</h2>
         <div className="dossier-grid">
-          <label className="field">
-            <span>
-              {project.calendarYear != null
+          <Field label={project.calendarYear != null
                 ? 'Birth (calendar year)'
-                : `Birth (years from “${anchor}”)`}
-            </span>
+                : `Birth (years from “${anchor}”)`}>
             <YearInput
               key={`birth-${c.id}-${project.calendarYear ?? 's'}-${project.eraBeforeLabel ?? ''}`}
               value={c.birthTime}
@@ -380,13 +373,10 @@ function Dossier({ character: c, project, characters, onDeleted }: {
               allowEmpty
               onChange={(v) => updateCharacter(c.id, { birthTime: v })}
             />
-          </label>
-          <label className="field">
-            <span>
-              {project.calendarYear != null
+          </Field>
+          <Field label={project.calendarYear != null
                 ? 'Death (calendar year)'
-                : `Death (years from “${anchor}”)`}
-            </span>
+                : `Death (years from “${anchor}”)`}>
             <YearInput
               key={`death-${c.id}-${project.calendarYear ?? 's'}-${project.eraBeforeLabel ?? ''}`}
               value={c.deathTime}
@@ -395,10 +385,9 @@ function Dossier({ character: c, project, characters, onDeleted }: {
               allowEmpty
               onChange={(v) => updateCharacter(c.id, { deathTime: v })}
             />
-          </label>
-          <label className="field">
-            <span>Child number</span>
-            <select
+          </Field>
+          <Field label="Child number">
+            <Select
               value={c.birthOrder ?? ''}
               onChange={(e) => {
                 const v = e.target.value
@@ -409,37 +398,35 @@ function Dossier({ character: c, project, characters, onDeleted }: {
               {Array.from({ length: Math.max(siblingGroup.length, 8) }, (_, i) => i + 1).map((n) => (
                 <option key={n} value={n}>{n}</option>
               ))}
-            </select>
+            </Select>
             {autoOrdinal && (
               <span className="child-auto-hint">Auto: {autoOrdinal} (by birth year)</span>
             )}
             {siblingWarn.length > 0 && (
               <span className="child-order-warn" role="status">{siblingWarn[0]}</span>
             )}
-          </label>
-          <label className="field wide">
-            <span>Aliases (comma separated)</span>
-            <input
+          </Field>
+          <Field label="Aliases (comma separated)" className="wide">
+            <Input
               defaultValue={c.aliases.join(', ')}
               onBlur={(e) => {
                 const aliases = e.target.value.split(',').map((s) => s.trim()).filter(Boolean)
                 updateCharacter(c.id, { aliases })
               }}
             />
-          </label>
+          </Field>
         </div>
       </section>
 
       <section>
         <h2 className="section-label"><em>02</em> Biography</h2>
-        <label className="field">
-          <span className="sr-only">Biography</span>
-          <textarea
+        <Field label="Biography" hideLabel>
+          <Textarea
             rows={5}
             defaultValue={c.bio}
             onBlur={(e) => updateCharacter(c.id, { bio: e.target.value })}
           />
-        </label>
+        </Field>
       </section>
 
       <section>
@@ -447,16 +434,14 @@ function Dossier({ character: c, project, characters, onDeleted }: {
         <div className="custom-fields">
           {fieldEntries.map(([key, value]) => (
             <div key={key} className="custom-row">
-              <label className="field">
-                <span>{key}</span>
-                <input
+              <Field label={key}>
+                <Input
                   defaultValue={value}
                   onBlur={(e) => updateCharacter(c.id, { fields: { ...c.fields, [key]: e.target.value } })}
                 />
-              </label>
-              <button
-                type="button"
-                className="btn"
+              </Field>
+              <Button
+                size="icon"
                 aria-label="Remove field"
                 title="Remove field"
                 onClick={() => {
@@ -466,7 +451,7 @@ function Dossier({ character: c, project, characters, onDeleted }: {
                 }}
               >
                 <X size={16} />
-              </button>
+              </Button>
             </div>
           ))}
           <AddFieldForm
@@ -481,16 +466,15 @@ function Dossier({ character: c, project, characters, onDeleted }: {
       <section className="secret-block">
         <h2 className="section-label"><em>04</em> Secret</h2>
         <div className="stamp-wrap">
-          <label className="field">
-            <span className="sr-only">Secret</span>
-            <textarea
+          <Field label="Secret" hideLabel>
+            <Textarea
               rows={3}
               className="secret-ink"
               defaultValue={c.secret ?? ''}
               placeholder="Stamped under seal…"
               onBlur={(e) => updateCharacter(c.id, { secret: e.target.value.trim() || undefined })}
             />
-          </label>
+          </Field>
           {c.secret && <span className="stamp" aria-hidden>CONFIDENTIAL</span>}
         </div>
       </section>
@@ -663,7 +647,7 @@ function RelationEditor({ projectId, character, characters, relations, byId, all
                   </span>
                 )}
               </span>
-              <button type="button" className="btn" aria-label="Remove relation" title="Remove relation" onClick={() => removeRelation(r.id)}><X size={16} /></button>
+              <Button size="small" aria-label="Remove relation" title="Remove relation" onClick={() => removeRelation(r.id)}><X size={16} /></Button>
             </li>
           )
         })}
@@ -726,44 +710,39 @@ function RelationEditor({ projectId, character, characters, relations, byId, all
             setGenerations('')
           }}
         >
-          <label className="field">
-            <span>Bond</span>
-            <select value={bond} onChange={(e) => { setBond(e.target.value as BondKind); setDupMsg(''); setSecondParentId('') }}>
+          <Field label="Bond">
+            <Select value={bond} onChange={(e) => { setBond(e.target.value as BondKind); setDupMsg(''); setSecondParentId('') }}>
               {BOND_OPTIONS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-            </select>
-          </label>
-          <label className="field">
-            <span>Other character</span>
-            <select value={toId} onChange={(e) => { setToId(e.target.value); setDupMsg('') }}>
+            </Select>
+          </Field>
+          <Field label="Other character">
+            <Select value={toId} onChange={(e) => { setToId(e.target.value); setDupMsg('') }}>
               {others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-            </select>
-          </label>
+            </Select>
+          </Field>
           {needsSecond && (
-            <label className="field">
-              <span>Second parent</span>
-              <select value={secondParentId} onChange={(e) => { setSecondParentId(e.target.value); setDupMsg('') }}>
+            <Field label="Second parent">
+              <Select value={secondParentId} onChange={(e) => { setSecondParentId(e.target.value); setDupMsg('') }}>
                 <option value="">— none —</option>
                 {secondOptions.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-              </select>
-            </label>
+              </Select>
+            </Field>
           )}
           {needsGap && (
-            <label className="field">
-              <span>Generations in between</span>
-              <input
+            <Field label="Generations in between">
+              <Input
                 type="number"
                 min={1}
                 value={generations}
                 onChange={(e) => setGenerations(e.target.value)}
                 placeholder="blank = unknown"
               />
-            </label>
+            </Field>
           )}
-          <label className="field">
-            <span>Label</span>
-            <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="optional" />
-          </label>
-          <button type="submit" className="btn primary">Add relation</button>
+          <Field label="Label">
+            <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="optional" />
+          </Field>
+          <Button type="submit" variant="primary">Add relation</Button>
           {dupMsg && <p className="rel-dup" role="status">{dupMsg}</p>}
         </form>
       )}
@@ -785,15 +764,13 @@ function AddFieldForm({ onAdd }: { onAdd: (key: string, value: string) => void }
         setValue('')
       }}
     >
-      <label className="field">
-        <span>Label</span>
-        <input value={key} onChange={(e) => setKey(e.target.value)} placeholder="House" />
-      </label>
-      <label className="field">
-        <span>Value</span>
-        <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="Ashen" />
-      </label>
-      <button type="submit" className="btn" disabled={!key.trim()}>Add</button>
+      <Field label="Label">
+        <Input value={key} onChange={(e) => setKey(e.target.value)} placeholder="House" />
+      </Field>
+      <Field label="Value">
+        <Input value={value} onChange={(e) => setValue(e.target.value)} placeholder="Ashen" />
+      </Field>
+      <Button type="submit" disabled={!key.trim()}>Add</Button>
     </form>
   )
 }
@@ -807,25 +784,23 @@ function VeilForm({ title, placeholder, submitLabel, onCancel, onSubmit }: {
 }) {
   const [name, setName] = useState('')
   return (
-    <div className="veil" onClick={onCancel}>
+    <Dialog label={title} onClose={onCancel}>
       <form
         className="parchment-card"
-        onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => {
           e.preventDefault()
           if (name.trim()) onSubmit(name.trim())
         }}
       >
         <h2>{title}</h2>
-        <label className="field">
-          <span>Name</span>
-          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={placeholder} />
-        </label>
+        <Field label="Name">
+          <Input data-autofocus value={name} onChange={(e) => setName(e.target.value)} placeholder={placeholder} />
+        </Field>
         <div className="card-actions">
-          <button type="button" className="btn" onClick={onCancel}>Cancel</button>
-          <button type="submit" className="btn primary" disabled={!name.trim()}>{submitLabel}</button>
+          <Button onClick={onCancel}>Cancel</Button>
+          <Button type="submit" variant="primary" disabled={!name.trim()}>{submitLabel}</Button>
         </div>
       </form>
-    </div>
+    </Dialog>
   )
 }

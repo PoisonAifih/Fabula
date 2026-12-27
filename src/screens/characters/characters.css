@@ -14,7 +14,6 @@
 }
 .chars-rail-head .section-label { flex: 1; margin: 0; min-width: 120px; }
 .chars-rail-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.chars-rail .btn { padding: 0.25rem 0.55rem; font-size: 0.72rem; }
 .placeholder-group { margin-top: 14px; }
 .placeholder-toggle {
   width: 100%; display: flex; justify-content: space-between; align-items: center;
@@ -103,8 +102,13 @@
   letter-spacing: 0.08em; text-transform: uppercase; color: var(--paper-muted);
   cursor: pointer;
 }
-.portrait-pick input { display: none; }
-.portrait-clear { padding: 0.2rem 0.5rem; font-size: 0.7rem; justify-self: start; }
+/* Out of sight but still reachable with Tab. */
+.portrait-pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.portrait-pick:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.portrait-clear { justify-self: start; }
+@media (max-width: 600px) {
+  .portrait-pick { display: flex; align-items: center; min-height: 44px; }
+}
 
 .dossier-title { display: grid; gap: 12px; align-content: start; }
 .dossier-age {
@@ -164,7 +168,6 @@
   padding: 6px 8px;
   border-bottom: 1px dashed color-mix(in srgb, var(--paper-muted) 40%, transparent);
 }
-.rel-row .btn { padding: 0.15rem 0.45rem; font-size: 0.75rem; }
 .rel-form {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
@@ -210,23 +213,8 @@
   text-decoration: none;
 }
 
-.chars .veil {
-  position: fixed; inset: 0; z-index: 30;
-  background: rgba(10, 7, 4, 0.6); backdrop-filter: blur(2px);
-  display: grid; place-items: center; padding: 16px;
-}
-.chars .parchment-card {
-  width: min(400px, 100%); display: grid; gap: 18px; padding: 32px 30px 26px;
-  color: var(--paper-ink);
-  background:
-    radial-gradient(ellipse at 20% 10%, rgba(255,255,255,0.35), transparent 50%),
-    radial-gradient(ellipse at 90% 100%, rgba(120, 85, 40, 0.18), transparent 55%),
-    linear-gradient(var(--paper), var(--paper-2));
-  border-radius: 2px;
-  box-shadow: var(--shadow), inset 0 0 40px rgba(120, 85, 40, 0.25);
-}
-.chars .parchment-card h2 { font-size: 1.9rem; text-align: center; }
-.chars .card-actions { display: flex; justify-content: flex-end; gap: 10px; }
+/* The new dossier card is a little narrower than the other cards. */
+.chars .parchment-card { width: min(400px, 100%); }
 
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
@@ -330,10 +318,6 @@
 .detect-rels { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .detect-rels .muted { opacity: 0.55; }
 
-:root[data-theme='obsidian'] .chars .parchment-card {
-  background: linear-gradient(var(--paper), var(--paper-2));
-  box-shadow: var(--shadow), inset 0 0 0 1px var(--panel-edge);
-}
 :root[data-theme='obsidian'] .stamp { color: var(--accent); border-color: var(--accent); }
 :root[data-theme='obsidian'] .detect-warn { color: var(--accent); }
 :root[data-theme='obsidian'] .detect-err { color: var(--accent); }

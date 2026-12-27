@@ -15,6 +15,9 @@ import { listEntitiesByKind } from '../../db/entities'
 import type { ID, Project } from '../../db/schema'
 import { refreshProjectFromGdoc } from '../../gdocs/sync'
 import { ArrowLeft, Sparkles, X } from 'lucide-react'
+import Button from '../../ui/Button'
+import { Dialog } from '../../ui/Popup'
+import { Input, Select } from '../../ui/Field'
 
 type Step = 'setup' | 'results'
 
@@ -144,11 +147,11 @@ export default function DetectDrawer({
   }
 
   return (
-    <div className="detect-drawer" role="dialog" aria-modal="true" aria-label="Detect characters">
+    <Dialog className="detect-drawer" label="Detect characters" onClose={onClose}>
       <header className="detect-head">
         <h2><Sparkles size={20} /> Detect from story</h2>
         <div className="detect-head-actions">
-          <button type="button" className="btn" onClick={onClose}>Close</button>
+          <Button className="detect-close" onClick={onClose}>Close</Button>
         </div>
       </header>
 
@@ -179,12 +182,12 @@ export default function DetectDrawer({
               One chapter
             </label>
             {scopeKind === 'one' && (
-              <select value={oneId} onChange={(e) => setOneId(e.target.value)}>
+              <Select aria-label="Chapter" value={oneId} onChange={(e) => setOneId(e.target.value)}>
                 <option value="">— pick —</option>
                 {chapters.map((c) => (
                   <option key={c.id} value={c.id}>{c.title || 'Untitled'}</option>
                 ))}
-              </select>
+              </Select>
             )}
             <label>
               <input
@@ -220,9 +223,7 @@ export default function DetectDrawer({
           {gdocStale.length > 0 && (
             <p className="detect-warn">
               {gdocStale.length} Google Doc chapter{gdocStale.length === 1 ? '' : 's'} missing synced text.{' '}
-              <button
-                type="button"
-                className="btn"
+              <Button
                 disabled={busy || !project.googleDoc?.id}
                 onClick={() => {
                   setBusy(true)
@@ -232,7 +233,7 @@ export default function DetectDrawer({
                 }}
               >
                 Refresh from Google Docs first
-              </button>
+              </Button>
             </p>
           )}
 
@@ -241,19 +242,18 @@ export default function DetectDrawer({
           </p>
 
           <div className="detect-actions">
-            <button
-              type="button"
-              className="btn primary"
+            <Button
+              variant="primary"
               disabled={busy || !blocks.length || (scopeKind === 'one' && !oneId)
                 || (scopeKind === 'chapters' && !pickedIds.length)}
               onClick={() => void run()}
             >
               {busy ? 'Running…' : 'Run'}
-            </button>
+            </Button>
             {busy && (
-              <button type="button" className="btn" onClick={() => abortRef.current?.abort()}>
+              <Button onClick={() => abortRef.current?.abort()}>
                 Cancel
-              </button>
+              </Button>
             )}
             {progress && <span className="detect-hint">{progress}</span>}
           </div>
@@ -267,18 +267,17 @@ export default function DetectDrawer({
             Rough guess from capitalised-word frequency. No relations suggested.
           </p>
           <div className="detect-actions">
-            <button type="button" className="btn" onClick={() => setStep('setup')}><ArrowLeft size={16} /> Scope</button>
-            <button
-              type="button"
-              className="btn primary"
+            <Button onClick={() => setStep('setup')}><ArrowLeft size={16} /> Scope</Button>
+            <Button
+              variant="primary"
               disabled={busy || !rows.some((r) => r.selected && r.action !== 'skip')}
               onClick={() => void apply()}
             >
               Apply
-            </button>
-            <button type="button" className="btn" disabled={busy} onClick={() => void run()}>
+            </Button>
+            <Button disabled={busy} onClick={() => void run()}>
               Re-run
-            </button>
+            </Button>
           </div>
           {error && <p className="detect-err">{error}</p>}
           {toast && <p className="detect-toast">{toast}</p>}
@@ -289,14 +288,16 @@ export default function DetectDrawer({
               <article key={row.id} className={`detect-card${row.selected ? ' on' : ''}`}>
                 <label className="detect-check">
                   <input
-                    type="checkbox"
+                    aria-label={`Include ${row.name}`}
+                                        type="checkbox"
                     checked={row.selected}
                     onChange={(e) => patchRow(row.id, { selected: e.target.checked })}
                   />
                 </label>
                 <div className="detect-card-main">
                   <div className="detect-card-top">
-                    <input
+                    <Input
+                      aria-label="Name"
                       className="detect-name"
                       value={row.name}
                       onChange={(e) => patchRow(row.id, { name: e.target.value })}
@@ -316,6 +317,7 @@ export default function DetectDrawer({
                         type="button"
                         className="detect-chip"
                         title="Remove alias"
+                        aria-label={`Remove alias ${a}`}
                         onClick={() => patchRow(row.id, {
                           aliases: row.aliases.filter((x) => x !== a),
                         })}
@@ -333,13 +335,11 @@ export default function DetectDrawer({
 
                   {row.evidence.length > 0 && (
                     <div>
-                      <button
-                        type="button"
-                        className="btn"
+                      <Button
                         onClick={() => setOpenEvidence((o) => ({ ...o, [row.id]: !o[row.id] }))}
                       >
                         Evidence ({row.evidence.length})
-                      </button>
+                      </Button>
                       {openEvidence[row.id] && (
                         <ul className="detect-evidence">
                           {row.evidence.map((e) => (
@@ -370,19 +370,20 @@ export default function DetectDrawer({
                   )}
 
                   {(row.matchKind === 'exact' || row.matchKind === 'possible') && (
-                    <select
+                    <Select
+                      aria-label="What to do with the match"
                       value={row.action}
                       onChange={(e) => patchRow(row.id, { action: e.target.value as MatchAction })}
                     >
                       <option value="update">Update existing (add aliases/facts)</option>
                       <option value="create">Create separate</option>
                       <option value="skip">Skip</option>
-                    </select>
+                    </Select>
                   )}
 
                   <label className="detect-inline">
                     Merge with…
-                    <select
+                    <Select
                       value=""
                       onChange={(e) => {
                         const v = e.target.value
@@ -393,7 +394,7 @@ export default function DetectDrawer({
                       {rows.filter((r) => r.id !== row.id).map((r) => (
                         <option key={r.id} value={r.id}>{r.name}</option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                 </div>
               </article>
@@ -402,6 +403,6 @@ export default function DetectDrawer({
         </div>
       )}
 
-    </div>
+    </Dialog>
   )
 }
