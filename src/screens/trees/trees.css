@@ -42,7 +42,6 @@
   margin-bottom: 14px;
 }
 .trees-rail-head .section-label { flex: 1; margin: 0; }
-.trees-rail .btn { padding: 0.25rem 0.55rem; font-size: 0.72rem; }
 
 .trees-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; min-width: 0; }
 .trees-list > li { min-width: 0; }

@@ -27,6 +27,9 @@ import {
 } from './layout'
 import './trees.css'
 import { ArrowLeft, ArrowRight, ArrowUpRight, Network, Plus, CircleQuestionMark } from 'lucide-react'
+import Button from '../../ui/Button'
+import { Dialog } from '../../ui/Popup'
+import { Field, Input, Select } from '../../ui/Field'
 
 export default function TreesScreen({ project }: { project: Project }) {
   return (
@@ -74,7 +77,7 @@ function TreesInner({ project }: { project: Project }) {
       <aside className="trees-rail">
         <div className="trees-rail-head">
           <h2 className="section-label"><Network size={20} /> Charts</h2>
-          <button type="button" className="btn" onClick={() => setCreating(true)}><Plus size={16} /> New tree</button>
+          <Button size="small" onClick={() => setCreating(true)}><Plus size={16} /> New tree</Button>
         </div>
         {trees.length === 0 ? (
           <p className="hand empty-hint">No lineage charts yet.</p>
@@ -580,7 +583,7 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
     : 0
 
   useEffect(() => {
-    if (!connect) return
+    if (!connect || pickingConnect) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault()
@@ -589,7 +592,7 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [connect, cancelConnect])
+  }, [connect, cancelConnect, pickingConnect])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -681,16 +684,14 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
   return (
     <div className="tree-view">
       <div className="tree-meta">
-        <label className="field">
-          <span>Chart name</span>
-          <input
+        <Field label="Chart name">
+          <Input
             defaultValue={tree.name}
             onBlur={(e) => e.target.value.trim() && updateTree(tree.id, { name: e.target.value.trim() })}
           />
-        </label>
-        <button
-          type="button"
-          className="btn danger-ghost"
+        </Field>
+        <Button
+          variant="danger"
           onClick={async () => {
             if (!confirm(`Discard the chart "${tree.name}"?`)) return
             await deleteTree(tree.id)
@@ -698,7 +699,7 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
           }}
         >
           Delete tree
-        </button>
+        </Button>
       </div>
 
       {graph.hasCycle && (
@@ -708,28 +709,24 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
       )}
 
       <div className="tree-toolbar">
-        <button type="button" className="btn" onClick={() => setPickingRoot(true)}>Add root character</button>
-        <button
-          type="button"
-          className="btn"
+        <Button onClick={() => setPickingRoot(true)}>Add root character</Button>
+        <Button
           disabled={memberChars.length === 0}
           onClick={() => setAddingRelative({ fromId: selectedNode ?? memberChars[0]?.id ?? '', kind: 'child' })}
         >
           Add relative
-        </button>
-        <button type="button" className="btn" onClick={() => zoomIn({ duration: 150 })}>Zoom in</button>
-        <button type="button" className="btn" onClick={() => zoomOut({ duration: 150 })}>Zoom out</button>
-        <button type="button" className="btn" onClick={() => fitHome(200)}>Fit view</button>
-        <button
-          type="button"
-          className="btn"
+        </Button>
+        <Button onClick={() => zoomIn({ duration: 150 })}>Zoom in</Button>
+        <Button onClick={() => zoomOut({ duration: 150 })}>Zoom out</Button>
+        <Button onClick={() => fitHome(200)}>Fit view</Button>
+        <Button
           onClick={() => fitView({
             padding: treeViewPadding(canvasRef.current?.clientWidth ?? 0, legendOpen),
             duration: 200,
           })}
         >
           Show all
-        </button>
+        </Button>
       </div>
 
       <div
@@ -746,14 +743,12 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
         {connect && (
           <div className="connect-banner" role="status">
             <span>{connect.error || connectBannerText(byId.get(connect.fromId)?.name ?? 'this person', connect.choice)}</span>
-            <button
-              type="button"
-              className="btn"
+            <Button
               onClick={() => setPickingConnect(true)}
             >
               Someone not on this chart...
-            </button>
-            <button type="button" className="btn" onClick={cancelConnect}>Cancel</button>
+            </Button>
+            <Button onClick={cancelConnect}>Cancel</Button>
           </div>
         )}
         {connect && connectPtr && (
@@ -1163,9 +1158,7 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
         {toast && (
           <div className="tree-toast" role="status">
             <span>{toast.text}</span>
-            <button
-              type="button"
-              className="btn"
+            <Button
               onClick={() => {
                 if (toastTimer.current != null) window.clearTimeout(toastTimer.current)
                 toastTimer.current = null
@@ -1173,7 +1166,7 @@ function TreeView({ tree, trees, project, characters, relations, onDeleted }: {
               }}
             >
               Undo
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -1445,12 +1438,15 @@ function AddRelativeModal({
   const secondOptions = characters.filter((c) => c.id !== fromId && c.id !== (mode === 'existing' ? otherId : ''))
   const anchors = treeMembers.length ? treeMembers : characters
   const isDistant = kind === 'descendant' || kind === 'ancestor'
+  const leave = () => {
+    const typed = (mode === 'new' && newName.trim()) || generations.trim()
+    if (!typed || confirm('Discard what you typed?')) onCancel()
+  }
 
   return (
-    <div className="veil" onClick={onCancel}>
+    <Dialog label="Add relative" onClose={leave}>
       <form
         className="parchment-card"
-        onClick={(e) => e.stopPropagation()}
         onSubmit={async (e) => {
           e.preventDefault()
           if (!fromId || busy) return
@@ -1535,48 +1531,44 @@ function AddRelativeModal({
         }}
       >
         <h2>Add relative</h2>
-        <label className="field">
-          <span>Relative of</span>
-          <select value={fromId} onChange={(e) => { setFromId(e.target.value); setDupMsg('') }}>
+        <Field label="Relative of">
+          <Select value={fromId} onChange={(e) => { setFromId(e.target.value); setDupMsg('') }}>
             {anchors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-        </label>
-        <label className="field">
-          <span>Relation</span>
-          <select value={kind} onChange={(e) => { setKind(e.target.value as typeof kind); setDupMsg('') }}>
+          </Select>
+        </Field>
+        <Field label="Relation">
+          <Select value={kind} onChange={(e) => { setKind(e.target.value as typeof kind); setDupMsg('') }}>
             <option value="parent">Parent</option>
             <option value="child">Child</option>
             <option value="spouse">Spouse</option>
             <option value="sibling">Sibling</option>
             <option value="descendant">Distant descendant</option>
             <option value="ancestor">Distant ancestor</option>
-          </select>
-        </label>
-        <label className="field">
-          <span>Who</span>
-          <select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
+          </Select>
+        </Field>
+        <Field label="Who">
+          <Select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
             <option value="existing">Existing character</option>
             <option value="new">Create new by name</option>
-          </select>
-        </label>
+          </Select>
+        </Field>
         {mode === 'existing' ? (
-          <label className="field">
-            <span>Character</span>
-            <select value={otherId} onChange={(e) => { setOtherId(e.target.value); setDupMsg('') }} disabled={!others.length}>
+          <Field label="Character">
+            <Select value={otherId} onChange={(e) => { setOtherId(e.target.value); setDupMsg('') }} disabled={!others.length}>
               {others.map((c) => <option key={c.id} value={c.id}>{c.name}{isPlaceholder(c) ? ' (placeholder)' : ''}</option>)}
-            </select>
-          </label>
+            </Select>
+          </Field>
         ) : (
           <>
-            <label className="field">
-              <span>Name{asPlaceholder ? ' (optional)' : ''}</span>
-              <input
+            <Field label={<>Name{asPlaceholder ? ' (optional)' : ''}</>}>
+              <Input
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder={asPlaceholder ? 'Unknown' : 'New relative'}
                 autoFocus
+                data-autofocus
               />
-            </label>
+            </Field>
             <label className="tl-approx">
               <input
                 type="checkbox"
@@ -1588,22 +1580,20 @@ function AddRelativeModal({
           </>
         )}
         {kind === 'child' && (
-          <label className="field">
-            <span>Second parent</span>
-            <select
+          <Field label="Second parent">
+            <Select
               value={secondParentId}
               disabled={lockSecondParent}
               onChange={(e) => { setSecondParentId(e.target.value); setDupMsg('') }}
             >
               <option value="">— none —</option>
               {secondOptions.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          </label>
+            </Select>
+          </Field>
         )}
         {isDistant && (
-          <label className="field">
-            <span>Generations in between</span>
-            <input
+          <Field label="Generations in between">
+            <Input
               type="number"
               min={0}
               step={1}
@@ -1611,21 +1601,21 @@ function AddRelativeModal({
               onChange={(e) => { setGenerations(e.target.value); setDupMsg('') }}
               placeholder="optional"
             />
-          </label>
+          </Field>
         )}
         {dupMsg && <p className="rel-dup" role="status">{dupMsg}</p>}
         <div className="card-actions">
-          <button type="button" className="btn" onClick={onCancel}>Cancel</button>
-          <button
+          <Button onClick={leave}>Cancel</Button>
+          <Button
             type="submit"
-            className="btn primary"
+            variant="primary"
             disabled={busy || (mode === 'existing' ? !otherId || !fromId : (!asPlaceholder && !newName.trim()) || !fromId)}
           >
             Link
-          </button>
+          </Button>
         </div>
       </form>
-    </div>
+    </Dialog>
   )
 }
 
@@ -1652,9 +1642,11 @@ function Picker({ title, projectId, characters, onCancel, onPick, empty }: {
     }
   }
 
+  const leave = () => { if (!newName.trim() || confirm('Discard what you typed?')) onCancel() }
+
   return (
-    <div className="veil" onClick={onCancel}>
-      <div className="parchment-card" onClick={(e) => e.stopPropagation()}>
+    <Dialog label={title} onClose={leave}>
+      <div className="parchment-card">
         <h2>{title}</h2>
         <form
           className="picker-create"
@@ -1663,18 +1655,17 @@ function Picker({ title, projectId, characters, onCancel, onPick, empty }: {
             void createAndAdd()
           }}
         >
-          <label className="field">
-            <span>New character</span>
-            <input
+          <Field label="New character">
+            <Input
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="Name"
-              autoFocus={characters.length === 0}
+              data-autofocus={characters.length === 0 || undefined}
             />
-          </label>
-          <button type="submit" className="btn primary" disabled={!newName.trim() || busy}>
+          </Field>
+          <Button type="submit" variant="primary" disabled={!newName.trim() || busy}>
             Create and add
-          </button>
+          </Button>
         </form>
         {characters.length === 0 ? (
           <p className="hand empty-hint">{empty}</p>
@@ -1682,16 +1673,16 @@ function Picker({ title, projectId, characters, onCancel, onPick, empty }: {
           <ul className="picker-list">
             {characters.map((c) => (
               <li key={c.id}>
-                <button type="button" className="btn" onClick={() => onPick(c.id)}>{c.name}</button>
+                <Button onClick={() => onPick(c.id)}>{c.name}</Button>
               </li>
             ))}
           </ul>
         )}
         <div className="card-actions">
-          <button type="button" className="btn" onClick={onCancel}>Cancel</button>
+          <Button data-autofocus={characters.length > 0 || undefined} onClick={leave}>Cancel</Button>
         </div>
       </div>
-    </div>
+    </Dialog>
   )
 }
 
@@ -1703,26 +1694,25 @@ function VeilForm({ title, placeholder, submitLabel, onCancel, onSubmit }: {
   onSubmit: (name: string) => void
 }) {
   const [name, setName] = useState('')
+  const leave = () => { if (!name.trim() || confirm('Discard what you typed?')) onCancel() }
   return (
-    <div className="veil" onClick={onCancel}>
+    <Dialog label={title} onClose={leave}>
       <form
         className="parchment-card"
-        onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => {
           e.preventDefault()
           if (name.trim()) onSubmit(name.trim())
         }}
       >
         <h2>{title}</h2>
-        <label className="field">
-          <span>Name</span>
-          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={placeholder} />
-        </label>
+        <Field label="Name">
+          <Input data-autofocus value={name} onChange={(e) => setName(e.target.value)} placeholder={placeholder} />
+        </Field>
         <div className="card-actions">
-          <button type="button" className="btn" onClick={onCancel}>Cancel</button>
-          <button type="submit" className="btn primary" disabled={!name.trim()}>{submitLabel}</button>
+          <Button onClick={leave}>Cancel</Button>
+          <Button type="submit" variant="primary" disabled={!name.trim()}>{submitLabel}</Button>
         </div>
       </form>
-    </div>
+    </Dialog>
   )
 }
