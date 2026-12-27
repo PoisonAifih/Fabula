@@ -8,4 +8,5 @@ src-tauri/gen
 *.log
 .DS_Store
 *.md
+!/README.md
 # docs / plans stay local

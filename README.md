@@ -1,0 +1,79 @@
+<p align="center">
+  <img src="public/mark.png" alt="" width="96">
+</p>
+
+<h1 align="center">Fabula</h1>
+
+<p align="center">
+  A notebook for writing long stories, with the cast, family trees, timelines and maps kept beside the chapters.<br>
+  <a href="https://poisonaifih.github.io/Fabula/"><strong>Open Fabula in your browser</strong></a>
+</p>
+
+![The editor, with a spelling mistake marked in red and a suggested fix](docs/Screenshots/Editor.png)
+
+There is nothing to install and no account to make. Your stories are saved in your own browser. If you want them on more than one device, you can sync them through your own Google Drive.
+
+## Writing
+
+- Write chapters with formatting, comments and notes beside the draft.
+- Spelling, grammar and punctuation mistakes are marked in red as you type. The built-in checker runs on your device.
+- Import from Word, plain text or Google Docs, and export when you are done.
+
+### Made with AO3 in mind
+
+Write a work skin, preview the chapter with AO3's rules applied, then copy the HTML across. Fabula lists anything AO3 would remove.
+
+| Work skin | As published |
+|---|---|
+| ![Editing the CSS of a work skin](docs/Screenshots/Workskin%20CSS.png) | ![The same chapter previewed as it would look once posted](docs/Screenshots/Editor%20Published.png) |
+
+![The HTML view of a chapter, ready to copy](docs/Screenshots/Editor%20HTML.png)
+
+## Keeping track of the story
+
+### Family trees
+
+Marriages, parents, siblings, cousins, distant ancestors and reincarnations each have their own line. Drag cards where you want them, or let Fabula tidy the chart.
+
+![A family tree with coloured lines and a legend](docs/Screenshots/Family%20Tree.png)
+
+### Timelines
+
+Single moments and longer stretches of time, on as many timelines as you need. A long block can hold a timeline of its own.
+
+![A timeline with one marker and three blocks](docs/Screenshots/Timeline.png)
+
+### And also
+
+- **Characters:** profiles, relationships, and names picked out of your chapters
+- **Timetables:** who is where, day by day
+- **Universe map:** places, factions and items on boards you can pin things to
+- **Notes:** every note in one place, linked to chapters, characters and events
+- **Archivist:** points out things that don't add up, such as dates that clash
+
+## Your stories stay yours
+
+- Stories are kept in your browser. Clearing its site data deletes them, so turn on sync or download a backup.
+- Google Drive sync uses a hidden folder that belongs to Fabula. It can't see your other Drive files.
+- You can download everything as one backup file at any time.
+
+More in [Privacy & Terms](https://poisonaifih.github.io/Fabula/privacy.html).
+
+## Running it yourself
+
+You need [Node.js](https://nodejs.org/).
+
+```sh
+git clone https://github.com/PoisonAifih/Fabula.git
+cd Fabula
+npm install
+npm run dev
+```
+
+`npm run build` makes the website in `dist/`. `npm run tauri dev` opens the desktop version, which also needs [Rust and Tauri's requirements](https://tauri.app/start/prerequisites/).
+
+Google login needs your own Google client ID, set as `VITE_GOOGLE_CLIENT_ID`. Everything else works without it.
+
+## Built with
+
+React, TypeScript, Vite, Dexie, Tiptap, React Flow and Tauri.
