@@ -83,19 +83,6 @@ export function isDuplicateRelation(
   })
 }
 
-/** True if `laterId` already comes after `earlierId` along recorded past lives. */
-export function hasIncarnationPath(earlierId: ID, laterId: ID, relations: Relation[]) {
-  const seen = new Set<ID>([earlierId])
-  for (const id of seen) {
-    for (const r of relations) {
-      if (r.type === 'incarnation' && r.fromId === id) seen.add(r.toId)
-    }
-  }
-  return seen.has(laterId)
-}
-
-export const INCARNATION_LOOP = 'That would make a loop of past lives.'
-
 export async function addRelation(input: {
   projectId: ID
   fromId: ID

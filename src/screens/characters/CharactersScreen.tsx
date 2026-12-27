@@ -2,7 +2,6 @@ import { useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
-  hasIncarnationPath, INCARNATION_LOOP,
   addRelation, createCharacter, deleteCharacter, isDuplicateRelation,
   listCharacters, listRelations, listRelationsFor, removeRelation, updateCharacter,
 } from '../../db/characters'
@@ -16,7 +15,7 @@ import AlertBadge from '../../components/AlertBadge'
 import { checkSiblingOrder, isPlaceholder } from '../../lib/checks'
 import { fileToPortraitDataUrl, monogram } from '../../lib/portrait'
 import { ordinalLabel, relatedSiblingGroup, sortSiblings } from '../../lib/siblings'
-import { hasParentPath } from '../trees/layout'
+import { hasParentPath, hasIncarnationPath, INCARNATION_LOOP } from '../trees/layout'
 import YearInput from '../../components/YearInput'
 import { formatStoryRange } from '../../lib/time'
 import DetectDrawer from './DetectDrawer'
