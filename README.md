@@ -77,3 +77,11 @@ Google login needs your own Google client ID, set as `VITE_GOOGLE_CLIENT_ID`. Ev
 ## Built with
 
 React, TypeScript, Vite, Dexie, Tiptap, React Flow and Tauri.
+
+## Licence
+
+Copyright © 2026 PoisonAifih
+
+Fabula is free software under the [GNU Affero General Public License v3.0](LICENSE) or any later version. You can use it, change it and share it. If you share a changed version, or run one as a website for other people, you have to offer its source code under the same licence.
+
+The licence covers Fabula's code. Stories written in Fabula, including the one in the screenshots, belong to their authors.
