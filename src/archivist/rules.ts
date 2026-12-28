@@ -103,14 +103,19 @@ export async function runRuleChecks(input: {
     if (r.type === 'parent' || r.type === 'adopted') {
       const parent = byId.get(r.fromId)
       const child = byId.get(r.toId)
-      if (!parent?.birthTime || !child?.birthTime) continue
+      if (parent?.birthTime == null || child?.birthTime == null) continue
       const age = child.birthTime - parent.birthTime
       if (age < MIN_PARENT_AGE) {
-        const title = `${parent.name} is only ~${Math.round(age)} at ${child.name}'s birth`
+        const bornAfter = age < 0
+        const title = bornAfter
+          ? `${parent.name} is born after their child ${child.name}`
+          : `${parent.name} is only ~${Math.round(age)} at ${child.name}'s birth`
         await emit(
           'critical',
           title,
-          `${parent.name} would be about ${age.toFixed(1)} years old when ${child.name} is born (under ${MIN_PARENT_AGE}).`,
+          bornAfter
+            ? `${parent.name}'s birth year is later than ${child.name}'s.`
+            : `${parent.name} would be about ${age.toFixed(1)} years old when ${child.name} is born (under ${MIN_PARENT_AGE}).`,
           [parent.id, child.id],
           'Correct birth years or the parent link.',
         )

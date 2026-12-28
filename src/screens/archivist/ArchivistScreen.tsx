@@ -150,7 +150,7 @@ export default function ArchivistScreen({ project }: { project: Project }) {
             {busy ? 'Checking…' : 'Run rule checks'}
           </Button>
           <span className="arch-meta">
-            {lastRun ? `Last run ${new Date(lastRun).toLocaleString()}` : 'Not run yet'}
+            {lastRun ? `Last run ${new Date(lastRun).toLocaleString()}` : 'Run the checks to see the latest'}
             {' · '}
             {alerts.filter((a) => a.status === 'open' && (a.kind ?? 'rule') === 'rule').length} open
           </span>
