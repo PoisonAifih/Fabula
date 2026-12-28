@@ -1,3 +1,4 @@
+import { readOwnerToken } from '../api/auth'
 import { apiEnabled } from '../api/config'
 import type { ProviderId } from './provider'
 
@@ -24,6 +25,11 @@ export function setStorageProviderId(id: ProviderId) {
     }
     localStorage.setItem(KEY, id)
   } catch { /* */ }
+}
+
+/** The private server is only offered on devices that already use it. */
+export function ownerServerInUse(): boolean {
+  return apiEnabled() && (!!readOwnerToken() || getStorageProviderId() === 'owner')
 }
 
 export function getDriveSyncMode(): DriveSyncMode {

@@ -8,13 +8,12 @@ import {
   formatSyncPill, refreshOwner, signOutOwner, useDeviceFlow,
   useOwnerState, useSyncStatus,
 } from '../../api/owner'
-import { apiEnabled } from '../../api/config'
 import { syncEngine } from '../../sync/engine'
 import { connectDriveSync } from '../../sync/connectDrive'
 import { inspectGoogleDriveSync } from '../../sync/gdriveProvider'
 import { friendlyGoogleError, type FriendlyGoogleError } from '../../gdocs/friendlyError'
 import {
-  getLastBackupAt, getStorageProviderId, needsBackupWarning, setLastBackupAt,
+  getLastBackupAt, getStorageProviderId, needsBackupWarning, ownerServerInUse, setLastBackupAt,
   setStorageProviderId,
 } from '../../sync/settings'
 import {
@@ -55,6 +54,7 @@ export default function SettingsScreen() {
   const sync = useSyncStatus()
   const { theme, setTheme } = useTheme()
   const device = useDeviceFlow()
+  const [showOwnerServer] = useState(ownerServerInUse)
   const [backupMsg, setBackupMsg] = useState<string | null>(null)
   const [firstSyncNote, setFirstSyncNote] = useState(() => {
     try {
@@ -89,7 +89,7 @@ export default function SettingsScreen() {
 
       {inPhoneApp ? <PhoneStorageSettings /> : <StorageSyncSettings />}
 
-      {apiEnabled() && (
+      {showOwnerServer && (
         <section className="settings-section">
           <h2 className="section-label"><em>01b</em> Owner server</h2>
           {owner.status === 'loading' && <p className="hand">Checking log in…</p>}
@@ -499,6 +499,7 @@ function LanguageToolAdvanced() {
 function StorageSyncSettings() {
   const sync = useSyncStatus()
   const [provider, setProvider] = useState<ProviderId>(() => getStorageProviderId())
+  const [showOwnerServer] = useState(ownerServerInUse)
   const [s3, setS3] = useState<S3Credentials>(() => getS3Credentials())
   const [msg, setMsg] = useState<string | null>(null)
   const [friendly, setFriendly] = useState<FriendlyGoogleError | null>(null)
@@ -584,7 +585,7 @@ function StorageSyncSettings() {
             onClick={() => select('gdrive')}
           >
             <strong>Sync with Google Drive (recommended)</strong>
-            <span>Works across your devices. Stored in a hidden Fabula folder in YOUR Drive. Fabula can't see your other files.</span>
+            <span>Sync your Works across your devices. Stored in a hidden Fabula folder in YOUR Drive. Rest assured Fabula cannot see your other folders nor your files.</span>
           </button>
           <button
             type="button"
@@ -592,7 +593,7 @@ function StorageSyncSettings() {
             onClick={() => void downloadBackupNow()}
           >
             <strong>Download a backup file</strong>
-            <span>Manual. Works offline. Keep the file somewhere safe.</span>
+            <span>Export an offline backup file, you can import this to continue your work.</span>
           </button>
           <button
             type="button"
@@ -717,7 +718,7 @@ function StorageSyncSettings() {
             />
             <span>My own bucket</span>
           </label>
-          {apiEnabled() && (
+          {showOwnerServer && (
             <label className="settings-note" style={{ display: 'flex', gap: 8 }}>
               <input
                 type="radio"
