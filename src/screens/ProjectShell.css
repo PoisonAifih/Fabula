@@ -198,63 +198,61 @@
   justify-self: stretch;
 }
 
-@media (min-width: 761px) {
-  .shell.shell-rail-collapsed {
-    grid-template-columns: 48px minmax(0, 1fr);
-  }
-  .shell.shell-rail-collapsed .shelf-rail {
-    padding: 14px 6px;
-    align-items: center;
-    gap: 8px;
-  }
-  .shell.shell-rail-collapsed .rail-account,
-  .shell.shell-rail-collapsed .rail-brand,
-  .shell.shell-rail-collapsed .back,
-  .shell.shell-rail-collapsed .rail-title,
-  .shell.shell-rail-collapsed .rail-sub,
-  .shell.shell-rail-collapsed .bookmark-label,
-  .shell.shell-rail-collapsed .sync-pill,
-  .shell.shell-rail-collapsed .rail-export-btn,
-  .shell.shell-rail-collapsed .rail-theme-btn,
-  .shell.shell-rail-collapsed .rail-settings-label {
-    display: none;
-  }
-  .shell.shell-rail-collapsed .rail-brand-row {
-    justify-content: center;
-  }
-  .shell.shell-rail-collapsed .bookmarks {
-    width: 100%;
-    margin-top: 6px;
-    padding-right: 0;
-    align-items: center;
-    gap: 6px;
-  }
-  .shell.shell-rail-collapsed .bookmark,
-  .shell.shell-rail-collapsed .bookmark.on {
-    width: 34px;
-    height: 34px;
-    padding: 0;
-    justify-content: center;
-    border-right: 1px solid color-mix(in srgb, var(--gold-dim) 35%, transparent);
-    border-radius: var(--radius);
-    clip-path: none;
-    transform: none;
-  }
-  .shell.shell-rail-collapsed .bookmark:hover,
-  .shell.shell-rail-collapsed .bookmark.on:hover {
-    transform: none;
-  }
-  .shell.shell-rail-collapsed .rail-foot {
-    justify-items: center;
-  }
-  .shell.shell-rail-collapsed .rail-settings-link {
-    width: 34px;
-    height: 34px;
-    padding: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
+.shell.shell-rail-collapsed {
+  grid-template-columns: 48px minmax(0, 1fr);
+}
+.shell.shell-rail-collapsed .shelf-rail {
+  padding: 14px 6px;
+  align-items: center;
+  gap: 8px;
+}
+.shell.shell-rail-collapsed .rail-account,
+.shell.shell-rail-collapsed .rail-brand,
+.shell.shell-rail-collapsed .back,
+.shell.shell-rail-collapsed .rail-title,
+.shell.shell-rail-collapsed .rail-sub,
+.shell.shell-rail-collapsed .bookmark-label,
+.shell.shell-rail-collapsed .sync-pill,
+.shell.shell-rail-collapsed .rail-export-btn,
+.shell.shell-rail-collapsed .rail-theme-btn,
+.shell.shell-rail-collapsed .rail-settings-label {
+  display: none;
+}
+.shell.shell-rail-collapsed .rail-brand-row {
+  justify-content: center;
+}
+.shell.shell-rail-collapsed .bookmarks {
+  width: 100%;
+  margin-top: 6px;
+  padding-right: 0;
+  align-items: center;
+  gap: 6px;
+}
+.shell.shell-rail-collapsed .bookmark,
+.shell.shell-rail-collapsed .bookmark.on {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  justify-content: center;
+  border-right: 1px solid color-mix(in srgb, var(--gold-dim) 35%, transparent);
+  border-radius: var(--radius);
+  clip-path: none;
+  transform: none;
+}
+.shell.shell-rail-collapsed .bookmark:hover,
+.shell.shell-rail-collapsed .bookmark.on:hover {
+  transform: none;
+}
+.shell.shell-rail-collapsed .rail-foot {
+  justify-items: center;
+}
+.shell.shell-rail-collapsed .rail-settings-link {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 .sync-pill {
   font-size: 0.72rem;
@@ -597,13 +595,13 @@ a.nb-toc-row:focus-visible {
 .hand { font-family: var(--font-hand); font-size: 1.5rem; color: var(--paper-muted); margin: 0; }
 
 @media (max-width: 760px) {
-  .shell {
+  .shell:not(.shell-rail-collapsed) {
     grid-template-columns: 1fr;
     grid-template-rows: auto 1fr;
     min-height: 100vh;
   }
 
-  .shelf-rail {
+  .shell:not(.shell-rail-collapsed) .shelf-rail {
     position: sticky;
     top: 0;
     height: auto;
@@ -619,19 +617,18 @@ a.nb-toc-row:focus-visible {
     overflow: visible;
   }
 
-  .back { order: 0; }
-  .rail-title {
+  .shell:not(.shell-rail-collapsed) .back { order: 0; }
+  .shell:not(.shell-rail-collapsed) .rail-title {
     order: 1;
     flex: 1;
     min-width: 0;
     font-size: 1.15rem;
     margin: 0;
   }
-  .rail-sub { display: none; }
-  .rail-brand-row { width: auto; }
-  .rail-toggle-btn { display: none; }
+  .shell:not(.shell-rail-collapsed) .rail-sub { display: none; }
+  .shell:not(.shell-rail-collapsed) .rail-brand-row { width: auto; }
 
-  .bookmarks {
+  .shell:not(.shell-rail-collapsed) .bookmarks {
     order: 3;
     flex: none;
     flex-direction: row;
@@ -644,8 +641,8 @@ a.nb-toc-row:focus-visible {
     scrollbar-width: thin;
   }
 
-  .bookmark,
-  .bookmark.on {
+  .shell:not(.shell-rail-collapsed) .bookmark,
+  .shell:not(.shell-rail-collapsed) .bookmark.on {
     width: auto;
     flex: none;
     transform: none;
@@ -653,11 +650,11 @@ a.nb-toc-row:focus-visible {
     font-size: 0.72rem;
     clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%);
   }
-  .bookmark:hover,
-  .bookmark.on:hover { transform: none; }
-  .bookmark.on { box-shadow: 0 2px 0 rgba(0,0,0,0.15); }
+  .shell:not(.shell-rail-collapsed) .bookmark:hover,
+  .shell:not(.shell-rail-collapsed) .bookmark.on:hover { transform: none; }
+  .shell:not(.shell-rail-collapsed) .bookmark.on { box-shadow: 0 2px 0 rgba(0,0,0,0.15); }
 
-  .rail-theme {
+  .shell:not(.shell-rail-collapsed) .rail-theme {
     order: 2;
     margin-top: 0;
     width: auto;
@@ -665,7 +662,7 @@ a.nb-toc-row:focus-visible {
     font-size: 0.72rem;
   }
 
-  .workspace.page {
+  .shell:not(.shell-rail-collapsed) > .workspace.page {
     height: auto;
     min-height: calc(100vh - 120px);
     padding: 16px;

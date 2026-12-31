@@ -1100,29 +1100,14 @@
 }
 
 @media (max-width: 800px) {
-  .ms,
-  .ms.ms-chapters-collapsed {
+  .ms:not(.ms-chapters-collapsed) {
     grid-template-columns: 1fr;
     grid-template-rows: auto minmax(0, 1fr);
   }
-  .ms-rail {
+  .ms:not(.ms-chapters-collapsed) > .ms-rail {
     border-right: none;
     border-bottom: 1px solid color-mix(in srgb, var(--paper-muted) 30%, transparent);
     max-height: 180px;
-  }
-  .ms.ms-chapters-collapsed > .ms-rail-gutter {
-    flex-direction: row;
-    align-items: center;
-    padding: 6px 12px;
-    border-right: none;
-    border-bottom: 1px solid color-mix(in srgb, var(--paper-muted) 30%, transparent);
-  }
-  .ms.ms-chapters-collapsed .ms-rail-tab {
-    writing-mode: horizontal-tb;
-    width: auto;
-    padding: 4px 10px;
-    border: 1px solid color-mix(in srgb, var(--paper-muted) 35%, transparent);
-    border-radius: var(--radius);
   }
 }
 

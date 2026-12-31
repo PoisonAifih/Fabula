@@ -50,15 +50,19 @@
   .veil { overflow-y: auto; }
 
   /* ---- story navigation: the header scrolls away so the page gets the screen ---- */
-  .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; align-content: start; }
-  .shell .shelf-rail { position: static; padding: 8px 12px; gap: 4px 8px; }
-  .rail-account:empty, .rail-brand, .rail-brand-row { display: none; }
-  .rail-title { flex: 1 1 40%; }
-  .rail-foot { order: 2; display: flex; flex-wrap: wrap; margin-top: 0; }
-  .rail-foot .rail-theme { flex: 1 0 auto; min-width: 0; width: auto; max-width: 100%; min-height: 44px; white-space: nowrap; }
-  .bookmarks { min-width: 0; }
-  .bookmarks { scrollbar-width: none; }
-  .bookmark, .bookmark.on { min-height: 44px; }
+  .shell:not(.shell-rail-collapsed) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; align-content: start; }
+  .shell:not(.shell-rail-collapsed) .shelf-rail { position: static; padding: 8px 12px; gap: 4px 8px; }
+  .shell:not(.shell-rail-collapsed) .rail-account:empty,
+  .shell:not(.shell-rail-collapsed) .rail-brand,
+  .shell:not(.shell-rail-collapsed) .rail-brand-row { display: none; }
+  .shell:not(.shell-rail-collapsed) .rail-title { flex: 1 1 40%; }
+  .shell:not(.shell-rail-collapsed) .rail-foot { order: 2; display: flex; flex-wrap: wrap; margin-top: 0; }
+  .shell:not(.shell-rail-collapsed) .rail-foot .rail-theme { flex: 1 0 auto; min-width: 0; width: auto; max-width: 100%; min-height: 44px; white-space: nowrap; }
+  .shell:not(.shell-rail-collapsed) .bookmarks { min-width: 0; }
+  .shell:not(.shell-rail-collapsed) .bookmarks { scrollbar-width: none; }
+  .shell:not(.shell-rail-collapsed) .bookmark,
+  .shell:not(.shell-rail-collapsed) .bookmark.on { min-height: 44px; }
+  .shell.shell-rail-collapsed .rail-settings-link { min-width: 34px; min-height: 34px; }
 
   .nb-toc-row { min-height: 44px; align-items: center; }
   .nb-stamp { min-height: 44px; }
