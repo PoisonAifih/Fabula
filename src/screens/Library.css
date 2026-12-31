@@ -50,6 +50,8 @@
   color: var(--muted);
   text-align: center;
 }
+.library-foot-links { display: flex; align-items: center; gap: 16px; }
+.library-foot-links a { justify-content: center; }
 .library-foot a { text-decoration: none; }
 .library-foot a:hover { color: var(--gold); text-decoration: underline; }
 

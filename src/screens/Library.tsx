@@ -146,6 +146,10 @@ export default function Library() {
 
       <footer className="library-foot">
         <a href="./privacy.html" target="_blank" rel="noopener noreferrer">Privacy &amp; Terms</a>
+        <div className="library-foot-links">
+          <a href="https://github.com/PoisonAifih/Fabula" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://x.com/PoisonAifih" target="_blank" rel="noopener noreferrer" aria-label="X (Twitter)">X</a>
+        </div>
       </footer>
     </main>
   )
