@@ -33,13 +33,13 @@ Style your chapters like on AO3, with work skins and click-to-open sections, and
 
 ### Family trees
 
-Marriages, parents, siblings, cousins, distant ancestors, etc each have their own line.
+Marriages, parents, siblings, cousins, distant ancestors and more each have their own line.
 
 ![A family tree with coloured lines and a legend](docs/Screenshots/Family%20Tree.png)
 
 ### Timelines
 
-A single event or a block of time, on as many timelines as you need. A long block can hold a timeline of its own. These will be saved as events.
+A single event or a block of time, on as many timelines as you need. A long block can hold a timeline of its own. They are saved as events.
 
 ![A timeline with one marker and three blocks](docs/Screenshots/Timeline.png)
 

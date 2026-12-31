@@ -585,7 +585,7 @@ function StorageSyncSettings() {
             onClick={() => select('gdrive')}
           >
             <strong>Sync with Google Drive (recommended)</strong>
-            <span>Sync your Works across your devices. Stored in a hidden Fabula folder in YOUR Drive. Rest assured Fabula cannot see your other folders nor your files.</span>
+            <span>Sync your works across your devices. They are stored in a hidden Fabula folder in YOUR Drive. Rest assured, Fabula cannot see your other folders or files.</span>
           </button>
           <button
             type="button"
@@ -593,7 +593,7 @@ function StorageSyncSettings() {
             onClick={() => void downloadBackupNow()}
           >
             <strong>Download a backup file</strong>
-            <span>Export an offline backup file, you can import this to continue your work.</span>
+            <span>Export an offline backup file. You can import it later to continue your work.</span>
           </button>
           <button
             type="button"
