@@ -48,7 +48,7 @@ A single event or a block of time, on as many timelines as you need. A long bloc
 ![A story's overview page, with every section listed in the sidebar](docs/Screenshots/Menus.png)
 
 - **Characters:** profiles and relationships, with names found in your chapters
-- **Archive:** your places, items and events, with their details
+- **Archive:** your places, items, and events, with their details
 - **Timetables:** who is where, day by day
 - **Universe map:** a board to pin everything and tie it together
 - **Notes:** all your notes in one place
