@@ -22,7 +22,7 @@ import { settingsLinkState } from '../lib/navBack'
 import { inPhoneApp } from '../lib/phoneApp'
 import { useTheme } from '../theme/useTheme'
 import './ProjectShell.css'
-import { BookOpen, CalendarDays, ChevronLeft, Hourglass, Map as MapIcon, MapPin, Network, PanelLeftClose, PanelLeftOpen, Paperclip, PenLine, Settings, StickyNote, Users } from 'lucide-react'
+import { Archive, BookOpen, CalendarDays, ChevronLeft, Hourglass, Map as MapIcon, Network, PanelLeftClose, PanelLeftOpen, Paperclip, PenLine, Settings, StickyNote, Users } from 'lucide-react'
 import Button from '../ui/Button'
 import { Field, Input, Select } from '../ui/Field'
 
@@ -32,7 +32,7 @@ const TABS = [
   { id: 'trees', label: 'Family Trees', icon: Network, phase: 1 },
   { id: 'timelines', label: 'Timelines', icon: Hourglass, phase: 2 },
   { id: 'timetables', label: 'Timetables', icon: CalendarDays, phase: 2 },
-  { id: 'world', label: 'World', icon: MapPin, phase: 3 },
+  { id: 'world', label: 'Archive', icon: Archive, phase: 3 },
   { id: 'map', label: 'Universe Map', icon: MapIcon, phase: 3 },
   { id: 'references', label: 'Notes', icon: StickyNote, phase: 4 },
   { id: 'manuscript', label: 'Editor', icon: PenLine, phase: 4 },

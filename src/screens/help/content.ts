@@ -65,7 +65,7 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
           { lead: 'Family Trees', text: 'Visual family trees and lineage diagrams. Click a card or a line to edit it. Drag a card to put it where you like, or nudge a focused card with the arrow keys; Tidy up returns the chart to its own arrangement. Right-click a card, choose Connect to, then click another card. Line colours and the legend show each relation type. Delete removes a selected line, and asks which parent when two parent lines share the same stroke.' },
           { lead: 'Timelines', text: 'Plot timelines and dated events anchored to your story calendar.' },
           { lead: 'Timetables', text: 'Day-by-day or repeating schedules for characters and scenes.' },
-          { lead: 'World', text: 'Places, items and events, each with its own page for a picture, description, custom fields and a secret. An event also lists who is there and where it happens. Events are shared with Timelines.' },
+          { lead: 'Archive', text: 'Places, items and events, each with its own page for a picture, description, custom fields and a secret. An event also lists who is there and where it happens. Events are shared with Timelines.' },
           { lead: 'Universe Map', text: 'Boards where you pin characters, events, places, items and notes, and tie them together with string.' },
           { lead: 'Notes', text: 'Every note in one place, for the whole story or a chapter. Give each a header and body, add a link if you like, and tag it or connect it to characters, events, and places.' },
           { lead: 'Editor', text: 'Chapter list, drafting editor, HTML & AO3 preview, checks, comments, and notes.' },
