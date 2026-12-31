@@ -23,7 +23,7 @@ import { settingsLinkState } from '../lib/navBack'
 import { inPhoneApp } from '../lib/phoneApp'
 import { useTheme } from '../theme/useTheme'
 import './ProjectShell.css'
-import { BookOpen, CalendarDays, ChevronLeft, CircleAlert, Hourglass, Map as MapIcon, Network, Paperclip, PenLine, ScrollText, Settings, StickyNote, Users } from 'lucide-react'
+import { BookOpen, CalendarDays, ChevronLeft, CircleAlert, Hourglass, Map as MapIcon, Network, PanelLeftClose, PanelLeftOpen, Paperclip, PenLine, ScrollText, Settings, StickyNote, Users } from 'lucide-react'
 import Button from '../ui/Button'
 import { Field, Input, Select } from '../ui/Field'
 
@@ -39,12 +39,28 @@ const TABS = [
   { id: 'archivist', label: 'Archivist', icon: ScrollText, phase: 5 },
 ] as const
 
+const SHELL_RAIL_COLLAPSED_KEY = 'fabula.shellRailCollapsed'
+
+function loadShellRailCollapsed(): boolean {
+  try { return localStorage.getItem(SHELL_RAIL_COLLAPSED_KEY) === '1' } catch { return false }
+}
+
+function saveShellRailCollapsed(collapsed: boolean) {
+  try { localStorage.setItem(SHELL_RAIL_COLLAPSED_KEY, collapsed ? '1' : '0') } catch { /* */ }
+}
+
 export default function ProjectShell() {
   const { cycle, label: themeName, switchHint } = useTheme()
   const location = useLocation()
   const { projectId = '', tab = 'overview', entityId } = useParams()
   const project = useLiveQuery(() => db.projects.get(projectId), [projectId], null)
   const openAlerts = useLiveQuery(() => listOpenAlerts(projectId), [projectId], [])
+  const [railCollapsed, setRailCollapsed] = useState(loadShellRailCollapsed)
+
+  const toggleRail = (collapsed: boolean) => {
+    setRailCollapsed(collapsed)
+    saveShellRailCollapsed(collapsed)
+  }
 
   if (project === null) return null // loading
   if (!project || project.deletedAt) return <Navigate to="/" replace />
@@ -60,37 +76,53 @@ export default function ProjectShell() {
   if (!current) return <Navigate to={`/p/${projectId}/overview`} replace />
 
   return (
-    <div className="shell">
+    <div className={`shell${railCollapsed ? ' shell-rail-collapsed' : ''}`}>
       <aside className="shelf-rail">
         <div className="rail-account"><AccountChip /></div>
-        <Link to="/" className="rail-brand" title="Back to the library">
-          <img src="./mark.png" alt="" className="rail-mark" />
-        </Link>
+        <div className="rail-brand-row">
+          <Link to="/" className="rail-brand" title="Back to the library">
+            <img src="./mark.png" alt="" className="rail-mark" />
+          </Link>
+          <button
+            type="button"
+            className="rail-toggle-btn"
+            title={railCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-label={railCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-expanded={!railCollapsed}
+            onClick={() => toggleRail(!railCollapsed)}
+          >
+            {railCollapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+          </button>
+        </div>
         <Link to="/" className="back" title="Back to the library"><ChevronLeft size={16} />Library</Link>
         <h1 className="rail-title" title={project.title}>{project.title}</h1>
         {project.subtitle && <p className="rail-sub">{project.subtitle}</p>}
 
         <nav className="bookmarks" aria-label="Story sections">
-          {TABS.map((t) => (
-            <NavLink
-              key={t.id}
-              to={`/p/${projectId}/${t.id}`}
-              className={() => `bookmark ${current.id === t.id ? 'on' : ''}`}
-              end={t.id !== 'characters' && t.id !== 'trees' && t.id !== 'timelines' && t.id !== 'timetables' && t.id !== 'map' && t.id !== 'references' && t.id !== 'manuscript'}
-            >
-              <t.icon className="bookmark-glyph" size={16} />
-              <span className="bookmark-label">
-                {t.label}
-                {t.id === 'archivist' && openAlerts.length > 0 ? ` (${openAlerts.length})` : ''}
-              </span>
-            </NavLink>
-          ))}
+          {TABS.map((t) => {
+            const label = t.id === 'archivist' && openAlerts.length > 0
+              ? `${t.label} (${openAlerts.length})`
+              : t.label
+            return (
+              <NavLink
+                key={t.id}
+                to={`/p/${projectId}/${t.id}`}
+                title={label}
+                aria-label={label}
+                className={() => `bookmark ${current.id === t.id ? 'on' : ''}`}
+                end={t.id !== 'characters' && t.id !== 'trees' && t.id !== 'timelines' && t.id !== 'timetables' && t.id !== 'map' && t.id !== 'references' && t.id !== 'manuscript'}
+              >
+                <t.icon className="bookmark-glyph" size={16} />
+                <span className="bookmark-label">{label}</span>
+              </NavLink>
+            )
+          })}
         </nav>
 
         <div className="rail-foot">
           <SyncPill className="rail-theme" />
           {!inPhoneApp && <Button
-            className="rail-theme"
+            className="rail-theme rail-export-btn"
             onClick={async () => {
               try {
                 const data = await exportProject(project.id)
@@ -105,12 +137,13 @@ export default function ProjectShell() {
           <Link
             to="/settings"
             state={settingsLinkState(location.pathname, location.search)}
-            className="rail-theme btn"
+            className="rail-theme rail-settings-link btn"
             title="Settings"
+            aria-label="Settings"
           >
-            <Settings size={16} /> Settings
+            <Settings size={16} /> <span className="rail-settings-label">Settings</span>
           </Link>
-          <Button className="rail-theme" onClick={cycle} title={switchHint} aria-label={switchHint}>
+          <Button className="rail-theme rail-theme-btn" onClick={cycle} title={switchHint} aria-label={switchHint}>
             {themeName} theme
           </Button>
         </div>

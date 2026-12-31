@@ -5,6 +5,74 @@
   min-height: 0;
   flex: 1;
   color: var(--paper-ink);
+  transition: grid-template-columns 180ms ease;
+}
+.ms.ms-chapters-collapsed {
+  grid-template-columns: 30px minmax(0, 1fr);
+}
+.ms.ms-chapters-collapsed > .ms-rail {
+  display: none;
+}
+.ms-rail-gutter {
+  display: none;
+}
+.ms.ms-chapters-collapsed > .ms-rail-gutter {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-top: 48px;
+  min-width: 0;
+  min-height: 0;
+  background-color: var(--paper);
+  border-right: 1px solid color-mix(in srgb, var(--paper-muted) 30%, transparent);
+  z-index: 4;
+}
+.ms-rail-tab {
+  writing-mode: vertical-rl;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: 26px;
+  padding: 10px 4px;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--paper-ink);
+  background: color-mix(in srgb, var(--gold) 22%, var(--paper));
+  border: 1px solid color-mix(in srgb, var(--paper-muted) 35%, transparent);
+  border-left: 0;
+  border-radius: 0 8px 8px 0;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+.ms-rail-tab:hover,
+.ms-rail-tab:focus-visible {
+  width: 30px;
+  background: color-mix(in srgb, var(--gold) 34%, var(--paper));
+}
+.ms-rail-tab svg { flex: none; }
+.ms-rail-collapse {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--paper-ink);
+  cursor: pointer;
+}
+.ms-rail-collapse:hover,
+.ms-rail-collapse:focus-visible {
+  border-color: color-mix(in srgb, var(--paper-muted) 45%, transparent);
+  background: color-mix(in srgb, var(--paper) 70%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ms { transition: none; }
 }
 .ms-rail {
   display: flex;
@@ -1032,11 +1100,29 @@
 }
 
 @media (max-width: 800px) {
-  .ms { grid-template-columns: 1fr; }
+  .ms,
+  .ms.ms-chapters-collapsed {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
   .ms-rail {
     border-right: none;
     border-bottom: 1px solid color-mix(in srgb, var(--paper-muted) 30%, transparent);
     max-height: 180px;
+  }
+  .ms.ms-chapters-collapsed > .ms-rail-gutter {
+    flex-direction: row;
+    align-items: center;
+    padding: 6px 12px;
+    border-right: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--paper-muted) 30%, transparent);
+  }
+  .ms.ms-chapters-collapsed .ms-rail-tab {
+    writing-mode: horizontal-tb;
+    width: auto;
+    padding: 4px 10px;
+    border: 1px solid color-mix(in srgb, var(--paper-muted) 35%, transparent);
+    border-radius: var(--radius);
   }
 }
 
@@ -1066,6 +1152,15 @@
 :root[data-theme='obsidian'] .ms-item.on {
   background: rgba(255,255,255,0.08);
   box-shadow: inset 0 0 0 1px #3d3d3d;
+}
+:root[data-theme='obsidian'] .ms-rail-tab {
+  background: var(--paper);
+  border-color: var(--panel-edge);
+  color: var(--paper-ink);
+}
+:root[data-theme='obsidian'] .ms-rail-tab:hover,
+:root[data-theme='obsidian'] .ms-rail-tab:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
 }
 :root[data-theme='obsidian'] .ms-published {
   background: var(--paper);

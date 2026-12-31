@@ -5,6 +5,10 @@
   grid-template-columns: 230px minmax(0, 1fr);
   min-height: 100vh;
   width: 100%;
+  transition: grid-template-columns 180ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell { transition: none; }
 }
 
 .shelf-rail {
@@ -34,9 +38,43 @@
 }
 
 .rail-account { width: 100%; flex: none; }
+.rail-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
 .rail-brand {
   display: flex; align-items: center; justify-content: flex-start;
   text-decoration: none; margin-bottom: 2px;
+}
+.rail-toggle-btn {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.rail-toggle-btn:hover,
+.rail-toggle-btn:focus-visible {
+  color: var(--gold);
+  border-color: color-mix(in srgb, var(--gold-dim) 55%, transparent);
+  background: color-mix(in srgb, var(--gold) 12%, transparent);
+}
+:root[data-theme='light'] .shelf-rail .rail-toggle-btn { color: #e8cf94; }
+:root[data-theme='light'] .shelf-rail .rail-toggle-btn:hover,
+:root[data-theme='light'] .shelf-rail .rail-toggle-btn:focus-visible {
+  color: #fff4d4;
+  border-color: rgba(232, 207, 148, 0.55);
+  background: rgba(232, 207, 148, 0.14);
 }
 .rail-mark {
   height: 44px; width: 44px; display: block;
@@ -158,6 +196,65 @@
 .rail-theme {
   width: 100%;
   justify-self: stretch;
+}
+
+@media (min-width: 761px) {
+  .shell.shell-rail-collapsed {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+  .shell.shell-rail-collapsed .shelf-rail {
+    padding: 14px 6px;
+    align-items: center;
+    gap: 8px;
+  }
+  .shell.shell-rail-collapsed .rail-account,
+  .shell.shell-rail-collapsed .rail-brand,
+  .shell.shell-rail-collapsed .back,
+  .shell.shell-rail-collapsed .rail-title,
+  .shell.shell-rail-collapsed .rail-sub,
+  .shell.shell-rail-collapsed .bookmark-label,
+  .shell.shell-rail-collapsed .sync-pill,
+  .shell.shell-rail-collapsed .rail-export-btn,
+  .shell.shell-rail-collapsed .rail-theme-btn,
+  .shell.shell-rail-collapsed .rail-settings-label {
+    display: none;
+  }
+  .shell.shell-rail-collapsed .rail-brand-row {
+    justify-content: center;
+  }
+  .shell.shell-rail-collapsed .bookmarks {
+    width: 100%;
+    margin-top: 6px;
+    padding-right: 0;
+    align-items: center;
+    gap: 6px;
+  }
+  .shell.shell-rail-collapsed .bookmark,
+  .shell.shell-rail-collapsed .bookmark.on {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    justify-content: center;
+    border-right: 1px solid color-mix(in srgb, var(--gold-dim) 35%, transparent);
+    border-radius: var(--radius);
+    clip-path: none;
+    transform: none;
+  }
+  .shell.shell-rail-collapsed .bookmark:hover,
+  .shell.shell-rail-collapsed .bookmark.on:hover {
+    transform: none;
+  }
+  .shell.shell-rail-collapsed .rail-foot {
+    justify-items: center;
+  }
+  .shell.shell-rail-collapsed .rail-settings-link {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
 }
 .sync-pill {
   font-size: 0.72rem;
@@ -531,6 +628,8 @@ a.nb-toc-row:focus-visible {
     margin: 0;
   }
   .rail-sub { display: none; }
+  .rail-brand-row { width: auto; }
+  .rail-toggle-btn { display: none; }
 
   .bookmarks {
     order: 3;
@@ -583,9 +682,12 @@ a.nb-toc-row:focus-visible {
   box-shadow: inset -8px 0 18px rgba(0,0,0,0.55);
 }
 :root[data-theme='obsidian'] .shelf-rail .back,
+:root[data-theme='obsidian'] .shelf-rail .rail-toggle-btn,
 :root[data-theme='obsidian'] .rail-title,
 :root[data-theme='obsidian'] .rail-sub { color: var(--ink); text-shadow: none; }
 :root[data-theme='obsidian'] .shelf-rail .back:hover,
+:root[data-theme='obsidian'] .shelf-rail .rail-toggle-btn:hover,
+:root[data-theme='obsidian'] .shelf-rail .rail-toggle-btn:focus-visible,
 :root[data-theme='obsidian'] .bookmark:hover { color: var(--gold); }
 :root[data-theme='obsidian'] .bookmark {
   --ribbon: #141414;

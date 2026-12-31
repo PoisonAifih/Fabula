@@ -73,7 +73,7 @@ import { inPhoneApp, PHONE_LATER, useFlushOnHide } from '../../lib/phoneApp'
 import { useChapterCheck } from './useChapterCheck'
 import WorkSkinPanel from './WorkSkinPanel'
 import './manuscript.css'
-import { ArrowLeft, ArrowRight, Bold, ChevronDown, ChevronRight, GripVertical, Image as ImageIcon, Italic, Link as LinkIcon, List, ListCollapse, ListOrdered, MessageCirclePlus, Minus, Plus, Quote, Strikethrough, TextAlignCenter, TextAlignEnd, TextAlignJustify, TextAlignStart, Underline } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Bold, ChevronDown, ChevronLeft, ChevronRight, GripVertical, Image as ImageIcon, Italic, Link as LinkIcon, List, ListCollapse, ListOrdered, MessageCirclePlus, Minus, Plus, Quote, Strikethrough, TextAlignCenter, TextAlignEnd, TextAlignJustify, TextAlignStart, Underline } from 'lucide-react'
 import Button from '../../ui/Button'
 import { Field, Input, Select, Textarea } from '../../ui/Field'
 
@@ -82,9 +82,18 @@ const PASTE_ID = '__paste__'
 type ViewMode = 'write' | 'html' | 'published' | 'skin'
 
 const SIDE_WIDTH_KEY = 'fabula.msSideWidth'
+const CHAPTERS_COLLAPSED_KEY = 'fabula.msChaptersCollapsed'
 const SIDE_WIDTH_DEFAULT = 280
 const SIDE_WIDTH_MIN = 240
 const SIDE_WIDTH_MAX = 640
+
+function loadChaptersCollapsed(): boolean {
+  try { return localStorage.getItem(CHAPTERS_COLLAPSED_KEY) === '1' } catch { return false }
+}
+
+function saveChaptersCollapsed(collapsed: boolean) {
+  try { localStorage.setItem(CHAPTERS_COLLAPSED_KEY, collapsed ? '1' : '0') } catch { /* */ }
+}
 
 function clampSideWidth(width: number, areaWidth: number): number {
   const max = Math.max(SIDE_WIDTH_MIN, Math.min(SIDE_WIDTH_MAX, areaWidth * 0.6))
@@ -636,6 +645,17 @@ export default function ManuscriptScreen({ project }: { project: Project }) {
   mentionItemsRef.current = mentionItems
 
   const [linkOpen, setLinkOpen] = useState(false)
+  const [chaptersCollapsed, setChaptersCollapsed] = useState(loadChaptersCollapsed)
+  const railCollapseRef = useRef<HTMLButtonElement>(null)
+  const railExpandRef = useRef<HTMLButtonElement>(null)
+  const setChaptersOpen = (open: boolean) => {
+    setChaptersCollapsed(!open)
+    saveChaptersCollapsed(!open)
+    requestAnimationFrame(() => {
+      if (open) railCollapseRef.current?.focus()
+      else railExpandRef.current?.focus()
+    })
+  }
   // Phone width only: the chapter list folds away once a chapter is open.
   const [listToggled, setListToggled] = useState<boolean | null>(null)
   useEffect(() => setListToggled(null), [chapterId])
@@ -691,7 +711,7 @@ export default function ManuscriptScreen({ project }: { project: Project }) {
   }
 
   return (
-    <div className={`ms${listOpen ? ' ms-list-open' : ''}`}>
+    <div className={`ms${listOpen ? ' ms-list-open' : ''}${chaptersCollapsed ? ' ms-chapters-collapsed' : ''}`}>
       <Button
         className="ms-chapters-toggle"
         aria-expanded={listOpen}
@@ -700,9 +720,34 @@ export default function ManuscriptScreen({ project }: { project: Project }) {
         <span>Chapters{selected ? ` · ${selected.title || 'Untitled'}` : ''}</span>
         <ChevronDown size={16} />
       </Button>
+      <div className="ms-rail-gutter">
+        <button
+          ref={railExpandRef}
+          type="button"
+          className="ms-rail-tab"
+          title="Expand chapters panel"
+          aria-label="Expand chapters panel"
+          aria-expanded={false}
+          onClick={() => setChaptersOpen(true)}
+        >
+          <ChevronRight size={14} />
+          <span>Chapters</span>
+        </button>
+      </div>
       <aside className="ms-rail">
         <div className="ms-rail-head">
           <h2 className="section-label">Chapters</h2>
+          <button
+            ref={railCollapseRef}
+            type="button"
+            className="ms-rail-collapse"
+            title="Collapse chapters panel"
+            aria-label="Collapse chapters panel"
+            aria-expanded={!chaptersCollapsed}
+            onClick={() => setChaptersOpen(false)}
+          >
+            <ChevronLeft size={16} />
+          </button>
           <Button onClick={onNew}><Plus size={16} /> New</Button>
           {!inPhoneApp && <Button onClick={() => setLinkOpen(true)}>
             Link Google Doc…

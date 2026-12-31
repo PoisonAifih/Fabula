@@ -52,7 +52,7 @@
   /* ---- story navigation: the header scrolls away so the page gets the screen ---- */
   .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; align-content: start; }
   .shell .shelf-rail { position: static; padding: 8px 12px; gap: 4px 8px; }
-  .rail-account:empty, .rail-brand { display: none; }
+  .rail-account:empty, .rail-brand, .rail-brand-row { display: none; }
   .rail-title { flex: 1 1 40%; }
   .rail-foot { order: 2; display: flex; flex-wrap: wrap; margin-top: 0; }
   .rail-foot .rail-theme { flex: 1 0 auto; min-width: 0; width: auto; max-width: 100%; min-height: 44px; white-space: nowrap; }
@@ -90,7 +90,10 @@
     max-height: none;
     overflow: visible;
   }
-  .ms.ms-list-open .ms-rail { display: flex; }
+  .ms-rail-gutter,
+  .ms-rail-collapse { display: none !important; }
+  .ms.ms-list-open .ms-rail,
+  .ms.ms-chapters-collapsed.ms-list-open > .ms-rail { display: flex; }
   .ms-rail .btn { padding: 0.25rem 0.75rem; font-size: 0.8rem; }
   .ms-rail-head > .ms-linked { flex-basis: 100%; justify-items: start; }
   .ms-item { min-height: 48px; touch-action: pan-y; }
