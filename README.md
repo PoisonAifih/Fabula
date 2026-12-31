@@ -1,8 +1,6 @@
-<p align="center">
-  <img src="public/mark.png" alt="" width="96">
-</p>
-
-<h1 align="center">Fabula</h1>
+<h1 align="center">
+  <img src="docs/Screenshots/Title.png" alt="Fabula: Where your story takes shape">
+</h1>
 
 <p align="center">
   A workspace for writing long stories, with the cast, family trees, timelines and maps kept beside the chapters.<br>
