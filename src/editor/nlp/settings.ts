@@ -1,3 +1,6 @@
+/** Bump when checker fixes invalidate older saved chapter reviews. */
+export const REVIEW_VERSION = 2
+
 export type EnglishVariant = 'en-US' | 'en-GB'
 
 export type RuleFamily =

@@ -8,9 +8,9 @@ export type Token = { text: string; low: string; start: number }
 export function tokenize(text: string): Token[] {
   const out: Token[] = []
   let opening = true
-  for (const m of text.matchAll(/\p{L}[\p{L}\p{M}]*(?:['\u2019]\p{L}+)*|\p{N}+|[^\s\p{L}\p{N}]/gu)) {
+  for (const m of text.matchAll(/\p{L}[\p{L}\p{M}]*(?:['\u2019\u2018\u02bc\u2032]\p{L}+)*|\p{N}+|[^\s\p{L}\p{N}]/gu)) {
     const word = m[0]
-    let low = word.toLowerCase().replace(/\u2019/g, "'")
+    let low = word.toLowerCase().replace(/[\u2019\u2018\u02bc\u2032]/g, "'")
     if (/^\p{N}/u.test(word)) low = '<num>'
     else if (!opening && /^\p{Lu}/u.test(word) && !/^I\b/.test(word)) low = '<name>'
     else if (/^["\u201C\u201D\u2018\u2019']$/.test(word)) low = '"'

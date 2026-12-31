@@ -80,8 +80,11 @@ export async function loadWordLookup(): Promise<(word: string) => boolean> {
   return (word) => !!spellUs?.correct(word) || !!spellGb?.correct(word)
 }
 
+/** Apostrophe variants that appear inside words (straight, curly, left quote, modifier, prime). */
+const APOS_RE = /['\u2019\u2018\u02bc\u2032]/g
+
 /** One word: letters and accents, with apostrophes and single hyphens inside it. */
-const WORD_RE = /\p{L}[\p{L}\p{M}'\u2019]*(?:-[\p{L}\p{M}'\u2019]+)*/gu
+const WORD_RE = /\p{L}[\p{L}\p{M}'\u2019\u2018\u02bc\u2032]*(?:-[\p{L}\p{M}'\u2019\u2018\u02bc\u2032]+)*/gu
 
 /** Clipped speech written with the apostrophe in front: ’em, ’cause, ’twas. */
 const CLIPPED = new Set(['em', 'im', 'er', 'cause', 'cos', 'til', 'till', 'tis', 'twas', 'twere', 'twill', 'twould', 'round', 'bout', 'fore', 'gainst', 'neath', 'mongst', 'un', 'ere', 'ave', 'ad', 'ome', 'alf', 'ouse', 'ead', 'im', 'e'])
@@ -101,9 +104,9 @@ function accepts(spell: Spell, word: string): boolean {
 function written(spell: Spell, gb: Spell, word: string, before: string, after: string): boolean {
   const lower = word.toLowerCase()
   const any = (w: string) => accepts(spell, w) || accepts(gb, w)
-  if ((before === "'" || before === '\u2019') && (CLIPPED.has(lower) || any(`h${lower}`))) return true
+  if (/^['\u2019\u2018\u02bc\u2032]$/.test(before) && (CLIPPED.has(lower) || any(`h${lower}`))) return true
   // goin’, th’, o’ and the like.
-  if ((after === "'" || after === '\u2019') && (lower.length <= 2 || (lower.endsWith('in') && any(`${word}g`)))) return true
+  if (/^['\u2019\u2018\u02bc\u2032]$/.test(after) && (lower.length <= 2 || (lower.endsWith('in') && any(`${word}g`)))) return true
   const parts = lower.split("'")
   if (parts.length > 2) return true // fo'c'sle, bo's'n
   if (parts.length === 2) {
@@ -112,7 +115,7 @@ function written(spell: Spell, gb: Spell, word: string, before: string, after: s
     if (/^(there|that|who|what|it|where|how|when|why)$/.test(head) && /^(d|ll|ve|re|s)$/.test(tail)) return true
     // y'know, d'you, t'other, o'er, ma'am, e'en
     if (head.length <= 1 && tail.length >= 2 && any(tail)) return true
-    if (/^(ma'am|o'er|e'er|e'en|ne'er|y'all|ha'penny|cap'n|s'pose|c'mon)$/.test(lower)) return true
+    if (/^(daren't|usedn't|ma'am|o'er|e'er|e'en|ne'er|y'all|ha'penny|cap'n|s'pose|c'mon)$/.test(lower)) return true
   }
   for (let i = 4; i <= lower.length - 3; i++) {
     if (HEADS.test(lower.slice(i)) && any(lower.slice(0, i))) return true
@@ -227,7 +230,7 @@ export async function spellingChecks(
   const tokens: Token[] = []
   for (const m of text.matchAll(WORD_RE)) {
     // Closing quotes and cut-off dashes are not part of the word.
-    const word = m[0].replace(/['\u2019-]+$/, '')
+    const word = m[0].replace(/['\u2019\u2018\u02bc\u2032-]+$/, '')
     const start = m.index
     const token: Token = { word, start, unknown: false }
     tokens.push(token)
@@ -235,7 +238,7 @@ export async function spellingChecks(
     if (/\d/.test(text[start - 1] ?? '') || /\d/.test(text[start + word.length] ?? '')) continue
     if (/^https?:/i.test(text.slice(Math.max(0, start - 8), start + word.length))) continue
     if (text[start - 1] === '@') continue
-    const plain = word.replace(/\u2019/g, "'")
+    const plain = word.replace(APOS_RE, "'")
     const stem = plain.replace(/'s$/i, '')
     if (isKnownWord(word, known) || isKnownWord(plain, known) || isKnownWord(stem, known)) continue
     if (names.has(stem) || names.has(word)) continue
@@ -262,7 +265,7 @@ export async function spellingChecks(
       })
     }
     if (!unknown || skip.has(start)) continue
-    const plain = word.replace(/\u2019/g, "'")
+    const plain = word.replace(APOS_RE, "'")
     const curly = word.includes('\u2019') || (!word.includes("'") && text.includes('\u2019'))
     // Keep the writer's own kind of apostrophe.
     const fixes = suggestions(plain, variant, spell).map((s) => (curly ? s.replace(/'/g, '\u2019') : s))

@@ -65,9 +65,9 @@ export function precisionChecks(
   if (settings.rules.itsIts) {
     rule(/\b(its)\s+(?=(a|an|the|not|been|going to|time to)\b)/gi, 1, () => "it's",
       () => '“It’s” with an apostrophe is short for “it is”.')
-    rule(/\b(it['\u2019]s)\s+own\b/gi, 1, () => 'its', () => '“Its” without an apostrophe shows that something belongs to it.')
+    rule(/\b(it['\u2019\u2018\u02bc\u2032]s)\s+own\b/gi, 1, () => 'its', () => '“Its” without an apostrophe shows that something belongs to it.')
     // “on it’s way” belongs to it; “it’s way past midnight” does not.
-    rule(/\b(?:on|in|at|by|of|to|from|with|lost|found|made|took|changed)\s+(it['\u2019]s)\s+(?=(way|place|name|head|body|edge|side)\b)/gi, 1,
+    rule(/\b(?:on|in|at|by|of|to|from|with|lost|found|made|took|changed)\s+(it['\u2019\u2018\u02bc\u2032]s)\s+(?=(way|place|name|head|body|edge|side)\b)/gi, 1,
       () => 'its', () => '“Its” without an apostrophe shows that something belongs to it.')
   }
 
@@ -88,10 +88,10 @@ export function precisionChecks(
   if (settings.rules.simpleAgreement) {
     const takes = (subject: string, verb: string) => `“${subject}” goes with “${verb}” here.`
     rule(/(?<!\b(?:of|one of|neither of|each of|none of)\s)\b(they|we|you)\s+(was)\b/gi, 2, () => 'were', (m) => takes(m[1]!, 'were'))
-    rule(/\b(he|she|it)\s+(were)\b(?!\s*n['\u2019]t\s+for)/gi, 2,
-      (m) => (wishing(m.index) || /^\s*n['\u2019]t\b/.test(text.slice(m.index + m[0].length)) ? null : 'was'),
+    rule(/\b(he|she|it)\s+(were)\b(?!\s*n['\u2019\u2018\u02bc\u2032]t\s+for)/gi, 2,
+      (m) => (wishing(m.index) || /^\s*n['\u2019\u2018\u02bc\u2032]t\b/.test(text.slice(m.index + m[0].length)) ? null : 'was'),
       (m) => takes(m[1]!, 'was'))
-    rule(/(?<!\b(?:does|did|do|let|make|made|help|see|saw|hear|heard|and|nor|or|if|should|would|could|will|can|may|might|must|shall)\s)\b(he|she|it)\s+(don['\u2019]t|have|haven['\u2019]t)\b/gi, 2,
+    rule(/(?<!\b(?:does|did|do|let|make|made|help|see|saw|hear|heard|and|nor|or|if|should|would|could|will|can|may|might|must|shall)\s)\b(he|she|it)\s+(don['\u2019\u2018\u02bc\u2032]t|have|haven['\u2019\u2018\u02bc\u2032]t)\b/gi, 2,
       (m) => (wishing(m.index) || /(^|[.!?]\s+)$/.test(text.slice(0, m.index)) === false && /\b(than|that)\s+$/i.test(text.slice(0, m.index)) ? null
         : /^don/i.test(m[2]!) ? "doesn't" : /n/i.test(m[2]!.slice(3)) ? "hasn't" : 'has'),
       (m, fix) => takes(m[1]!, fix))
@@ -105,7 +105,7 @@ export function precisionChecks(
         return `${/[^e]e$/.test(v) ? v.slice(0, -1) : v}ing`
       },
       (_, fix) => `After “about”, use the “-ing” form: “${fix}”.`)
-    rule(/\b(?:too|so|very|how|that)?\s*\b(to)\s+(?=(much|many)\b)(?<=\b(?:is|was|are|were|be|it['\u2019]s|that['\u2019]s|way|far|not|much|little bit|bit)\s+to\s+)/gi, 1,
+    rule(/\b(?:too|so|very|how|that)?\s*\b(to)\s+(?=(much|many)\b)(?<=\b(?:is|was|are|were|be|it['\u2019\u2018\u02bc\u2032]s|that['\u2019\u2018\u02bc\u2032]s|way|far|not|much|little bit|bit)\s+to\s+)/gi, 1,
       () => 'too', () => '“Too” means more than enough.')
     rule(/\bto\s+(loose)\s+(?=(a|an|the|my|your|his|her|our|their|it|them|him|this|that)\b)/gi, 1,
       () => 'lose', () => '“Lose” means to stop having; “loose” means not tight.')

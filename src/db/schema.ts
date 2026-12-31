@@ -221,6 +221,8 @@ export type ChapterReview = {
   at: number
   issues: EditorIssue[]
   ignored: string[]
+  /** Checker revision that produced these issues; older saved reviews are ignored. */
+  version?: number
 }
 
 export interface Chapter extends Scoped {

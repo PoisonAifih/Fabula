@@ -9,6 +9,7 @@ import type {
 import { applyIssueToTipTapJson, quoteStillPresent } from '../../editor/apply'
 import { checkGrammar } from '../../editor/grammar'
 import { buildKnownWords } from '../../editor/nlp/knownWords'
+import { REVIEW_VERSION } from '../../editor/nlp/settings'
 import { ignoredMarkKeys, ignoreKeyFor } from '../../editor/liveMarks/mistakes'
 import { hashPlain, paragraphsFromTipTapJson } from '../../editor/paragraphs'
 import { resolveIssuesAgainstPlain } from '../../gdocs/resolve'
@@ -60,16 +61,16 @@ export function useChapterCheck({
   const canPersist = !!chapter && !pasteMode
   const gdocText = gdocSource && chapter ? chapterPlainText(chapter) : ''
 
-  // load review
+  // load review (discard outdated saved reviews from older checker versions)
   useEffect(() => {
-    if (!chapter?.review) {
+    if (!chapter?.review || (chapter.review.version ?? 0) < REVIEW_VERSION) {
       setIssues([])
       setIgnored([])
       return
     }
     setIgnored(chapter.review.ignored)
     setIssues(chapter.review.issues)
-  }, [chapter?.id, chapter?.review?.at, chapter?.review?.hash])
+  }, [chapter?.id, chapter?.review?.at, chapter?.review?.hash, chapter?.review?.version])
 
   const paras = useMemo(() => {
     if (pasteMode) return splitParagraphs(pasteText)
@@ -163,6 +164,7 @@ export function useChapterCheck({
         at: Date.now(),
         issues: nextIssues,
         ignored: nextIgnored,
+        version: REVIEW_VERSION,
       },
     })
   }
@@ -223,6 +225,7 @@ export function useChapterCheck({
         at: Date.now(),
         issues: nextIssues,
         ignored,
+        version: REVIEW_VERSION,
       },
     })
     setIssues(nextIssues)
@@ -261,6 +264,7 @@ export function useChapterCheck({
         at: Date.now(),
         issues: remaining,
         ignored,
+        version: REVIEW_VERSION,
       },
     })
     setIssues(remaining)

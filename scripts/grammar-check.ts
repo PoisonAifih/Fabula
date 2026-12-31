@@ -20,6 +20,7 @@ const same = async (text: string, want: string[] = []) => assert.deepEqual(await
 // Reported from real use: apostrophes, a foreign phrase, a missed verb form.
 await same('She couldn’t stay, and it wasn’t far.')
 await same("She couldn't stay, and it wasn't far.")
+await same('She couldn‘t stay, and she wouldnʼt wait, and he daren\'t move.')
 await same('It isn’t here. It isn\'t there.')
 await same('He wrote “te souhaite un joyeux Noël, Mon Petit Chien” on the card.')
 await same('Te souhaite un joyeux Noël, Mon Petit Chien.')
