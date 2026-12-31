@@ -303,7 +303,7 @@ const SaveMenu = forwardRef<SaveMenuHandle, {
       {needFolder && createPortal(
         <div ref={folderRef} className="ed-save-folder ed-save-float">
           <p className="ed-hint" style={{ margin: 0 }}>
-            Drive folder link (the connected Google account needs edit access), or create a Fabula folder.
+            Paste a link to a Drive folder you can edit, or create a Fabula folder.
           </p>
           <Field label="Drive folder link">
             <Input

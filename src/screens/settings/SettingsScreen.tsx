@@ -574,9 +574,9 @@ function StorageSyncSettings() {
       <h2 className="section-label"><em>01</em> Save your work</h2>
       <div className="save-guide">
         <h3>Where is my work saved?</h3>
-        <p>On this device, in this browser. Clearing browser data or switching device loses it unless you sync or back up.</p>
+        <p>In this browser, on this device. Clearing your browser data deletes it, so sync or download a backup.</p>
         <p className="settings-note">
-          Google asks you to confirm about once an hour in browsers. Staying logged in to Google in this browser makes it automatic.
+          Google asks you to log in again about once an hour. Staying logged in to Google in this browser helps it happen by itself.
         </p>
         <div className="save-guide-cards">
           <button
@@ -607,8 +607,8 @@ function StorageSyncSettings() {
         {provider === 'gdrive' && (
           <ol className="save-guide-steps">
             <li>Choose Google Drive.</li>
-            <li>Press Connect and approve in the Google window.</li>
-            <li>Done: your work uploads. On another device open Fabula, choose Google Drive, press Connect with the SAME Google account, and your stories appear.</li>
+            <li>Press Connect and allow it in the Google window.</li>
+            <li>That’s it. On another device, do the same with the same Google account and your stories will appear.</li>
           </ol>
         )}
         <p className="save-guide-check">
@@ -922,7 +922,7 @@ function GoogleDocsSettings() {
       </div>
       {isTauriShell() && (
         <p className="settings-note">
-          Connect from the web version, or paste the text. The desktop shell cannot open the Google log in popup.
+          Google login only works on the website. Here, paste the text instead.
         </p>
       )}
       {msg && <p className="settings-note">{msg}</p>}
@@ -947,15 +947,14 @@ function GoogleDriveSettings() {
     <section className="settings-section">
       <h2 className="section-label"><em>03</em> Google Drive export</h2>
       <p className="settings-note">
-        Save a chapter as a text file in a Fabula folder on your Drive. Fabula can only use folders
-        it created or that you pick. Your other Drive files stay private.
+        Save chapters as text files in a Drive folder. Fabula can only use folders it made or that you pick.
       </p>
       <p className="hand settings-note">
         {hasFile && live
           ? 'Drive export is ready.'
           : hasFile && needsReconnect
-            ? 'Drive export: log in again needed. Press Log in again in Save your work.'
-            : 'Drive export is asked for the first time you Save to Drive.'}
+            ? 'Press Log in again in Save your work.'
+            : 'Google will ask for permission the first time you save to Drive.'}
       </p>
     </section>
   )

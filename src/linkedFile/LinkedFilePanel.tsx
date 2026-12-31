@@ -230,7 +230,7 @@ export default function LinkedFilePanel({
   return (
     <div className="ms-linked">
       {!inPhoneApp && <p className="ed-hint" style={{ margin: '6px 0 4px' }}>
-        Linked output is one-way (Fabula → file). Changes made in Word won&apos;t come back. Use Import to bring a copy in.
+        Fabula updates the Word file for you. Changes made in Word won&apos;t come back, so use Import for those.
       </p>}
 
       {inPhoneApp && (
@@ -239,7 +239,7 @@ export default function LinkedFilePanel({
 
       {!linkSupported && !inPhoneApp && (
         <p className="ed-hint" style={{ margin: '0 0 8px' }}>
-          Link a Word file needs the desktop app or Chromium. Here you can still Export or Import.
+          Linking a Word file needs the desktop app, Chrome or Edge. You can still import and export here.
         </p>
       )}
 

@@ -12,7 +12,7 @@ export type DriveFileResult = {
 }
 
 const FOLDER_HINT =
-  "Fabula isn't allowed in that folder. Use 'Create Fabula folder' or pick a folder Fabula can access (drive.file)."
+  "Fabula can't use that folder. Pick another one, or use 'Create Fabula folder'."
 
 async function driveToken() {
   return getGoogleAccessToken() ?? await ensureDriveToken({ interactive: true })

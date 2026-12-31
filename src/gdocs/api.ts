@@ -10,7 +10,7 @@ export type FetchedDoc = {
 export type GDocsErrorCode = 'unauthorized' | 'not-public' | 'no-api-key' | 'forbidden' | 'http'
 
 export const PUBLIC_DOC_NOT_PUBLIC_MSG =
-  "This document isn't public. Set sharing to 'Anyone with the link', or connect Google to open private documents."
+  "Fabula can't open this doc. Share it as 'Anyone with the link', or connect Google."
 
 export const PUBLIC_DOC_NO_KEY_MSG =
   `${PUBLIC_DOC_NOT_PUBLIC_MSG} Or download it as .docx/.txt and use Paste text.`

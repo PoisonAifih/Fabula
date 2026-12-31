@@ -5,17 +5,17 @@
 <h1 align="center">Fabula</h1>
 
 <p align="center">
-  A notebook for writing long stories, with the cast, family trees, timelines and maps kept beside the chapters.<br>
+  A workspace for writing long stories, with the cast, family trees, timelines and maps kept beside the chapters.<br>
   <a href="https://poisonaifih.github.io/Fabula/"><strong>Open Fabula in your browser</strong></a>
 </p>
 
-There is nothing to install and no account to make. Your stories are saved in your own browser. If you want them on more than one device, you can sync them through your own Google Drive.
+Nothing to install and no account needed. Your stories are saved in your browser, and you can sync them between devices with your own Google Drive.
 
 ## Writing
 
-- Write chapters with formatting, comments and notes beside the draft.
-- Spelling, grammar and punctuation mistakes are marked in red as you type. The built-in checker runs on your device.
-- Import from Word, plain text or Google Docs, and export when you are done.
+- Write chapters with comments and notes beside them.
+- Spelling and grammar mistakes are marked in red as you type, checked on your device.
+- Import from Word, plain text or Google Docs, and export when you're done.
 
 | Rich text | HTML |
 |---|---|
@@ -23,7 +23,7 @@ There is nothing to install and no account to make. Your stories are saved in yo
 
 ### Styling your chapters
 
-Fabula has features to help with styling, like in AO3. Write a work skin in CSS, add click-to-open sections, and preview the chapter as it would look once posted.
+Style your chapters like on AO3, with work skins and click-to-open sections, and preview them before posting.
 
 | Work skin | As published |
 |---|---|
@@ -33,13 +33,13 @@ Fabula has features to help with styling, like in AO3. Write a work skin in CSS,
 
 ### Family trees
 
-Marriages, parents, siblings, cousins, distant ancestors and reincarnations each have their own line. Drag cards where you want them, or let Fabula tidy the chart.
+Marriages, parents, siblings, cousins, distant ancestors, etc each have their own line.
 
 ![A family tree with coloured lines and a legend](docs/Screenshots/Family%20Tree.png)
 
 ### Timelines
 
-Single moments and longer stretches of time, on as many timelines as you need. A long block can hold a timeline of its own.
+A single event or a block of time, on as many timelines as you need. A long block can hold a timeline of its own. These will be saved as events.
 
 ![A timeline with one marker and three blocks](docs/Screenshots/Timeline.png)
 
@@ -47,17 +47,17 @@ Single moments and longer stretches of time, on as many timelines as you need. A
 
 ![A story's overview page, with every section listed in the sidebar](docs/Screenshots/Menus.png)
 
-- **Characters:** profiles, relationships, and names picked out of your chapters
-- **Archive:** a page for every place, item and event, with a picture, a description and your own fields
+- **Characters:** profiles and relationships, with names found in your chapters
+- **Archive:** your places, items and events, with their details
 - **Timetables:** who is where, day by day
-- **Universe map:** boards where you pin characters, places, items and events, and tie them together
-- **Notes:** every note in one place, linked to chapters, characters and events
+- **Universe map:** a board to pin everything and tie it together
+- **Notes:** all your notes in one place
 
 ## Your stories stay yours
 
-- Stories are kept in your browser. Clearing its site data deletes them, so turn on sync or download a backup.
-- Google Drive sync uses a hidden folder that belongs to Fabula. It can't see your other Drive files.
-- You can download everything as one backup file at any time.
+- Clearing your browser data deletes your stories, so turn on sync or download a backup.
+- Google Drive sync uses a hidden Fabula folder. It can't see your other files.
+- You can download everything as one backup file.
 
 More in [Privacy & Terms](https://poisonaifih.github.io/Fabula/privacy.html).
 

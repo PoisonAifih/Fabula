@@ -70,7 +70,7 @@ export default function Library() {
           <img src="./mark.png" alt="" className="library-mark" />
           <h1>Fabula</h1>
         </div>
-        <p>Your shelf of stories</p>
+        <p>Where your story takes shape</p>
         <div className="library-actions">
           <Menu
             label="Backup"
@@ -205,7 +205,7 @@ function NewStoryCard({ onCancel, onCreate }: {
         </Field>
         <div className="card-actions">
           <Button onClick={onCancel}>Cancel</Button>
-          <Button type="submit" variant="primary" disabled={!title.trim()}>Bind the book</Button>
+          <Button type="submit" variant="primary" disabled={!title.trim()}>Create</Button>
         </div>
       </form>
     </Dialog>

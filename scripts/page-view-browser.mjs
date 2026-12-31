@@ -9,7 +9,7 @@ try {
   await page.goto(origin, { waitUntil: 'networkidle' })
   await page.getByRole('button', { name: /begin a new story/i }).click()
   await page.locator('.parchment-card input').first().fill('Zoom Probe')
-  await page.getByRole('button', { name: /bind the book/i }).click()
+  await page.getByRole('button', { name: /create/i }).click()
   await page.waitForURL(/\/p\//)
   const pid = page.url().match(/\/p\/([^/]+)/)[1]
   await page.goto(`${origin}/#/p/${pid}/manuscript`)

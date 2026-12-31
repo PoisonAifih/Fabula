@@ -245,7 +245,7 @@ export default function DetectDrawer({
           )}
 
           <p className="detect-hint">
-            Guesses names from how capitalised words are used. Nothing leaves this device.
+            Finds names by looking at capitalised words. Nothing leaves this device.
           </p>
 
           <div className="detect-actions">
@@ -271,7 +271,7 @@ export default function DetectDrawer({
       {step === 'results' && (
         <div className="detect-body">
           <p className="detect-warn">
-            A guess from how capitalised words are used, so some may be places or things.
+            These are guesses, so some may be places or things.
           </p>
           <div className="detect-actions detect-bar">
             <Button onClick={() => setStep('setup')}><ArrowLeft size={16} /> Scope</Button>

@@ -37,7 +37,7 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
     blocks: [
       {
         kind: 'p',
-        text: 'Fabula is a writing and story-organization workspace that runs directly in your browser. Your shelf of stories lives on the Library screen. Leather, Parchment, and Obsidian themes are on the Library header, the story sidebar, and Settings. The theme button names the theme in use; click it to move to the next one.',
+        text: 'Fabula is a writing and story-organization workspace that runs directly in your browser that lets you manage multiple stories. You have three theme options such as: Leather, Parchment, and Obsidian. And the sidebar shall be your main way of navigating between menus.',
         link: { label: 'Open Library', to: '/' },
       },
       {
@@ -50,7 +50,7 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
         items: [
           { text: 'From the Library, click "Begin a new story".' },
           { text: 'Enter a title, an optional subtitle, and pick a cover binding.' },
-          { text: 'Click "Bind the book" to open your story notebook.' },
+          { text: 'Click "Create" to open your story notebook.' },
         ],
       },
       {
@@ -60,15 +60,15 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
       {
         kind: 'list',
         items: [
-          { lead: 'Overview', text: 'Title page, story calendar settings, and counts for everything in the story.' },
-          { lead: 'Characters', text: 'Cast profiles, relationships, and character detection across chapters.' },
-          { lead: 'Family Trees', text: 'Visual family trees and lineage diagrams. Click a card or a line to edit it. Drag a card to put it where you like, or nudge a focused card with the arrow keys; Tidy up returns the chart to its own arrangement. Right-click a card, choose Connect to, then click another card. Line colours and the legend show each relation type. Delete removes a selected line, and asks which parent when two parent lines share the same stroke.' },
-          { lead: 'Archive', text: 'Places, items and events, each with its own page for a picture, description, custom fields and a secret. An event also lists who is there and where it happens. Events are shared with Timelines.' },
-          { lead: 'Timelines', text: 'Plot timelines and dated events anchored to your story calendar.' },
-          { lead: 'Timetables', text: 'Day-by-day or repeating schedules for characters and scenes.' },
-          { lead: 'Universe Map', text: 'Boards where you pin characters, events, places, items and notes, and tie them together with string.' },
-          { lead: 'Notes', text: 'Every note in one place, for the whole story or a chapter. Give each a header and body, add a link if you like, and tag it or connect it to characters, events, and places.' },
-          { lead: 'Editor', text: 'Chapter list, drafting editor, HTML & AO3 preview, checks, comments, and notes.' },
+          { lead: 'Overview', text: 'Your title page, story calendar, and a count of everything in the story.' },
+          { lead: 'Characters', text: 'Profiles and relationships. "Detect from story" finds names in your chapters.' },
+          { lead: 'Family Trees', text: 'See how characters are related. Click a card or line to edit it, drag cards to move them, and right-click a card to connect it to another.' },
+          { lead: 'Archive', text: 'Your places, items and events. Pick a tab, add one, and fill in its details.' },
+          { lead: 'Timelines', text: 'Put events in order on your story calendar. Add a marker for a single event, or a block for something longer.' },
+          { lead: 'Timetables', text: 'Plan who is where, day by day.' },
+          { lead: 'Universe Map', text: 'A board where you pin characters, places, items, events and notes, then tie them together.' },
+          { lead: 'Notes', text: 'All your notes in one place. Connect them to chapters, characters, events or places.' },
+          { lead: 'Editor', text: 'Write your chapters, check them, and preview how they will look.' },
         ],
       },
     ],
@@ -80,7 +80,7 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
     blocks: [
       {
         kind: 'p',
-        text: 'By default, your stories are stored locally in this browser on this device. Clearing browser site data or switching devices will not carry them over unless you enable sync or download a backup.',
+        text: 'Your stories are saved in this browser, on this device. Clearing your browser data deletes them, so turn on sync or download a backup.',
       },
       {
         kind: 'subheading',
@@ -89,14 +89,14 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
       {
         kind: 'list',
         items: [
-          { lead: 'Download a backup file', text: 'Export your entire library as a JSON file from Library → Backup → Export all, or from Settings → Save your work / Backup.' },
-          { lead: 'Export this story', text: 'Export a single story from the bottom of the project sidebar.' },
-          { lead: 'Restore a backup', text: 'Use Import file… (Merge) to combine with existing stories, or Import as copy… to keep separate copies.' },
+          { lead: 'Download a backup file', text: 'In the Library, open Backup and choose Export all.' },
+          { lead: 'Export this story', text: 'Use the button at the bottom of the sidebar to save just one story.' },
+          { lead: 'Restore a backup', text: 'Import file… adds the backup to what you have. Import as copy… keeps it separate.' },
         ],
       },
       {
         kind: 'subheading',
-        text: 'Google Drive sync (step by step)',
+        text: 'Google Drive sync',
       },
       {
         kind: 'list',
@@ -104,25 +104,24 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
         items: [
           { text: 'Open Settings → Save your work.', link: { label: 'Go to Settings', to: '/settings' } },
           { text: 'Choose "Sync with Google Drive (recommended)".' },
-          { text: 'Click Connect and approve in the Google window.' },
-          { text: 'Your stories upload to a hidden Fabula app folder inside your own Google Drive.' },
+          { text: 'Click Connect and allow it in the Google window.' },
         ],
       },
       {
         kind: 'subheading',
-        text: 'Syncing a second device',
+        text: 'Using another device',
       },
       {
         kind: 'p',
-        text: 'Open Fabula on the second device, go to Settings → Save your work, choose Google Drive, and click Connect with the same Google account. Your stories appear automatically once sync completes.',
+        text: 'Do the same steps there with the same Google account. Your stories will appear after it syncs.',
       },
       {
         kind: 'subheading',
-        text: 'What sync never touches',
+        text: 'What Fabula can see',
       },
       {
         kind: 'p',
-        text: 'Google Drive sync uses a hidden app-only folder (drive.appdata) and cannot see or modify your other Drive files. If you configure your own storage bucket under Advanced, those bucket keys stay in your browser profile and are never synced elsewhere.',
+        text: 'Sync uses a hidden Fabula folder in your Drive. It cannot see your other files.',
       },
       {
         kind: 'links',
@@ -145,12 +144,12 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
       {
         kind: 'list',
         items: [
-          { lead: 'Write', text: 'Rich text drafting with headings, emphasis, alignment, and character mentions.' },
-          { lead: 'HTML', text: 'View, edit, or copy the chapter HTML. Unsupported tags are removed while keeping their text.' },
-          { lead: 'As published', text: 'Preview how the chapter looks with AO3 rules and your work skin applied.' },
-          { lead: 'Pasting', text: 'Text pasted into Write from anywhere else comes in plain, without its fonts, bold, links or layout. Text you move around inside Fabula keeps its formatting. To bring formatting in, use Import, Link Google Doc, or the HTML view.' },
-          { lead: 'Click-to-open sections', text: 'In Write, select the line readers will click together with the text to hide, then press the click-to-open button in the toolbar. As published shows it closed until clicked, as on AO3.' },
-          { lead: 'Work skin', text: 'Write custom CSS scoped under #workskin for letters, messages, or special formatting.' },
+          { lead: 'Write', text: 'Where you write and format your chapter.' },
+          { lead: 'HTML', text: 'See, edit or copy the chapter as HTML.' },
+          { lead: 'As published', text: 'Preview the chapter as it would look on AO3.' },
+          { lead: 'Pasting', text: 'Pasted text comes in plain. To keep its formatting, use Import, Link Google Doc, or the HTML view.' },
+          { lead: 'Click-to-open sections', text: 'Hide text until the reader clicks. Select the line to click and the text to hide, then press the click-to-open button.' },
+          { lead: 'Work skin', text: 'Add your own CSS to style things like letters and text messages.' },
         ],
       },
       {
@@ -159,31 +158,31 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
       },
       {
         kind: 'p',
-        text: 'Switch between Pageless and Page view from the Editor toolbar (on wide screens, Page view also lets you pick paper size and margins). Adjust zoom using the toolbar controls, keyboard shortcuts, or Ctrl/⌘ + mouse wheel.',
+        text: 'Choose Pageless or Page view in the toolbar. Zoom there too, or hold Ctrl and scroll.',
       },
       {
         kind: 'subheading',
-        text: 'Chapters and Paste text',
+        text: 'Chapters',
       },
       {
         kind: 'list',
         items: [
-          { lead: 'Chapter list', text: 'Click + New to create a chapter. Drag chapters by the grip handle — or focus a chapter and press Alt+↑ / Alt+↓ — to reorder them.' },
-          { lead: 'Paste text', text: 'Open Paste text in the chapter rail to paste any passage and run the spelling and grammar checker without creating a chapter.' },
+          { lead: 'Chapter list', text: 'Click + New to add a chapter. Drag chapters to reorder them.' },
+          { lead: 'Paste text', text: 'Check spelling and grammar on any text without making a chapter.' },
         ],
       },
       {
         kind: 'subheading',
-        text: 'Side panels and Save menu',
+        text: 'Checking, notes and saving',
       },
       {
         kind: 'list',
         items: [
-          { lead: 'Red marks', text: 'Spelling, grammar and punctuation mistakes are underlined in red while you write. Click a marked word, or press Alt+Enter with the cursor in it, to fix or ignore it; switch this off under Settings, Grammar.' },
-          { lead: 'Check panel', text: 'Checks spelling and grammar on your device, using a dictionary, fixed rules and a small trained model that picks between mixed-up words.' },
-          { lead: 'Comments', text: 'Select text and add inline comments (Ctrl+Alt+M) to leave revision notes for yourself.' },
-          { lead: 'Notes', text: 'Keep chapter and story notes open beside your draft (Ctrl+Alt+N). The same notes, and the others for that chapter, are on the Notes page.' },
-          { lead: 'Save menu', text: 'Use Save ▾ to save the current chapter or all chapters to a Google Drive folder, or press Ctrl+Shift+S to save locally and sync/export everywhere.' },
+          { lead: 'Red marks', text: 'Possible mistakes are underlined in red. Click one to fix or ignore it. You can turn this off in Settings, under Grammar.' },
+          { lead: 'Check panel', text: 'Lists the mistakes in your chapter. Checking happens on your device.' },
+          { lead: 'Comments', text: 'Select some text and add a comment for yourself.' },
+          { lead: 'Notes', text: 'Keep your notes open beside the chapter. They are also on the Notes page.' },
+          { lead: 'Save menu', text: 'Save this chapter or all of them to Google Drive.' },
         ],
       },
     ],
@@ -197,9 +196,9 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
         kind: 'list',
         ordered: true,
         items: [
-          { lead: 'Copy HTML', text: 'Switch to the HTML tab in the Editor and click Copy, then paste into AO3’s HTML editor.' },
-          { lead: 'Work skin', text: 'If your story uses custom styling, copy your CSS from the Work skin tab into a work skin on AO3 (selectors are scoped under #workskin).' },
-          { lead: 'Check “Removed by AO3 rules”', text: 'Open the As published tab. If any tags, attributes, or CSS rules would be stripped by AO3, Fabula lists them above the preview.' },
+          { lead: 'Copy HTML', text: 'Open the HTML view, click Copy, and paste it into AO3’s HTML editor.' },
+          { lead: 'Work skin', text: 'If you made one, copy its CSS into a work skin on AO3.' },
+          { lead: 'Check “Removed by AO3 rules”', text: 'Open As published. Anything AO3 would remove is listed above the preview.' },
         ],
       },
       {
@@ -208,7 +207,7 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
       },
       {
         kind: 'p',
-        text: 'The As published preview applies AO3’s HTML and CSS rules inside an isolated frame, but AO3’s own site skin, reader custom skins, default fonts, and line spacing can still cause small visual differences after posting.',
+        text: 'Fonts and spacing may look a little different, because AO3 and its readers can use their own skins.',
       },
     ],
   },
@@ -219,7 +218,7 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
     blocks: [
       {
         kind: 'p',
-        text: 'On macOS, use ⌘ in place of Ctrl and ⌥ in place of Alt.',
+        text: 'On a Mac, use ⌘ for Ctrl and ⌥ for Alt.',
       },
       {
         kind: 'shortcuts',
@@ -233,22 +232,22 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
     blocks: [
       {
         kind: 'p',
-        text: 'You can import a Google Doc (including one with several tabs) into your story from Editor → Link Google Doc…',
+        text: 'Bring a Google Doc into your story from the Editor with Link Google Doc…',
       },
       {
         kind: 'list',
         items: [
           {
-            lead: 'Public docs (no log in)',
-            text: 'If a Google Doc is shared as "Anyone with the link", paste its URL and click Fetch tabs. Fabula reads it without asking you to log in to Google (when an API key is configured on the site or in Settings → Google Docs → Advanced).',
+            lead: 'Public docs',
+            text: 'If the doc is shared as "Anyone with the link", paste its link and click Fetch tabs. If Fabula asks for an API key, add one in Settings, under Google Docs.',
           },
           {
-            lead: 'Private docs (Connect Google)',
-            text: 'For private docs, connect your Google account in Settings → Google Docs or click Connect Google in the Link Google Doc dialog. Fabula requests read-only access (documents.readonly) only when you connect.',
+            lead: 'Private docs',
+            text: 'Click Connect Google first. Fabula can read your docs but not change them.',
           },
           {
-            lead: 'Tabs and re-syncing',
-            text: 'Choose whether each tab becomes a Chapter, Notes, or Ignored. Tabs starting with "!" or nested sub-tabs default to Notes. Use Re-sync to pull updated text later.',
+            lead: 'Tabs',
+            text: 'Choose which tabs become chapters or notes, and which to ignore. Use Re-sync to get newer text later.',
           },
         ],
       },
@@ -264,27 +263,27 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
         items: [
           {
             lead: '“Syncing…” looks stuck',
-            text: 'Check that you are online, then click Sync now in Settings → Save your work. If Google Drive needs confirmation again, click Log in again.',
+            text: 'Check your internet, then click Sync now in Settings. If it asks, click Log in again.',
           },
           {
-            lead: 'Log in again chip appears',
-            text: 'Browsers expire Google log in tokens about once an hour. Click the Log in again chip (or Log in again in Settings) for a one-click refresh; staying logged in to Google in the same browser helps keep it automatic.',
+            lead: 'It asks me to log in again',
+            text: 'Google needs this about once an hour. Click Log in again. Staying logged in to Google in this browser helps it happen by itself.',
           },
           {
-            lead: 'Blocked pop-ups',
-            text: 'If clicking Connect does nothing, your browser blocked the Google log in window. Allow pop-ups for this site in the address bar and try again.',
+            lead: 'Connect does nothing',
+            text: 'Your browser may have blocked the Google window. Allow pop-ups for this site and try again.',
           },
           {
-            lead: 'Second device shows nothing',
-            text: 'Confirm both devices selected Google Drive in Settings → Save your work, connected the exact same Google account, and completed a sync on the first device.',
+            lead: 'My other device shows nothing',
+            text: 'Use the same Google account on both, and sync the first device before the second.',
           },
           {
-            lead: 'Text missing after clearing browser data',
-            text: 'Clearing browser storage deletes local unsynced stories. Log in again to Google Drive sync in Settings, or restore your latest backup JSON file via Settings → Backup.',
+            lead: 'I cleared my browser data',
+            text: 'Connect Google Drive again, or import your latest backup. Stories that were never synced or backed up can’t be recovered.',
           },
           {
-            lead: 'Desktop app vs website',
-            text: 'The desktop app and the web browser keep separate local libraries. Use Google Drive sync or backup export/import to move stories between them. Google log in pop-ups are only available in the web version.',
+            lead: 'Desktop app and website',
+            text: 'They keep separate stories. Use a backup file to move stories between them. Google login only works on the website.',
           },
         ],
       },
@@ -297,7 +296,7 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
     blocks: [
       {
         kind: 'p',
-        text: `Fabula v${APP_VERSION} runs locally in your browser so your stories stay under your control. A desktop app build is also supported with the same local workspace.`,
+        text: `Fabula v${APP_VERSION} runs in your browser, and your stories stay with you. There is also a desktop version.`,
       },
       {
         kind: 'p',
