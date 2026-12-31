@@ -1,4 +1,4 @@
-import { Mark, mergeAttributes, Node } from '@tiptap/core'
+import { Extension, Mark, mergeAttributes, Node, textInputRule } from '@tiptap/core'
 import Heading from '@tiptap/extension-heading'
 import Paragraph from '@tiptap/extension-paragraph'
 import Blockquote from '@tiptap/extension-blockquote'
@@ -79,6 +79,20 @@ declare module '@tiptap/core' {
     }
   }
 }
+
+/** Turns three typed hyphens (`---`) into an em dash (`—`). */
+export const EmDash = Extension.create({
+  name: 'emDash',
+  priority: 1000,
+  addInputRules() {
+    return [
+      textInputRule({
+        find: /---$/,
+        replace: '—',
+      }),
+    ]
+  },
+})
 
 /** The always-visible line of a click-to-open section. */
 export const DetailsSummary = Node.create({

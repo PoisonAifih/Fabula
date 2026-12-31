@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Character, Entity, Project } from '../../db/schema'
+import { matchesSelectAll } from '../../lib/shortcuts'
 import CheckPanel from './CheckPanel'
 import { useChapterCheck } from './useChapterCheck'
 import { Textarea } from '../../ui/Field'
@@ -15,6 +16,24 @@ export default function PasteCheckView({
 }) {
   const [pasteText, setPasteText] = useState('')
   const [toast, setToast] = useState<string | null>(null)
+  const wrapRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || !matchesSelectAll(e)) return
+      const target = (e.target instanceof HTMLElement ? e.target : document.activeElement) as HTMLElement | null
+      if (target?.closest?.('[role="dialog"]')) return
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return
+      if (target?.isContentEditable) return
+      const area = wrapRef.current?.querySelector<HTMLTextAreaElement>('.ms-paste')
+      if (!area) return
+      e.preventDefault()
+      area.focus()
+      area.select()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
   const check = useChapterCheck({
     project,
     chapter: null,
@@ -35,7 +54,7 @@ export default function PasteCheckView({
   }
 
   return (
-    <div className="ms-check-layout">
+    <div className="ms-check-layout" ref={wrapRef}>
       <div className="ms-page-wrap">
         <div className="ms-panel">
           <h2 className="section-label" style={{ marginTop: 0 }}>Paste text</h2>

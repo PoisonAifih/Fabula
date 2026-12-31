@@ -26,7 +26,7 @@ import { formatStoryTime } from '../../lib/time'
 import { googleDocEditUrl, googleDocPreviewUrl } from '../../gdocs/url'
 import { formatSyncedAgo, gdocsUserMessage, refreshProjectFromGdoc } from '../../gdocs/sync'
 import {
-  ClassedBlockquote, ClassedHeading, ClassedParagraph, ClassSpan, Details, DetailsSummary, StyledDiv,
+  ClassedBlockquote, ClassedHeading, ClassedParagraph, ClassSpan, Details, DetailsSummary, EmDash, StyledDiv,
 } from '../../manuscript/extensions'
 import { PlainPaste } from '../../manuscript/plainPaste'
 import { htmlToTipTapJson, tipTapToHtml } from '../../manuscript/html'
@@ -58,7 +58,7 @@ import NotesPanel from './NotesPanel'
 import { saveShortcutKind } from './saveShortcut'
 import {
   chapterReorderShortcut, editorZoomShortcut, matchesAddComment,
-  matchesCancelReorder, matchesToggleNotes, matchesZoomWheel,
+  matchesCancelReorder, matchesSelectAll, matchesToggleNotes, matchesZoomWheel,
 } from '../../lib/shortcuts'
 import {
   CommentMark, collectCommentIds, pendingCommentKey, quoteForComment, stripCommentSlice,
@@ -1137,6 +1137,7 @@ function ChapterPane({
         config: () => liveConfig.current,
         onOpen: setOpenMistake,
       }),
+      EmDash,
       StarterKit.configure({
         heading: false,
         paragraph: false,
@@ -1619,6 +1620,36 @@ function ChapterPane({
         e.preventDefault()
         toggleNotesRef.current()
       }
+      if (!e.defaultPrevented && matchesSelectAll(e)) {
+        const target = (e.target instanceof HTMLElement ? e.target : document.activeElement) as HTMLElement | null
+        if (target?.closest?.('[role="dialog"]')) return
+        if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) return
+        if (target?.isContentEditable && !target.closest('.ProseMirror')) return
+        if (viewMode === 'write' && !showGdoc) {
+          e.preventDefault()
+          withLiveEditor(editor, (ed) => { ed.chain().focus().selectAll().run() })
+          return
+        }
+        if (viewMode === 'html') {
+          const area = pageWrapRef.current?.querySelector<HTMLTextAreaElement>('.ms-html-pre')
+          if (area) {
+            e.preventDefault()
+            area.focus()
+            area.select()
+          }
+          return
+        }
+        if (viewMode === 'skin') {
+          const area = pageWrapRef.current?.querySelector<HTMLTextAreaElement>('.ms-skin-css')
+          if (area) {
+            e.preventDefault()
+            area.focus()
+            area.select()
+          }
+          return
+        }
+        e.preventDefault()
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -2037,7 +2068,7 @@ function ChapterPane({
             onClick={() => editor?.chain().focus().toggleDetails().run()}>
             <ListCollapse size={16} />
           </Button>
-          <Button title="Em dash" aria-label="Em dash"
+          <Button title="Em dash (---)" aria-label="Em dash"
             className="ms-tb-icon"
             onClick={() => editor?.chain().focus().insertContent('—').run()}>—</Button>
           <Button title="Bulleted list" aria-label="Bulleted list"

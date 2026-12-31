@@ -7,8 +7,8 @@ import {
 } from '../src/screens/help/content.ts'
 import {
   chapterReorderShortcut, editorZoomShortcut, matchesAddComment,
-  matchesCancelReorder, matchesToggleNotes, matchesTreeCancelConnect, matchesTreeCardMenu,
-  matchesTreeDeleteLine, matchesZoomWheel,
+  matchesCancelReorder, matchesSelectAll, matchesToggleNotes, matchesTreeCancelConnect,
+  matchesTreeCardMenu, matchesTreeDeleteLine, matchesZoomWheel,
   SHORTCUT_BY_ID, SHORTCUTS,
 } from '../src/lib/shortcuts.ts'
 import { MADE_WITH } from '../src/lib/madeWith.ts'
@@ -76,6 +76,9 @@ const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
   }
 
   // Verify each handler matches its documented shortcut
+  assert.equal(matchesSelectAll({ ctrlKey: true, metaKey: false, key: 'a' }), true)
+  assert.equal(matchesSelectAll({ ctrlKey: false, metaKey: true, key: 'A' }), true)
+  assert.equal(matchesSelectAll({ ctrlKey: true, metaKey: false, shiftKey: true, key: 'a' }), false)
   assert.equal(saveShortcutKind({ ctrlKey: true, metaKey: false, shiftKey: false, key: 's' }), 'local')
   assert.equal(saveShortcutKind({ ctrlKey: true, metaKey: false, shiftKey: true, key: 'S' }), 'everywhere')
   assert.equal(matchesAddComment({ ctrlKey: true, metaKey: false, altKey: true, key: 'm' }), true)

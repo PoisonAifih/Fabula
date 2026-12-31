@@ -1,4 +1,5 @@
 export type ShortcutId =
+  | 'selectAll'
   | 'saveLocal'
   | 'saveEverywhere'
   | 'addComment'
@@ -23,6 +24,13 @@ export type ShortcutDef = {
 }
 
 export const SHORTCUTS: readonly ShortcutDef[] = [
+  {
+    id: 'selectAll',
+    keys: 'Ctrl+A',
+    macKeys: '⌘A',
+    scope: 'Editor',
+    description: 'Select all text inside the Editor',
+  },
   {
     id: 'saveLocal',
     keys: 'Ctrl+S',
@@ -132,6 +140,12 @@ export type KeyEventLike = {
   repeat?: boolean
   key: string
   code?: string
+}
+
+export function matchesSelectAll(e: KeyEventLike): boolean {
+  if (e.altKey || e.shiftKey) return false
+  if (!(e.ctrlKey || e.metaKey)) return false
+  return e.key.toLowerCase() === 'a'
 }
 
 export function matchesSaveLocal(e: KeyEventLike): boolean {
