@@ -48,8 +48,8 @@ Single moments and longer stretches of time, on as many timelines as you need. A
 ![A story's overview page, with every section listed in the sidebar](docs/Screenshots/Menus.png)
 
 - **Characters:** profiles, relationships, and names picked out of your chapters
-- **Timetables:** who is where, day by day
 - **Archive:** a page for every place, item and event, with a picture, a description and your own fields
+- **Timetables:** who is where, day by day
 - **Universe map:** boards where you pin characters, places, items and events, and tie them together
 - **Notes:** every note in one place, linked to chapters, characters and events
 
