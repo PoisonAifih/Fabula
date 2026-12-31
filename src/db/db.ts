@@ -182,13 +182,12 @@ export async function projectCounts(projectId: ID) {
     .where('projectId').equals(projectId)
     .filter((n) => !n.deletedAt && !isBlankNote(fromStoryNote(n)))
     .count()
-  const [timelines, events, trees, timetables, boards, references, quickNotes, chapters, alerts] = await Promise.all([
+  const [timelines, events, trees, timetables, boards, references, quickNotes, chapters] = await Promise.all([
     count(db.timelines), count(db.events), count(db.trees), count(db.timetables),
     count(db.boards), count(db.references), panelNotes, count(db.chapters),
-    db.alerts.where('projectId').equals(projectId).filter((a) => a.status === 'open' && !a.deletedAt).count(),
   ])
   return {
     timelines, events, characters, placeholders, trees, timetables,
-    boards, places, factions, items, notes: references + quickNotes, chapters, alerts,
+    boards, places, factions, items, notes: references + quickNotes, chapters,
   }
 }

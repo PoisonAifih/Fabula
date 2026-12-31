@@ -11,7 +11,6 @@ import { listTimetableEntriesForCharacter } from '../../db/timetables'
 import { listNotesForLinked } from '../../db/notes'
 import { noteLabel } from '../../db/noteView'
 import type { Character, ID, Project, Relation, RelationType } from '../../db/schema'
-import AlertBadge from '../../components/AlertBadge'
 import { checkSiblingOrder, isPlaceholder } from '../../lib/checks'
 import { fileToPortraitDataUrl, monogram } from '../../lib/portrait'
 import { ordinalLabel, relatedSiblingGroup, sortSiblings } from '../../lib/siblings'
@@ -338,7 +337,7 @@ function Dossier({ character: c, project, characters, onDeleted }: {
 
         <div className="dossier-title">
           <p className="dossier-file-mark">Admission file · {project.title}</p>
-          <Field label={<>Name <AlertBadge projectId={project.id} sourceId={c.id} /></>}>
+          <Field label="Name">
             <Input
               ref={nameRef}
               defaultValue={c.name}
@@ -515,7 +514,7 @@ function Dossier({ character: c, project, characters, onDeleted }: {
   )
 }
 
-function LinkedRefs({ entityId, projectId }: { entityId: ID; projectId: ID }) {
+export function LinkedRefs({ entityId, projectId }: { entityId: ID; projectId: ID }) {
   const refs = useLiveQuery(
     () => listNotesForLinked(projectId, entityId),
     [projectId, entityId],
@@ -779,7 +778,7 @@ function RelationEditor({ projectId, character, characters, relations, byId, all
   )
 }
 
-function AddFieldForm({ onAdd }: { onAdd: (key: string, value: string) => void }) {
+export function AddFieldForm({ onAdd }: { onAdd: (key: string, value: string) => void }) {
   const [key, setKey] = useState('')
   const [value, setValue] = useState('')
   return (
@@ -804,7 +803,7 @@ function AddFieldForm({ onAdd }: { onAdd: (key: string, value: string) => void }
   )
 }
 
-function VeilForm({ title, placeholder, submitLabel, onCancel, onSubmit }: {
+export function VeilForm({ title, placeholder, submitLabel, onCancel, onSubmit }: {
   title: string
   placeholder: string
   submitLabel: string

@@ -21,7 +21,7 @@ export function backLabelForPath(path: string | null | undefined): string {
     references: 'Notes',
     manuscript: 'Editor',
     editor: 'Editor',
-    archivist: 'Archivist',
+    world: 'World',
   }
   return labels[tab] ?? 'Back'
 }

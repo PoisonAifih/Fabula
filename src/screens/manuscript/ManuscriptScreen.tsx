@@ -21,7 +21,6 @@ import { db } from '../../db/db'
 import { listEntities, listEntitiesByKind } from '../../db/entities'
 import { listEvents } from '../../db/timelines'
 import type { Chapter, Character, Entity, ID, Project, StoryEvent } from '../../db/schema'
-import AlertBadge from '../../components/AlertBadge'
 import { formatStoryTime } from '../../lib/time'
 import { googleDocEditUrl, googleDocPreviewUrl } from '../../gdocs/url'
 import { formatSyncedAgo, gdocsUserMessage, refreshProjectFromGdoc } from '../../gdocs/sync'
@@ -1028,7 +1027,7 @@ function ChapterPane({
 
   const hrefForMention = useCallback((id: ID) => {
     if (characters.some((c) => c.id === id)) return `/p/${project.id}/characters/${id}`
-    if (places.some((p) => p.id === id)) return `/p/${project.id}/map`
+    if (places.some((p) => p.id === id)) return `/p/${project.id}/world/${id}`
     return null
   }, [characters, places, project.id])
   const hrefForMentionRef = useRef(hrefForMention)
@@ -1917,7 +1916,7 @@ function ChapterPane({
       </div>
 
       <div className={`ms-meta${detailsOpen ? ' ms-meta-open' : ''}`}>
-        <Field label={<>Title <AlertBadge projectId={project.id} sourceId={chapterId} /></>} style={{ flex: 1 }}>
+        <Field label="Title" style={{ flex: 1 }}>
           <Input
             value={title}
             onChange={(e) => setTitle(e.target.value)}

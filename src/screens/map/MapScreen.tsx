@@ -73,7 +73,6 @@ const ENTITY_TABS: { id: 'character' | 'event' | 'reference' | WorldEntityKind; 
   { id: 'character', label: 'Characters' },
   { id: 'event', label: 'Events' },
   { id: 'location', label: 'Places' },
-  { id: 'faction', label: 'Factions' },
   { id: 'item', label: 'Items' },
   { id: 'note', label: 'Cards' },
   { id: 'reference', label: 'Notes' },
@@ -803,6 +802,7 @@ function BoardView({
                 if (menuNode.kind === 'character') navigate(`/p/${project.id}/characters/${menuNode.refId}`)
                 else if (menuNode.kind === 'event') navigate(`/p/${project.id}/timelines/${menuNode.refId}`)
                 else if (menuNode.kind === 'reference') navigate(`/p/${project.id}/references/${menuNode.refId}`)
+                else if (menuNode.kind !== 'note') navigate(`/p/${project.id}/world/${menuNode.refId}`)
                 else {
                   setEntityEditId(menuNode.refId)
                 }
@@ -988,7 +988,7 @@ function PinDrawer({
       }))
   }, [tab, q, characters, events, entities, references, onBoard])
 
-  const canCreateEntity = tab === 'location' || tab === 'faction' || tab === 'item' || tab === 'note'
+  const canCreateEntity = tab === 'location' || tab === 'item' || tab === 'note'
   const canCreateCharacter = tab === 'character'
   const canCreateEvent = tab === 'event'
 
@@ -998,7 +998,6 @@ function PinDrawer({
     if (tab === 'event') return 'No events yet. Events come from your Timelines, or create one below.'
     if (tab === 'reference') return null
     if (tab === 'location') return 'No places yet. Create one below.'
-    if (tab === 'faction') return 'No factions yet. Create one below.'
     if (tab === 'item') return 'No items yet. Create one below.'
     if (tab === 'note') return 'No cards yet. Create one below.'
     return null

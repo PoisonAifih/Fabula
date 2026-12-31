@@ -13,9 +13,8 @@ import TimetablesScreen from './timetables/TimetablesScreen'
 import MapScreen from './map/MapScreen'
 import ReferencesScreen from './references/ReferencesScreen'
 import ManuscriptScreen from './manuscript/ManuscriptScreen'
-import ArchivistScreen from './archivist/ArchivistScreen'
+import WorldScreen from './world/WorldScreen'
 import { listChapters, countChapterWords } from '../db/chapters'
-import { listOpenAlerts } from '../db/alerts'
 import {
   BackupError, backupFilename, downloadBackup, exportProject,
 } from '../lib/backup'
@@ -23,7 +22,7 @@ import { settingsLinkState } from '../lib/navBack'
 import { inPhoneApp } from '../lib/phoneApp'
 import { useTheme } from '../theme/useTheme'
 import './ProjectShell.css'
-import { BookOpen, CalendarDays, ChevronLeft, CircleAlert, Hourglass, Map as MapIcon, Network, PanelLeftClose, PanelLeftOpen, Paperclip, PenLine, ScrollText, Settings, StickyNote, Users } from 'lucide-react'
+import { BookOpen, CalendarDays, ChevronLeft, Hourglass, Map as MapIcon, MapPin, Network, PanelLeftClose, PanelLeftOpen, Paperclip, PenLine, Settings, StickyNote, Users } from 'lucide-react'
 import Button from '../ui/Button'
 import { Field, Input, Select } from '../ui/Field'
 
@@ -33,10 +32,10 @@ const TABS = [
   { id: 'trees', label: 'Family Trees', icon: Network, phase: 1 },
   { id: 'timelines', label: 'Timelines', icon: Hourglass, phase: 2 },
   { id: 'timetables', label: 'Timetables', icon: CalendarDays, phase: 2 },
+  { id: 'world', label: 'World', icon: MapPin, phase: 3 },
   { id: 'map', label: 'Universe Map', icon: MapIcon, phase: 3 },
   { id: 'references', label: 'Notes', icon: StickyNote, phase: 4 },
   { id: 'manuscript', label: 'Editor', icon: PenLine, phase: 4 },
-  { id: 'archivist', label: 'Archivist', icon: ScrollText, phase: 5 },
 ] as const
 
 const SHELL_RAIL_COLLAPSED_KEY = 'fabula.shellRailCollapsed'
@@ -54,7 +53,6 @@ export default function ProjectShell() {
   const location = useLocation()
   const { projectId = '', tab = 'overview', entityId } = useParams()
   const project = useLiveQuery(() => db.projects.get(projectId), [projectId], null)
-  const openAlerts = useLiveQuery(() => listOpenAlerts(projectId), [projectId], [])
   const [railCollapsed, setRailCollapsed] = useState(loadShellRailCollapsed)
 
   const toggleRail = (collapsed: boolean) => {
@@ -100,9 +98,7 @@ export default function ProjectShell() {
 
         <nav className="bookmarks" aria-label="Story sections">
           {TABS.map((t) => {
-            const label = t.id === 'archivist' && openAlerts.length > 0
-              ? `${t.label} (${openAlerts.length})`
-              : t.label
+            const label = t.label
             return (
               <NavLink
                 key={t.id}
@@ -110,7 +106,7 @@ export default function ProjectShell() {
                 title={label}
                 aria-label={label}
                 className={() => `bookmark ${current.id === t.id ? 'on' : ''}`}
-                end={t.id !== 'characters' && t.id !== 'trees' && t.id !== 'timelines' && t.id !== 'timetables' && t.id !== 'map' && t.id !== 'references' && t.id !== 'manuscript'}
+                end={t.id === 'overview'}
               >
                 <t.icon className="bookmark-glyph" size={16} />
                 <span className="bookmark-label">{label}</span>
@@ -164,17 +160,17 @@ export default function ProjectShell() {
           <MapScreen project={project} />
         ) : current.id === 'references' ? (
           <ReferencesScreen project={project} />
-        ) : current.id === 'manuscript' ? (
-          <ManuscriptScreen project={project} />
+        ) : current.id === 'world' ? (
+          <WorldScreen project={project} />
         ) : (
-          <ArchivistScreen project={project} />
+          <ManuscriptScreen project={project} />
         )}
       </main>
     </div>
   )
 }
 
-type LedgerRow = { label: string; value: number | string | undefined; to?: string; note?: string; stamp?: boolean }
+type LedgerRow = { label: string; value: number | string | undefined; to?: string; note?: string }
 
 function Overview({ project }: { project: Project }) {
   const counts = useLiveQuery(() => projectCounts(project.id), [project.id])
@@ -191,9 +187,9 @@ function Overview({ project }: { project: Project }) {
           to: `${base}/characters`,
           note: (counts?.placeholders ?? 0) > 0 ? `+ ${counts!.placeholders} placeholders` : undefined,
         },
-        { label: 'Places', value: counts?.places, to: `${base}/map` },
-        { label: 'Factions', value: counts?.factions, to: `${base}/map` },
-        { label: 'Items', value: counts?.items, to: `${base}/map` },
+        { label: 'Places', value: counts?.places, to: `${base}/world?tab=location` },
+        ...(counts?.factions ? [{ label: 'Factions', value: counts.factions, to: `${base}/world?tab=faction` }] : []),
+        { label: 'Items', value: counts?.items, to: `${base}/world?tab=item` },
         { label: 'Family trees', value: counts?.trees, to: `${base}/trees` },
         { label: 'Map boards', value: counts?.boards, to: `${base}/map` },
       ],
@@ -205,12 +201,6 @@ function Overview({ project }: { project: Project }) {
         { label: 'Events', value: counts?.events, to: `${base}/timelines` },
         { label: 'Timetables', value: counts?.timetables, to: `${base}/timetables` },
         { label: 'Notes', value: counts?.notes, to: `${base}/references` },
-        {
-          label: 'Open warnings',
-          value: counts?.alerts,
-          to: `${base}/archivist`,
-          stamp: (counts?.alerts ?? 0) > 0,
-        },
       ],
     },
     {
@@ -314,7 +304,6 @@ function Overview({ project }: { project: Project }) {
                     <>
                       <span className="nb-toc-label">
                         {row.label}
-                        {row.stamp ? <CircleAlert className="nb-warn-stamp" size={16} /> : null}
                       </span>
                       <span className="nb-toc-dots" aria-hidden />
                       <span className="nb-toc-count">
@@ -324,7 +313,7 @@ function Overview({ project }: { project: Project }) {
                     </>
                   )
                   return (
-                    <li key={row.label} className={row.stamp ? 'nb-toc-warn' : undefined}>
+                    <li key={row.label}>
                       {row.to ? (
                         <Link className="nb-toc-row" to={row.to}>{inner}</Link>
                       ) : (

@@ -559,8 +559,6 @@ a.nb-toc-row:focus-visible {
   color: var(--paper-muted);
   letter-spacing: 0.02em;
 }
-.nb-toc-warn .nb-toc-count { color: var(--accent); }
-.nb-warn-stamp { color: var(--accent); }
 .nb-footnote {
   margin-top: auto;
   padding-top: 18px;

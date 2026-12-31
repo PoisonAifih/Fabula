@@ -17,7 +17,6 @@ import { noteLabel } from '../../db/noteView'
 import type { Character, ID, Project, StoryEvent, Timeline } from '../../db/schema'
 import { checkChildInParent, checkEvent, isPlaceholder } from '../../lib/checks'
 import { monogram } from '../../lib/portrait'
-import AlertBadge from '../../components/AlertBadge'
 import YearInput from '../../components/YearInput'
 import {
   formatStoryRange, formatStoryTime, storyTimeYear, stripRangeEnd, type TimeMode,
@@ -1646,7 +1645,6 @@ function EventEditor({
         <div className="tl-editor-head">
           <h2>
             {event ? `Edit ${shape}` : `New ${shape}`}
-            {event && <AlertBadge projectId={project.id} sourceId={event.id} />}
           </h2>
           <Button onClick={leave}>Close</Button>
         </div>

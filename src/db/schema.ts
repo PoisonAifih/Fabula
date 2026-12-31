@@ -32,7 +32,7 @@ export interface Project extends Base {
   eraBeforeLabel?: string
   /** When 'auto', eraLabel is omitted for years ≥ 1000 unless a range crosses eras. */
   eraLabelMode?: 'always' | 'auto'
-  /** Free-text canon notes shared with the Archivist. */
+  /** Continuity notes from older versions. Kept so saved stories lose nothing. */
   archivistNotes?: string
   /** Linked Google Doc + remembered tab roles. */
   googleDoc?: {
@@ -76,6 +76,9 @@ export interface StoryEvent extends Scoped {
   notes: string
   characterIds: ID[]
   locationIds: ID[]
+  picture?: string
+  fields?: Record<string, string>
+  secret?: string
 }
 
 export interface Character extends Scoped {
@@ -156,6 +159,12 @@ export interface Entity extends Scoped {
   kind: WorldEntityKind
   name: string
   body: string
+  /** What sort of place or item it is, in the writer's words. */
+  type?: string
+  aliases?: string[]
+  picture?: string
+  fields?: Record<string, string>
+  secret?: string
 }
 
 export type BoardEdgeStyle = 'string' | 'dashed' | 'thread'
@@ -264,6 +273,7 @@ export interface StoryNote extends Base {
   linkedIds?: ID[]
 }
 
+/** Continuity warnings from older versions. Kept so backups and sync still carry them. */
 export interface ArchivistAlert extends Scoped {
   severity: 'info' | 'warning' | 'critical'
   title: string

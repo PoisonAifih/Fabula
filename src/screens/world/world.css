@@ -1,0 +1,10 @@
+.world-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.world-when { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin: 0; }
+.world-links { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 6px; }
+.world-links li {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 6px 8px;
+  border-bottom: 1px dashed color-mix(in srgb, var(--paper-muted) 40%, transparent);
+}
+.world-links a { color: inherit; min-width: 0; overflow-wrap: anywhere; }
+.world-add { max-width: 320px; }
