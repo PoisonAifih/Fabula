@@ -601,7 +601,7 @@ function StorageSyncSettings() {
             onClick={() => select('local')}
           >
             <strong>Keep on this device only</strong>
-            <span>No copy anywhere else. Fine for trying Fabula. Risky for a real story.</span>
+            <span>Stores your story in this browser only. If you clear your browser data, it&apos;s gone.</span>
           </button>
         </div>
         {provider === 'gdrive' && (
@@ -871,7 +871,7 @@ function GoogleDocsSettings() {
               </Field>
             </>
           )}
-          <Field label="Google API key (public docs override)">
+          <Field label="Google API key (open public docs)">
             <Input
               value={apiKeyOverride}
               placeholder={envApiKey ? 'Using built-in key (override optional)' : 'AIza…'}
@@ -880,8 +880,8 @@ function GoogleDocsSettings() {
             />
           </Field>
           <p className="settings-note">
-            Optional developer override for opening public (&ldquo;Anyone with the link&rdquo;)
-            Google Docs without logging in. Stored only in this browser.
+            Optional. Lets you open Google Docs shared as &ldquo;Anyone with the link&rdquo;
+            without logging in. Saved only in this browser.
           </p>
         </div>
       </details>
